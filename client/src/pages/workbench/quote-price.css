@@ -1,0 +1,50 @@
+/* ============================================================================
+ * 报价价格区唯一样式真源（quote-price.css）
+ * 统一管辖：.quote-price / .quote-unit / .price-details 的数字排版、对齐、换行与出处衔接。
+ * - 列宽与单元格栅格位置由 equipment-branch.css 管辖；
+ * - 出处按钮外观与触控区由 review-citation.css 管辖；
+ * - 严禁在 procurement.css 或其他样式表中重复定义 .quote-price / .quote-unit / .price-details。
+ * ============================================================================ */
+
+.supplier-quote-table .quote-price {
+  display: block;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.supplier-quote-table .quote-price > :first-child {
+  font-variant-numeric: tabular-nums;
+}
+
+.supplier-quote-table .quote-price .eq-code-inline {
+  display: inline;
+}
+
+.supplier-quote-table .quote-price .quote-unit {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--m-graphite);
+}
+
+.supplier-quote-table .quote-price .price-source {
+  max-width: 100%;
+  margin-inline-start: 0;
+  line-height: 19px;
+}
+
+.supplier-quote-table .price-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 2px 6px;
+  margin-top: 2px;
+  color: var(--m-muted);
+  overflow-wrap: anywhere;
+}
+
+.supplier-quote-table .price-details .price-source {
+  line-height: 19px;
+}

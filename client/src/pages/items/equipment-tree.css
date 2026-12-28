@@ -1,0 +1,608 @@
+/* ============================================================================
+ * 唯一设备树与资料分支连线样式真源（Equipment Tree & Branch Connector Engine）
+ *
+ * 适用范围：设备清单 (.equipment-table)、询价单 (.sent-list)、
+ *          询价范围 (.scope-list)、报价单 (.offer-tree) 全部 4 张设备表。
+ *
+ * 核心几何不变式（相对树主区域左缘 X = 0）：
+ *   --tree-x            = --tree-anchor (14px) + --depth * --tree-step (22px)
+ *   --tree-parent-x     = --tree-x - --tree-step
+ *   --tree-content-start = --tree-x - 7px
+ *   --tree-subrow-start  = --tree-x + 13px
+ *
+ * 所有线条（锚点列竖干、中间折行格过渡竖线、展开区通天干线、资料分支弯钩、
+ * 子行弯钩与祖先续线）共享同一 --tree-x 坐标，禁止其他样式文件覆写本文件中的
+ * 树行对齐、row-gap、padding-block 及 td.eq-information 左右锚点。
+ * ============================================================================ */
+
+/* ---------- 1. 统一表结构与树行不变式 ---------- */
+:is(.equipment-table, .supplier-quote-table) {
+  --tree-span: 2 / -1;
+}
+
+:is(.equipment-table, .supplier-quote-table) > :is(thead, tbody) {
+  display: block;
+}
+
+:is(.equipment-table, .supplier-quote-table) > :is(thead, tbody) > tr {
+  display: grid;
+  grid-template-columns: var(--equipment-columns);
+  align-items: start;
+}
+
+:is(.equipment-table, .supplier-quote-table) > :is(thead, tbody) > tr > :is(th, td) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 9px 7px;
+}
+
+:is(.equipment-table, .supplier-quote-table) > thead > tr > th {
+  font-weight: 600;
+  color: var(--m-graphite);
+  font-size: 12px;
+  align-self: center;
+}
+
+:is(.equipment-table, .supplier-quote-table) .tree-row {
+  --tree-step: 22px;
+  --tree-anchor: 14px;
+  --tree-header-pad: 9px;
+  --indent-tree: calc(var(--depth, 0) * var(--tree-step));
+  --tree-x: calc(var(--tree-anchor) + var(--indent-tree));
+  --tree-parent-x: calc(var(--tree-x) - var(--tree-step));
+  --tree-content-start: calc(var(--tree-x) - 7px);
+  --tree-subrow-start: calc(var(--tree-x) + 13px);
+  position: relative;
+  padding-block: 0;
+  row-gap: 0;
+  align-items: stretch;
+}
+
+.offer-tree .tree-row {
+  --tree-header-pad: 8px;
+}
+
+/* 标题与行内操作 */
+.tree-row .tree-count {
+  color: var(--m-muted);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.tree-row .eq-title {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tree-row .eq-title .eq-name {
+  white-space: normal;
+}
+
+.tree-row .eq-title .eq-fold {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.tree-body {
+  position: relative;
+}
+
+.tree-copy[hidden] {
+  display: none;
+}
+
+.tree-row .tree-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-left: 20px;
+}
+
+.tree-row .tree-actions button {
+  font-size: 12px;
+  min-height: 32px;
+  color: var(--m-muted);
+}
+
+.tree-row .tree-actions button:hover {
+  color: var(--m-ink);
+  text-decoration: underline;
+}
+
+.tree-row .tree-actions button[aria-expanded] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---------- 2. 父子行挂钩弯角与兄弟续线（tr 级，不受单元格折行影响） ---------- */
+:is(.equipment-table, .supplier-quote-table) .tree-row[data-child='true']::before,
+:is(.equipment-table, .supplier-quote-table) .tree-row[data-child='true']::after {
+  content: '';
+  position: absolute;
+  grid-column: var(--tree-span);
+  pointer-events: none;
+  left: var(--tree-parent-x);
+  top: -1px;
+}
+
+:is(.equipment-table, .supplier-quote-table) .tree-row[data-child='true']::before {
+  border: solid var(--m-rule);
+  border-width: 0 0 1px 1px;
+  border-radius: 0 0 0 5px;
+  height: calc(var(--tree-header-pad) + 11px);
+  width: 9px;
+}
+
+:is(.equipment-table, .supplier-quote-table) .tree-row[data-child='true']:not([data-last='true'])::after {
+  border-left: 1px solid var(--m-rule);
+  bottom: -1px;
+}
+
+/* ---------- 3. 锚点格（宽屏 td.eq-number，中窄屏 td.eq-identity） ---------- */
+.supplier-quote-table .tree-row > td.eq-number {
+  --tree-pad-start: var(--tree-content-start);
+  padding-inline-start: var(--tree-pad-start);
+  align-self: stretch;
+}
+
+.equipment-table .tree-row > td.eq-number {
+  --tree-pad-start: var(--indent, 12px);
+  padding-inline-start: var(--tree-pad-start);
+  align-self: stretch;
+}
+
+:is(.equipment-table, .supplier-quote-table) .tree-row[data-child='true'] > td.eq-number {
+  --tree-pad-start: var(--tree-content-start);
+  padding-inline-start: var(--tree-pad-start);
+}
+
+:is(.equipment-table, .supplier-quote-table) .tree-row > td.eq-number {
+  background-image: var(--ancestry-img, none);
+  background-position: var(--ancestry-pos, 0 0);
+  background-size: 1px 100%;
+  background-repeat: no-repeat;
+}
+
+/* 宽屏（> 960px）：采购编号在 td.eq-number，主干竖线从编号正下方引出 */
+@container (width > 960px) {
+  :is(.equipment-table, .supplier-quote-table)
+    .tree-row:is(
+      [data-linked='true'],
+      :has(> td.eq-information .tree-copy:not([hidden]) :is(.eq-section, .quote-annotation)),
+      :has(> td.eq-information .tree-parts)
+    )
+    > td.eq-number {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    padding-bottom: 0;
+  }
+
+  :is(.equipment-table, .supplier-quote-table)
+    .tree-row:is(
+      [data-linked='true'],
+      :has(> td.eq-information .tree-copy:not([hidden]) :is(.eq-section, .quote-annotation)),
+      :has(> td.eq-information .tree-parts)
+    )
+    > td.eq-number::after {
+    content: '';
+    display: block;
+    flex: 1 0 8px;
+    width: 0;
+    margin-top: 3px;
+    margin-bottom: -1px;
+    margin-inline-start: calc(var(--tree-x) - var(--tree-pad-start));
+    border-left: 1px solid var(--m-rule);
+    pointer-events: none;
+  }
+}
+
+/* 中窄屏（<= 960px）：td.eq-number 隐藏，编号内联在 td.eq-identity，主干竖线从名称格底部引出 */
+@container (width <= 960px) {
+  :is(.equipment-table, .supplier-quote-table) .tree-row > td.eq-identity {
+    --tree-pad-start: var(--tree-content-start);
+    padding-inline-start: var(--tree-pad-start);
+    align-self: stretch;
+    background-image: var(--ancestry-img, none);
+    background-position: var(--ancestry-pos, 0 0);
+    background-size: 1px 100%;
+    background-repeat: no-repeat;
+  }
+
+  :is(.equipment-table, .supplier-quote-table)
+    .tree-row:is(
+      [data-linked='true'],
+      :has(> td.eq-information .tree-copy:not([hidden]) :is(.eq-section, .quote-annotation)),
+      :has(> td.eq-information .tree-parts)
+    )
+    > td.eq-identity {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    padding-bottom: 0;
+  }
+
+  :is(.equipment-table, .supplier-quote-table)
+    .tree-row:is(
+      [data-linked='true'],
+      :has(> td.eq-information .tree-copy:not([hidden]) :is(.eq-section, .quote-annotation)),
+      :has(> td.eq-information .tree-parts)
+    )
+    > td.eq-identity::after {
+    content: '';
+    display: block;
+    flex: 1 0 8px;
+    width: 0;
+    margin-top: 3px;
+    margin-bottom: -1px;
+    margin-inline-start: calc(var(--tree-x) - var(--tree-pad-start));
+    border-left: 1px solid var(--m-rule);
+    pointer-events: none;
+  }
+}
+
+/* ---------- 4. 展开资料区 td.eq-information（四表 100% 唯一坐标与内边距） ---------- */
+:is(.equipment-table, .supplier-quote-table) .tree-row > td.eq-information {
+  grid-column: var(--tree-span);
+  position: relative;
+  display: block;
+  align-self: stretch;
+  padding: 4px 12px 10px var(--tree-content-start);
+  background-image: var(--ancestry-img, none);
+  background-position: var(--ancestry-pos, 0 0);
+  background-size: 1px 100%;
+  background-repeat: no-repeat;
+}
+
+/* 有展开子行时，td.eq-information 左侧画唯一通天主干线直达下方子行弯钩 */
+:is(.equipment-table, .supplier-quote-table) .tree-row[data-linked='true'] > td.eq-information::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border-left: 1px solid var(--m-rule);
+  left: var(--tree-x);
+  top: 0;
+  bottom: -1px;
+}
+
+/* ---------- 5. 统一资料分支列表与圆角 L 型连线（基准样板图唯一实现） ---------- */
+.eq-requirements {
+  --branch-gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: var(--branch-gap);
+}
+
+.eq-requirements:has(> .eq-section) {
+  padding-left: 20px;
+}
+
+.eq-requirements > .eq-section {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--branch-label-col, 54px) minmax(0, 1fr);
+  justify-content: start;
+  align-items: start;
+  min-width: 0;
+  padding-block: 0;
+  line-height: 22px;
+  font-size: 13px;
+  color: var(--m-body);
+}
+
+.eq-requirements > .eq-section::before,
+.eq-requirements > .eq-section:has(~ .eq-section)::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  left: -13px;
+  border-left: 1px solid var(--m-rule);
+}
+
+.eq-requirements > .eq-section::before {
+  top: calc(-1 * var(--branch-gap));
+  height: calc(12px + var(--branch-gap));
+  width: 10px;
+  border-bottom: 1px solid var(--m-rule);
+  border-bottom-left-radius: 5px;
+}
+
+.eq-requirements > .eq-section:first-child::before {
+  top: -5px;
+  height: 17px;
+}
+
+.eq-requirements > .eq-section:has(~ .eq-section)::after {
+  top: 6px;
+  bottom: 0;
+}
+
+/* 若上方有报价说明且本行无子行，由 quote-annotation 承接上方主干竖线直连首项 */
+.tree-row:not([data-linked='true']) > td.eq-information:has(.tree-copy:not([hidden]) .eq-section, .tree-parts) .quote-annotation {
+  position: relative;
+}
+
+.tree-row:not([data-linked='true']) > td.eq-information:has(.tree-copy:not([hidden]) .eq-section, .tree-parts) .quote-annotation::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  left: -13px;
+  top: -5px;
+  bottom: -9px;
+  border-left: 1px solid var(--m-rule);
+}
+
+/* 有子行时已存在 td.eq-information::before 通天干线，取消分支自带续线防重影 */
+.tree-row[data-linked='true'] .eq-requirements > .eq-section::after {
+  display: none;
+}
+
+.tree-row[data-linked='true'] .eq-requirements > .eq-section:first-child::before {
+  top: 0;
+  height: 12px;
+}
+
+/* 本行无子行但下方还有内嵌厂家分解/配套 (.tree-parts) 时，末分支继续向下衔接 */
+.tree-row:not([data-linked='true']) .tree-body:has(> .tree-parts) .tree-copy:not([hidden]) .eq-requirements > .eq-section:last-child::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  left: -13px;
+  top: 6px;
+  bottom: -10px;
+  border-left: 1px solid var(--m-rule);
+}
+
+/* 内嵌厂家分解/配套明细块（不另起孤立 tr，完整融入同一树干与祖先续线体系） */
+.tree-parts {
+  position: relative;
+  margin-left: 20px;
+  margin-top: 8px;
+}
+
+.tree-body:has(> .tree-copy[hidden]) > .tree-parts,
+.tree-parts:first-child {
+  margin-top: 0;
+}
+
+.tree-parts::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  left: -13px;
+  top: -8px;
+  height: 23px;
+  width: 10px;
+  border-left: 1px solid var(--m-rule);
+  border-bottom: 1px solid var(--m-rule);
+  border-bottom-left-radius: 5px;
+}
+
+.tree-body:has(> .tree-copy[hidden]) > .tree-parts::before,
+.tree-parts:first-child::before {
+  top: -5px;
+  height: 20px;
+}
+
+.tree-row[data-linked='true'] .tree-parts::before {
+  top: 0;
+  height: 15px;
+}
+
+/* 分支标签徽章与正文（全站四表视觉完全一致） */
+.eq-requirements .eq-section .eq-term {
+  display: block;
+  align-self: start;
+  width: 44px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 22px;
+  font-weight: 550;
+  text-align: center;
+  border-radius: 4px;
+  color: var(--m-graphite);
+  background: var(--m-subheader);
+}
+
+.eq-requirements .eq-section[data-expanded='true'] .eq-term {
+  background: var(--m-selected);
+  color: var(--m-graphite-dark);
+}
+
+.eq-requirements .eq-section .req-read {
+  min-width: 0;
+  color: var(--m-body);
+  line-height: 24px;
+}
+
+.eq-section .eq-text {
+  display: inline;
+}
+
+.eq-section .eq-excerpt {
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.eq-section:has(.eq-read-one) .eq-content {
+  padding-right: 4px;
+}
+
+.eq-section .eq-read-one {
+  margin: 0;
+  vertical-align: middle;
+  padding: 0 4px;
+  min-height: 24px;
+  line-height: 19px;
+  color: var(--m-accent);
+  font-weight: 500;
+}
+
+.eq-section .eq-read-one:hover {
+  text-decoration: underline;
+}
+
+.eq-section[data-expanded='true'] .eq-read-one {
+  background: transparent;
+  color: var(--m-accent);
+  margin-top: 2px;
+}
+
+.eq-section .eq-read-one span {
+  color: var(--m-muted);
+  margin-right: 2px;
+}
+
+/* 单元格内联树形子项（如询价范围右侧厂家响应的报价组成明细） */
+.eq-inline-tree {
+  padding-left: 16px;
+}
+
+.eq-inline-branch {
+  position: relative;
+  padding-block: 2px;
+}
+
+.eq-inline-branch::before,
+.eq-inline-branch:has(~ .eq-inline-branch)::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  left: -11px;
+  border-left: 1px solid var(--m-rule);
+}
+
+.eq-inline-branch::before {
+  top: -2px;
+  height: 13px;
+  width: 8px;
+  border-bottom: 1px solid var(--m-rule);
+  border-bottom-left-radius: 4px;
+}
+
+.eq-inline-branch:has(~ .eq-inline-branch)::after {
+  top: 6px;
+  bottom: -2px;
+}
+
+/* ---------- 6. 各响应式断点下的中间折行过渡竖线（全表全列零遗漏） ---------- */
+@container (width <= 1150px) {
+  .equipment-table .tree-row > td.eq-remark {
+    align-self: stretch;
+    padding-inline-start: var(--tree-subrow-start);
+    background-image: var(--ancestry-img, none);
+    background-position: var(--ancestry-pos, 0 0);
+    background-size: 1px 100%;
+    background-repeat: no-repeat;
+  }
+
+  .equipment-table
+    .tree-row:is(
+      [data-linked='true'],
+      :has(> td.eq-information .tree-copy:not([hidden]) :is(.eq-section, .quote-annotation)),
+      :has(> td.eq-information .tree-parts)
+    )
+    > td.eq-remark {
+    background-image: linear-gradient(var(--m-rule), var(--m-rule)), var(--ancestry-img, none);
+    background-position: var(--tree-x) 0, var(--ancestry-pos, 0 0);
+  }
+}
+
+@container (width < 680px) {
+  .supplier-quote-table.offer-tree .tree-row > td.eq-model {
+    align-self: stretch;
+    padding-inline-start: var(--tree-subrow-start);
+    background-image: var(--ancestry-img, none);
+    background-position: var(--ancestry-pos, 0 0);
+    background-size: 1px 100%;
+    background-repeat: no-repeat;
+  }
+
+  .supplier-quote-table.offer-tree
+    .tree-row:is(
+      [data-linked='true'],
+      :has(> td.eq-information .tree-copy:not([hidden]) :is(.eq-section, .quote-annotation)),
+      :has(> td.eq-information .tree-parts)
+    )
+    > td.eq-model {
+    background-image: linear-gradient(var(--m-rule), var(--m-rule)), var(--ancestry-img, none);
+    background-position: var(--tree-x) 0, var(--ancestry-pos, 0 0);
+  }
+}
+
+@container (width < 610px) {
+  .supplier-quote-table {
+    --tree-span: 1 / -1;
+  }
+
+  .supplier-quote-table .tree-row > :is(td.eq-model, td.quote-actions, td.scope-response) {
+    align-self: stretch;
+    padding-inline-start: var(--tree-subrow-start);
+    background-image: var(--ancestry-img, none);
+    background-position: var(--ancestry-pos, 0 0);
+    background-size: 1px 100%;
+    background-repeat: no-repeat;
+  }
+
+  .supplier-quote-table
+    .tree-row:is(
+      [data-linked='true'],
+      :has(> td.eq-information .tree-copy:not([hidden]) :is(.eq-section, .quote-annotation)),
+      :has(> td.eq-information .tree-parts)
+    )
+    > :is(td.eq-model, td.quote-actions, td.scope-response) {
+    background-image: linear-gradient(var(--m-rule), var(--m-rule)), var(--ancestry-img, none);
+    background-position: var(--tree-x) 0, var(--ancestry-pos, 0 0);
+  }
+
+  .eq-requirements > .eq-section {
+    grid-template-columns: var(--branch-label-col-narrow, 47px) minmax(0, 1fr);
+  }
+
+  .eq-requirements .eq-section .eq-term {
+    width: 38px;
+  }
+}
+
+@container (width <= 555px) {
+  .equipment-table .tree-row > td.eq-progress {
+    align-self: stretch;
+    padding-inline-start: var(--tree-subrow-start);
+    background-image: var(--ancestry-img, none);
+    background-position: var(--ancestry-pos, 0 0);
+    background-size: 1px 100%;
+    background-repeat: no-repeat;
+  }
+
+  .equipment-table
+    .tree-row:is(
+      [data-linked='true'],
+      :has(> td.eq-information .tree-copy:not([hidden]) :is(.eq-section, .quote-annotation)),
+      :has(> td.eq-information .tree-parts)
+    )
+    > td.eq-progress {
+    background-image: linear-gradient(var(--m-rule), var(--m-rule)), var(--ancestry-img, none);
+    background-position: var(--tree-x) 0, var(--ancestry-pos, 0 0);
+  }
+}
+
+@media (pointer: coarse) {
+  .eq-section .eq-read-one {
+    min-height: 44px;
+    padding-inline: 5px;
+  }
+}
+
+@media print {
+  .tree-row > td {
+    print-color-adjust: exact;
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "project": "清源多金属选矿厂（示范项目）",
+  "purchaser": "星源矿业科技有限公司",
+  "contact": "张明 138-0000-0001",
+  "supplier": "华辰重工装备有限公司",
+  "roundNo": 1,
+  "date": "2026-12-28",
+  "output_stem": "华辰重工_技术与商务澄清函_示范版",
+  "items": [
+    {
+      "id": "demo-t1",
+      "scopeKind": "supplier",
+      "status": "open",
+      "question": "贵司技术协议第 5 页仅写明采用国产一线电机及调心滚子轴承，未明确具体推荐品牌与型号；请补充主机驱动电机及主轴承的品牌清单及对应质保承诺。",
+      "context": {
+        "itemCodes": [
+          "QY-PSYX-ESJ-P2"
+        ],
+        "title": "主机驱动电机及轴承品牌未列明",
+        "requirement": "粗碎颚式破碎机须明确主电机与主轴承品牌",
+        "response": "技术协议第 5 页仅写国产一线品牌",
+        "impact": "内部评估：交货前若未书面锁定品牌易引发替换争议",
+        "guidance": "内部建议：先要求书面明确品牌清单，暂不谈降价"
+      }
+    },
+    {
+      "id": "demo-t2",
+      "scopeKind": "supplier",
+      "status": "open",
+      "question": "报价单第 2 页 P4 主机备注写明含稀油润滑站，但技术协议第 9 页供货边界将液压电控柜及随机专用工具列为选配；请书面明确上述附件是否已包含在当前主机总价内。",
+      "context": {
+        "itemCodes": [
+          "QY-PSYX-YZJ-P4"
+        ],
+        "title": "润滑站与电控柜含价边界前后不一致",
+        "requirement": "报价书与技术协议供货边界须完全一致",
+        "response": "报价备注称含稀油润滑站，技术协议列为选配",
+        "impact": "内部评估：典型报价单与技术协议口径打架风险",
+        "guidance": "内部建议：要求厂家确认全含并同步修订技术协议"
+      }
+    },
+    {
+      "id": "demo-t3",
+      "scopeKind": "supplier",
+      "status": "open",
+      "question": "请补充圆振动筛（QY-PSYX-ZDS-P7）一年期随机备品备件与易损筛网清单，并注明对应费用是否已计入现行报价。",
+      "context": {
+        "itemCodes": [
+          "QY-PSYX-ZDS-P7"
+        ],
+        "title": "随车备品备件及筛网清单缺失",
+        "requirement": "须随报价明确一年期备件及专用工具清单",
+        "response": "原报价未列明细"
+      }
+    },
+    {
+      "id": "demo-t4-internal",
+      "scopeKind": "design_institute",
+      "status": "open",
+      "question": "设计院内部核实：粗碎车间吊车检修净空需复核（系统自动隔离，绝不写入对外函件）。",
+      "context": {
+        "itemCodes": [
+          "QY-PSYX-ESJ-P2"
+        ],
+        "title": "设计院净空复核"
+      }
+    },
+    {
+      "id": "demo-t5-cancelled",
+      "scopeKind": "supplier",
+      "status": "resolved",
+      "question": "已由采购负责人核实取消的伪问题（系统自动过滤，绝不写入对外函件）。",
+      "context": {
+        "itemCodes": [
+          "QY-PSYX-ZDJ-P1"
+        ],
+        "title": "已取消项"
+      }
+    }
+  ]
+}

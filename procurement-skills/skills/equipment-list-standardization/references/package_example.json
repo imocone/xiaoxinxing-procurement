@@ -1,0 +1,26 @@
+{
+  "project_short": "示例矿业",
+  "project_full": "示例矿业有限公司1000t/d选矿厂建设项目",
+  "purchaser": "示例矿业有限公司",
+  "contact": "采购部",
+  "date_str": "2026年12月",
+  "source_desc": "示例设计院设备表（第一版）",
+  "code_rule_desc": "4段式编号：主项 PRJ-<流程代码>-<设备代码>-<原序号[A/B]>，配套统一用 PRJ-<流程代码>-PT-<作业或段号>.<01..99>。",
+  "system_codes": [
+    ["PSSF", "破碎筛分"],
+    ["FUXK", "浮选"]
+  ],
+  "standard_list_path": "./standard_list_example.json",
+  "packages": [
+    {
+      "code": "01",
+      "name": "破碎筛分工段",
+      "processes": ["破碎筛分"]
+    },
+    {
+      "code": "02",
+      "name": "浮选工段",
+      "processes": ["浮选"]
+    }
+  ]
+}

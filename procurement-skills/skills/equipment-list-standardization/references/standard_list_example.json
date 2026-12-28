@@ -1,0 +1,122 @@
+{
+  "title": "示例项目设备清单及技术参数（标准版）",
+  "purchaser": "示例矿业有限公司",
+  "output_stem": "示例项目_设备清单及技术参数",
+  "assembly_groups": [
+    {
+      "name": "407 主浮选作业（1粗3扫）",
+      "item_code": "PRJ-FUXK-FXJ-407",
+      "section": "浮选",
+      "display_name": "浮选机组\n主浮选作业（1粗3扫）",
+      "spec_power": "XCF-16 × 5 台\nKYF16 × 9 台",
+      "quantity": "1 组"
+    }
+  ],
+  "items": [
+    {
+      "item_code": "PRJ-PSSF-ESJ-101",
+      "item_role": "main",
+      "assembly_group": null,
+      "parent_code": null,
+      "section": "破碎筛分",
+      "equipment_class": "破碎设备",
+      "name": "颚式破碎机\n粗碎作业",
+      "spec_power": "PE-600×900\n单机 75 kW",
+      "quantity": "1 台",
+      "conditions": "处理量 100 t/h，最大给料粒度 ≤500 mm；工作制度 16 h/d；请注明报价采用的安装环境及电源条件。",
+      "tech_requirements": "排矿口调节范围 65–160 mm；衬板高锰钢。",
+      "supply_scope": "配电机、基础螺栓及常规随机附件；列明配置及含价范围，如贵司另行计价请作为主机附属明细单列。",
+      "source_origin": "原表第1页 序号101"
+    },
+    {
+      "item_code": "PRJ-FUXK-FXJ-407A",
+      "item_role": "main",
+      "assembly_group": "407 主浮选作业（1粗3扫）",
+      "parent_code": null,
+      "section": "浮选",
+      "equipment_class": "浮选设备",
+      "name": "浮选机\n主浮选作业（1粗3扫）",
+      "spec_power": "XCF-16\n单机 37 kW\n合计 185 kW",
+      "quantity": "5 台",
+      "conditions": "矿浆处理量 80 t/h，浓度 30%；工作制度 24 h/d；请注明报价采用的安装环境及电源条件。",
+      "tech_requirements": "有效容积 16 m³，叶轮定子耐磨聚氨酯。",
+      "supply_scope": "吸浆槽；与 PRJ-FUXK-FXJ-407B 组成同一机组，共用组内矿箱、自控及刮板（仅计一次）；请注明泡沫槽、耐磨防腐内衬、充气支管阀及电控柜配置与含价归属。",
+      "source_origin": "原表第4页 序号407"
+    },
+    {
+      "item_code": "PRJ-FUXK-FXJ-407B",
+      "item_role": "main",
+      "assembly_group": "407 主浮选作业（1粗3扫）",
+      "parent_code": null,
+      "section": "浮选",
+      "equipment_class": "浮选设备",
+      "name": "浮选机\n主浮选作业（1粗3扫）",
+      "spec_power": "KYF16\n单机 30 kW\n合计 270 kW",
+      "quantity": "9 台",
+      "conditions": "矿浆处理量 80 t/h，浓度 30%；工作制度 24 h/d；请注明报价采用的安装环境及电源条件。",
+      "tech_requirements": "有效容积 16 m³，叶轮定子耐磨聚氨酯。",
+      "supply_scope": "直流槽；与 PRJ-FUXK-FXJ-407A 组成同一机组，共用组内矿箱、自控及刮板不重复计价；请注明泡沫槽、耐磨防腐内衬、充气支管阀及电控柜配置与含价归属。",
+      "source_origin": "原表第4页 序号407"
+    },
+    {
+      "item_code": "PRJ-FUXK-PT-407.01",
+      "item_role": "accessory",
+      "assembly_group": "407 主浮选作业（1粗3扫）",
+      "parent_code": null,
+      "section": "浮选",
+      "equipment_class": "浮选设备",
+      "name": "给矿箱",
+      "spec_power": "",
+      "quantity": "1 台",
+      "conditions": "适配 407A/407B 16m³ 浮选槽体。",
+      "tech_requirements": "耐磨内衬防腐。",
+      "supply_scope": "407 机组共用配套，仅计一次；独立计价不得重复计入主机，已含入主机请注明对应编号。",
+      "source_origin": "原表第4页 序号407"
+    },
+    {
+      "item_code": "PRJ-FUXK-PT-407.02",
+      "item_role": "accessory",
+      "assembly_group": "407 主浮选作业（1粗3扫）",
+      "parent_code": null,
+      "section": "浮选",
+      "equipment_class": "浮选设备",
+      "name": "刮板部件",
+      "spec_power": "功率请厂家核算",
+      "quantity": "1 项",
+      "conditions": "适配 407A/407B 14 槽 16m³ 浮选机。",
+      "tech_requirements": "按本作业槽体布置完整配置。",
+      "supply_scope": "407 机组共用配套，按完整范围报总价并列明实配套数、驱动台数及总功率；已含入主机请注明对应编号。",
+      "source_origin": "原表第4页 序号407"
+    },
+    {
+      "item_code": "PRJ-FUXK-FXJ-410",
+      "item_role": "main",
+      "assembly_group": null,
+      "parent_code": null,
+      "section": "浮选",
+      "equipment_class": "浮选设备",
+      "name": "浮选机\n精扫作业",
+      "spec_power": "XCF-16\n单机 37 kW\n合计 74 kW",
+      "quantity": "2 台",
+      "conditions": "矿浆处理量 30 t/h；工作制度 24 h/d；请注明报价采用的安装环境及电源条件。",
+      "tech_requirements": "有效容积 16 m³。",
+      "supply_scope": "单机成套，专属配套详见下方 PT 项；请注明泡沫槽、耐磨内衬、充气支管阀及电控柜含价归属。",
+      "source_origin": "原表第5页 序号410"
+    },
+    {
+      "item_code": "PRJ-FUXK-PT-410.01",
+      "item_role": "accessory",
+      "assembly_group": null,
+      "parent_code": "PRJ-FUXK-FXJ-410",
+      "section": "浮选",
+      "equipment_class": "浮选设备",
+      "name": "尾矿箱",
+      "spec_power": "",
+      "quantity": "1 台",
+      "conditions": "适配 410 16m³ 槽体。",
+      "tech_requirements": "耐磨防腐内衬。",
+      "supply_scope": "410 专属配套；请注明单价是否包含液位控制与充气量自控装置及含价范围。",
+      "source_origin": "原表第5页 序号410"
+    }
+  ]
+}

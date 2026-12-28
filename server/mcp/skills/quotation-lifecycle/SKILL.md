@@ -1,0 +1,21 @@
+---
+name: quotation-lifecycle
+description: 受控上传供应商原件、以强类型结构化报价走 preview-confirm-commit 发布与核验报价，并管理人工审核后的三通道澄清与换版闭环。
+---
+# 报价入库、核验与三通道澄清闭环
+
+- **受控上传原件**：`document_upload_controlled(kind="original")` 上传新交报价单与技术协议原件（`<=10 MiB` 内联直传，`>10 MiB` 至 `100 MiB` 用 `kind="stage_chunk"` 分片暂存后再服务端合并算真实 SHA-256；Word 原件可续传 `kind="review_preview"` 分页 PDF）；误传且未引用原件用 `document_delete` 清理。
+- **标准入库流程（首报 `v1`、澄清改报与多轮换版通用）**：
+  1. `document_upload_controlled` 上传新交原件；`correspondence_record` 登记来件（首报用 `inbound_files` 挂发函 `requestId`，清单变更重报回函用 `inbound_files` 挂 `scope_change` 的 `requestId`，澄清改报挂澄清 `requestId`，厂家主动改报用 `supplier_update` 且 `requestId=null`）。
+  2. 首报尚无报价方案时，先调用一次 `proposal_create` 建立主方案 `S1`；后续仅 1 个活跃主方案时换版可省略 `proposalId` 自动沿用。
+  3. 优先以精简强类型 `quote` 调用 `quote_publish_verified(mode="preview")`：服务端自动按 `itemCode` 解析设备 UUID 与修订号、校验 `inquiry_quantity`、检查清单外项与非计价机组行，并在事务回滚前返回 `previewToken` 与 `previewSummaryMarkdown`。
+  4. 将 `previewSummaryMarkdown` 原样展示给人工确认；获确认后原样携带 `previewToken`、`idempotencyKey` 与同一份 `quote` 执行 `mode="commit"`。
+  5. 写后调用 `quote_verify` 核对原件哈希、原表加总、表头缺失预警与回执完整性；断线超时先查 `operation_status`。
+- **表头、归属与防重算规则**：
+  - 原件有落款日期必写 `quoteDate`（`YYYY-MM-DD`）；写明含税/税率必同步填 `taxMode` 与 `taxRate`；不填 `validUntil`。
+  - 原单内被主机打包包含的明细行标 `mathRole="included"`（报价行标 `included_in_line` 并指明 `includedInLineNo`），小计/汇总行标 `mathRole="subtotal"`，纯费用/运费行标 `separate_fee`（不计入设备覆盖）；多机打包或含配套行可在 `fields` 中为每条参数标明 `itemCode` 实现逐台归属。
+  - 缺技术协议可入库，但须绑定整单技术待办 `issueType="missing_technical_agreement"`；清单外另报项标 `partKind="outside"` 并强制挂面向厂家的待澄清事项。
+- **人工审核后的三通道澄清与防复活**：
+  - 报价入库即止，**严禁在人工审阅前草拟或外发澄清函**。人工在网页端仅取消误报/可接受偏差后，再拉取 `review_tasks(invitationId=..., scopeKind="supplier", status="open")`（须翻页拉全）整理电话提纲、微信清单或正式澄清函。
+  - 人工确认已发出后，通过 `clarification_action(action="send")` 登记外发（`letter` 必附实发函件、`wechat` 摘要或附件至少其一、`phone` 通话要点必填）；回复按 `reply`（默认 `pending` 待复核）+ `verify` 结案；设计院/内部待办用 `clarification_resolve`。
+  - 换版重发时，系统自动保护已被人工取消（`mistake`）或接受（`accepted_deviation`）的旧结论，除非新版实质恶化并明确给出 `reopenReason`，不得复活。

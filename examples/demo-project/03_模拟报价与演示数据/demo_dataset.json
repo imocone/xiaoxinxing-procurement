@@ -1,0 +1,648 @@
+{
+  "meta": {
+    "description": "小星星采购过程管理平台 · 全量脱敏示范项目数据（设备结构保留真实工业多金属选矿厂复杂度，项目名/采购方/供应商/联系人/价格均为全新独立虚构编制的透明示例，逐行算账 100% 精确守恒）",
+    "projectCode": "DEMO01",
+    "projectName": "清源 1500t/d 多金属选矿厂（示范项目）",
+    "projectDescription": "开源示范项目：完整演示三级成套机组（机组→主项&共用配套→单机子项）、多厂并排比价、澄清换版 v1→v2、主动补件、主机含子项防双算、清单外多报隔离与缺技术协议直通比价。",
+    "purchaser": "星源矿业科技有限公司",
+    "contact": "张明 138-0000-0001"
+  },
+  "packages": [
+    {
+      "planName": "示范分包策划方案",
+      "packages": [
+        {
+          "code": "PKG-01",
+          "name": "碎矿分选工段",
+          "itemCodes": [
+            "QY-PSYX-ZDJ-P1",
+            "QY-PSYX-ESJ-P2",
+            "QY-PSYX-YZJ-P4",
+            "QY-PSYX-YZJ-P6",
+            "QY-PSYX-ZDS-P7",
+            "QY-PSYX-ZNX-P8"
+          ]
+        },
+        {
+          "code": "PKG-02",
+          "name": "磨矿分级与硫化物浮选成套",
+          "itemCodes": [
+            "QY-MKFJ-QMJ-M2",
+            "QY-MKFJ-XLQ-M3",
+            "QY-LHF-NMJ-207",
+            "QY-LHF-JBC-A1",
+            "QY-LHF-FXJ-A2A",
+            "QY-LHF-FXJ-A2B",
+            "QY-LHF-PT-A2.01",
+            "QY-LHF-PT-A.01",
+            "QY-LHF-PT-A.02",
+            "QY-LHF-PT-A.03",
+            "QY-LHF-PT-A2.02",
+            "QY-LHF-FXJ-A5",
+            "QY-LHF-PT-A5.01",
+            "QY-LHF-PT-A5.02",
+            "QY-LHF-FXJ-A6",
+            "QY-LHF-PT-A6.01"
+          ]
+        },
+        {
+          "code": "PKG-03",
+          "name": "精矿与尾矿浓缩脱水",
+          "itemCodes": [
+            "QY-JKTS-YLJ-J3",
+            "QY-JKTS-YLJ-J5",
+            "QY-WKCL-XLQ-W1",
+            "QY-WKCL-NMJ-W3",
+            "QY-WKCL-YLJ-W5",
+            "QY-WKCL-XNJ-606"
+          ]
+        }
+      ]
+    }
+  ],
+  "suppliers": [
+    {
+      "code": "SUP-DEMO-01",
+      "name": "华辰重工装备有限公司",
+      "shortName": "华辰重工",
+      "capabilities": "破碎筛分、圆锥破、颚式破碎机、振动筛",
+      "contactName": "陈工",
+      "contactPhone": "13800000101",
+      "notes": "示范厂家 1：碎矿分选主力厂（演示 v1 偏差澄清 → v2 修订降价闭环）"
+    },
+    {
+      "code": "SUP-DEMO-02",
+      "name": "恒远矿山机械股份有限公司",
+      "shortName": "恒远重工",
+      "capabilities": "破碎筛分、给料机、多缸/单缸圆锥破",
+      "contactName": "林经理",
+      "contactPhone": "13800000102",
+      "notes": "示范厂家 2：碎矿分选竞品厂（演示清单外「厂家多报」原单入库隔离）"
+    },
+    {
+      "code": "SUP-DEMO-03",
+      "name": "青峰选矿成套有限公司",
+      "shortName": "青峰矿装",
+      "capabilities": "磨矿分级、成套浮选机组、搅拌槽、浓缩机",
+      "contactName": "周工",
+      "contactPhone": "13800000103",
+      "notes": "示范厂家 3：成套浮选与磨矿主力厂（演示三级机组逐项分列 + 主动补件 v1→v2）"
+    },
+    {
+      "code": "SUP-DEMO-04",
+      "name": "博川矿冶设备有限公司",
+      "shortName": "博川矿机",
+      "capabilities": "球磨机、充气浮选机、中心传动浓缩机",
+      "contactName": "吴经理",
+      "contactPhone": "13800000104",
+      "notes": "示范厂家 4：成套浮选与磨矿竞品厂（演示主机含子项 included_in_line 防双算）"
+    },
+    {
+      "code": "SUP-DEMO-05",
+      "name": "润泽固液分离科技有限公司",
+      "shortName": "润泽过滤",
+      "capabilities": "高压隔膜压滤机、絮凝剂自动制备装置",
+      "contactName": "赵工",
+      "contactPhone": "13800000105",
+      "notes": "示范厂家 5：过滤脱水专项厂（演示缺技术协议直通比价与风险标牌）"
+    },
+    {
+      "code": "SUP-DEMO-06",
+      "name": "海川流体机械有限公司",
+      "shortName": "海川流体",
+      "capabilities": "水力旋流器组、耐磨渣浆泵",
+      "contactName": "孙经理",
+      "contactPhone": "13800000106",
+      "notes": "示范厂家 6：水力旋流器专项厂（演示单机精简补位拼图）"
+    }
+  ],
+  "invitations": [
+    {
+      "supplierCode": "SUP-DEMO-01",
+      "scopeType": "all",
+      "inviteSummary": "首轮发出清源选厂全厂标准设备清单（示范版 V1），邀约碎矿分选工段报价与技术协议。",
+      "versions": [
+        {
+          "tag": "v1",
+          "trigger": "initial",
+          "occurredAt": "2026-12-18T09:30:00+08:00",
+          "quoteDate": "2026-12-18",
+          "summary": "华辰重工首轮碎矿工段报价单（284.00 万元）及技术协议",
+          "taxMode": "tax_included",
+          "taxRate": "0.13",
+          "currency": "CNY",
+          "coverTotalYuan": "2840000",
+          "hasTechDoc": true,
+          "commercialTerms": {
+            "paymentTerms": "预付 30%，发货前付 60%，质保金 10%（12 个月）",
+            "deliveryTerms": "合同生效且收到预付款后 55 天交货",
+            "freight": "含公路运费至项目现场车板交货",
+            "installation": "含免费现场安装指导与调试服务",
+            "warranty": "设备调试合格后 12 个月或到货后 18 个月（先到为准）"
+          },
+          "lines": [
+            {
+              "order": 1, "code": "QY-PSYX-ZDJ-P1", "name": "重型棒条给料机", "spec": "ZSW-1100×4200，15 kW",
+              "qty": "1", "unit": "台", "unitPrice": "185000", "totalYuan": "185000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-ZDJ-P1" },
+              "fields": [
+                { "id": "hc_p1_motor", "group": "params", "label": "驱动电机", "value": "双振动电机 2×7.5 kW（380V / IP55）", "page": 2 }
+              ]
+            },
+            {
+              "order": 2, "code": "QY-PSYX-ESJ-P2", "name": "欧版颚式破碎机", "spec": "HC-PE840×1100，110 kW",
+              "qty": "1", "unit": "台", "unitPrice": "645000", "totalYuan": "645000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-ESJ-P2" },
+              "fields": [
+                { "id": "hc_p2_motor", "group": "params", "label": "电机与主轴承", "value": "110 kW 国产一线电机；调心滚子轴承（品牌未列明）", "page": 2 },
+                { "id": "hc_p2_liner", "group": "params", "label": "颚板材质", "value": "Mn18Cr2 高锰钢齿板", "page": 2 }
+              ]
+            },
+            {
+              "order": 3, "code": "QY-PSYX-YZJ-P4", "name": "单缸液压圆锥破碎机（中碎）", "spec": "HCS-300C，250 kW",
+              "qty": "1", "unit": "台", "unitPrice": "880000", "totalYuan": "880000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-YZJ-P4" },
+              "fields": [
+                { "id": "hc_p4_lube", "group": "supply", "label": "润滑站与电控柜", "value": "报价单备注含稀油润滑站，技术协议将电控柜列为选配", "page": 2 }
+              ]
+            },
+            {
+              "order": 4, "code": "QY-PSYX-YZJ-P6", "name": "多缸液压圆锥破碎机（细碎）", "spec": "HCH-300F，250 kW",
+              "qty": "1", "unit": "台", "unitPrice": "910000", "totalYuan": "910000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-YZJ-P6" },
+              "fields": [
+                { "id": "hc_p6_cap", "group": "params", "label": "闭路处理能力", "value": "185–220 t/h（排矿口 CSS=16 mm）", "page": 3 }
+              ]
+            },
+            {
+              "order": 5, "code": "QY-PSYX-ZDS-P7", "name": "三层圆振动筛", "spec": "3YK-2160，30 kW",
+              "qty": "1", "unit": "台", "unitPrice": "220000", "totalYuan": "220000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-ZDS-P7" },
+              "fields": [
+                { "id": "hc_p7_spares", "group": "aux", "label": "一年备品备件", "value": "原报价未附一年易损筛网与激振器备件清单", "page": 3 }
+              ]
+            }
+          ],
+          "issues": [
+            {
+              "issueKey": "hc-p2-brand",
+              "kind": "clarify",
+              "scopeKind": "supplier",
+              "title": "主机驱动电机及主轴承品牌未列明",
+              "requirement": "粗碎颚式破碎机须明确主电机与主轴承品牌",
+              "response": "技术协议仅写国产一线品牌，未落具体品牌型号",
+              "impact": "交货验收时缺乏品牌合同基准，存在以次充好争议风险",
+              "guidance": "要求书面明确具体品牌清单，确认是否含在现价内",
+              "question": "请书面明确 P2 颚式破碎机驱动电机及主轴承的具体品牌型号与对应质保承诺。",
+              "blocking": false,
+              "lineNos": [2],
+              "itemCodes": ["QY-PSYX-ESJ-P2"],
+              "group": "params",
+              "fieldId": "hc_p2_motor",
+              "page": 2
+            },
+            {
+              "issueKey": "hc-p4-scope-conflict",
+              "kind": "deviation",
+              "scopeKind": "supplier",
+              "title": "报价单与技术协议对液压电控柜含价边界前后矛盾",
+              "requirement": "中碎单缸圆锥破应明确润滑站、液压站及电控柜供货边界且两份文件口径一致",
+              "response": "报价单备注称含稀油润滑站，但技术协议供货表将液压电控柜列为选配",
+              "impact": "典型报价与协议口径不一致，后期增项风险高",
+              "guidance": "要求书面确认电控柜与润滑站均全含入主机价并修订技术协议",
+              "question": "P4 中碎单缸圆锥破碎机报价备注与技术协议供货表存在冲突，请明确稀油润滑站、液压电控柜及随机专用工具是否全部包含在当前单价内。",
+              "blocking": true,
+              "lineNos": [3],
+              "itemCodes": ["QY-PSYX-YZJ-P4"],
+              "group": "supply",
+              "fieldId": "hc_p4_lube",
+              "page": 2
+            },
+            {
+              "issueKey": "hc-p7-spares",
+              "kind": "clarify",
+              "scopeKind": "supplier",
+              "title": "圆振动筛缺一年期随车备件清单",
+              "requirement": "须随报价明确一年期易损筛网、油封及弹簧备件明细",
+              "response": "原报价书及技术协议均未列备件清单",
+              "impact": "无法对比真实全生命周期配置完整度",
+              "guidance": "要求补列备件明细及是否含入现价",
+              "question": "请补充 P7 圆振动筛一年期随机备品备件与聚氨酯筛网清单，并注明是否已计入现行报价。",
+              "blocking": false,
+              "lineNos": [5],
+              "itemCodes": ["QY-PSYX-ZDS-P7"],
+              "group": "aux",
+              "fieldId": "hc_p7_spares",
+              "page": 3
+            }
+          ]
+        },
+        {
+          "tag": "v2",
+          "trigger": "clarification_reply",
+          "occurredAt": "2026-12-22T15:20:00+08:00",
+          "quoteDate": "2026-12-22",
+          "summary": "华辰重工响应第 1 轮书面澄清：补齐品牌与电控柜全含承诺，总价优化至 271.50 万元",
+          "recordChangeNote": "书面澄清回复：明确 P2 卧龙电机 + 瓦轴/SKF 轴承、确认 P4 润滑站与 PLC 电控柜全含、补齐 P7 一年备件清单，并优化各主机价格共计下调 12.50 万元。",
+          "taxMode": "tax_included",
+          "taxRate": "0.13",
+          "currency": "CNY",
+          "coverTotalYuan": "2715000",
+          "hasTechDoc": true,
+          "commercialTerms": {
+            "paymentTerms": "预付 30%，发货前付 60%，质保金 10%（12 个月）",
+            "deliveryTerms": "合同生效且收到预付款后 50 天交货",
+            "freight": "含公路运费至项目现场车板交货",
+            "installation": "含免费现场安装指导、联动调试及操作培训",
+            "warranty": "设备调试合格后 12 个月或到货后 18 个月（先到为准）"
+          },
+          "lines": [
+            {
+              "order": 1, "code": "QY-PSYX-ZDJ-P1", "name": "重型棒条给料机", "spec": "ZSW-1100×4200，15 kW",
+              "qty": "1", "unit": "台", "unitPrice": "178000", "totalYuan": "178000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-ZDJ-P1" },
+              "fields": [
+                { "id": "hc_p1_motor", "group": "params", "label": "驱动电机", "value": "卧龙双振动电机 2×7.5 kW（380V / IP55）", "page": 2 }
+              ]
+            },
+            {
+              "order": 2, "code": "QY-PSYX-ESJ-P2", "name": "欧版颚式破碎机", "spec": "HC-PE840×1100，110 kW",
+              "qty": "1", "unit": "台", "unitPrice": "618000", "totalYuan": "618000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-ESJ-P2" },
+              "fields": [
+                { "id": "hc_p2_motor", "group": "params", "label": "电机与主轴承", "value": "卧龙 110 kW 电机（IP55）；SKF 调心滚子轴承（已书面锁定）", "page": 2 },
+                { "id": "hc_p2_liner", "group": "params", "label": "颚板材质", "value": "Mn18Cr2 高锰钢齿板，随车附 1 套备用动静颚板", "page": 2 }
+              ]
+            },
+            {
+              "order": 3, "code": "QY-PSYX-YZJ-P4", "name": "单缸液压圆锥破碎机（中碎）", "spec": "HCS-300C，250 kW",
+              "qty": "1", "unit": "台", "unitPrice": "842000", "totalYuan": "842000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-YZJ-P4" },
+              "fields": [
+                { "id": "hc_p4_lube", "group": "supply", "label": "润滑站与电控柜", "value": "已书面确认含双泵稀油润滑站、液压站、PLC 自动电控柜及专用拆装工具", "page": 2 }
+              ]
+            },
+            {
+              "order": 4, "code": "QY-PSYX-YZJ-P6", "name": "多缸液压圆锥破碎机（细碎）", "spec": "HCH-300F，250 kW",
+              "qty": "1", "unit": "台", "unitPrice": "869000", "totalYuan": "869000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-YZJ-P6" },
+              "fields": [
+                { "id": "hc_p6_cap", "group": "params", "label": "闭路处理能力", "value": "190–225 t/h（CSS=16 mm，含恒腔型衬板）", "page": 3 }
+              ]
+            },
+            {
+              "order": 5, "code": "QY-PSYX-ZDS-P7", "name": "三层圆振动筛", "spec": "3YK-2160，30 kW",
+              "qty": "1", "unit": "台", "unitPrice": "208000", "totalYuan": "208000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-ZDS-P7" },
+              "fields": [
+                { "id": "hc_p7_spares", "group": "aux", "label": "一年备品备件", "value": "含 2 套聚氨酯筛网、4 套油封及 1 套减振弹簧（计入主机价）", "page": 3 }
+              ]
+            }
+          ],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "supplierCode": "SUP-DEMO-02",
+      "scopeType": "all",
+      "inviteSummary": "首轮发出清源选厂全厂标准设备清单（示范版 V1），邀约碎矿分选工段报价与技术协议。",
+      "versions": [
+        {
+          "tag": "v1",
+          "trigger": "initial",
+          "occurredAt": "2026-12-19T14:10:00+08:00",
+          "quoteDate": "2026-12-19",
+          "summary": "恒远重工首轮碎矿报价单（282.70 万元，含 1 项清单外多报除尘设备）及技术协议",
+          "taxMode": "tax_included",
+          "taxRate": "0.13",
+          "currency": "CNY",
+          "coverTotalYuan": "2827000",
+          "hasTechDoc": true,
+          "commercialTerms": {
+            "paymentTerms": "预付 30%，提货前付 65%，质保金 5%（12 个月）",
+            "deliveryTerms": "合同签订后 60 天内发货",
+            "freight": "含国内汽运运费（不含现场卸车吊装）",
+            "installation": "派 1 名工程师免费指导安装 10 天",
+            "warranty": "投产后 12 个月"
+          },
+          "lines": [
+            {
+              "order": 1, "code": "QY-PSYX-ZDJ-P1", "name": "棒条振动给料机", "spec": "HZG-GZT1142，15 kW",
+              "qty": "1", "unit": "台", "unitPrice": "172000", "totalYuan": "172000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-ZDJ-P1" },
+              "fields": [
+                { "id": "hy_p1_motor", "group": "params", "label": "驱动电机", "value": "佳木斯 2×7.5 kW（IP55）", "page": 2 }
+              ]
+            },
+            {
+              "order": 2, "code": "QY-PSYX-ESJ-P2", "name": "重型颚式破碎机", "spec": "HZG-PE860×1100，110 kW",
+              "qty": "1", "unit": "台", "unitPrice": "635000", "totalYuan": "635000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-ESJ-P2" },
+              "fields": [
+                { "id": "hy_p2_motor", "group": "params", "label": "电机与主轴承", "value": "皖南 110 kW 电机；人本/瓦轴调心滚子轴承", "page": 2 }
+              ]
+            },
+            {
+              "order": 3, "code": "QY-PSYX-YZJ-P4", "name": "单缸液压圆锥破碎机（中碎）", "spec": "HZG-SC315，250 kW",
+              "qty": "1", "unit": "台", "unitPrice": "825000", "totalYuan": "825000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-YZJ-P4" },
+              "fields": [
+                { "id": "hy_p4_lube", "group": "supply", "label": "供货范围", "value": "含润滑站、液压站及 PLC 电控柜", "page": 2 }
+              ]
+            },
+            {
+              "order": 4, "code": "QY-PSYX-YZJ-P6", "name": "液压圆锥破碎机（细碎）", "spec": "HZG-HP300，250 kW",
+              "qty": "1", "unit": "台", "unitPrice": "854000", "totalYuan": "854000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-YZJ-P6" },
+              "fields": [
+                { "id": "hy_p6_cap", "group": "params", "label": "闭路处理能力", "value": "195 t/h（排矿口 16 mm）", "page": 3 }
+              ]
+            },
+            {
+              "order": 5, "code": "QY-PSYX-ZDS-P7", "name": "圆振动筛", "spec": "HZG-3YA2160，30 kW",
+              "qty": "1", "unit": "台", "unitPrice": "196000", "totalYuan": "196000", "mathRole": "add",
+              "binding": { "kind": "matched", "itemCode": "QY-PSYX-ZDS-P7" },
+              "fields": [
+                { "id": "hy_p7_mesh", "group": "params", "label": "筛网配置", "value": "标配高锰钢编织筛网 1 套", "page": 3 }
+              ]
+            },
+            {
+              "order": 6, "code": null, "name": "移动式破碎站干雾抑尘系统（厂家另报）", "spec": "GW-60 环保除尘模块，11 kW",
+              "qty": "1", "unit": "套", "unitPrice": "145000", "totalYuan": "145000", "mathRole": "add",
+              "binding": { "kind": "outside", "note": "我方标准清单未采购该项除尘设备，属于厂家自行增报项；保留原单总价 282.70 万元不擅改，隔离标「厂家多报」并挂待澄清核减。" },
+              "fields": []
+            }
+          ],
+          "issues": [
+            {
+              "issueKey": "hy-outside-dust",
+              "kind": "clarify",
+              "scopeKind": "supplier",
+              "title": "原报价夹带 1 项清单外增报设备（干雾抑尘系统 14.50 万元）",
+              "requirement": "按我方标准设备清单逐项报价，不得擅增清单外独立设备混入总价",
+              "response": "报价表第 6 行自行增加干雾抑尘系统 14.50 万元并计入封面总价 282.70 万元",
+              "impact": "若直接拿封面总价横向对比会虚增 14.50 万元，需厂家确认核减后重报净价",
+              "guidance": "要求厂家说明是否为推荐选配，如非必需请从总报价单中核减并出具新版报价",
+              "question": "报价单第 6 行所列「移动式破碎站干雾抑尘系统（14.50 万元）」不在我方本次设备清单采购范围内，请确认是否可从报价总表中核减并按实际清单范围出具修订报价。",
+              "blocking": false,
+              "lineNos": [6],
+              "itemCodes": [],
+              "group": "supply",
+              "page": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "supplierCode": "SUP-DEMO-03",
+      "scopeType": "all",
+      "inviteSummary": "首轮发出清源选厂全厂标准设备清单（示范版 V1），邀约磨矿分级、铅锌硫混合浮选成套机组及浓缩机报价。",
+      "versions": [
+        {
+          "tag": "v1",
+          "trigger": "initial",
+          "occurredAt": "2026-12-18T16:40:00+08:00",
+          "quoteDate": "2026-12-18",
+          "summary": "青峰矿装首轮成套报价（816.40 万元，三级浮选机组逐项分列，缺 207/W3 浓缩机扭矩参数）",
+          "taxMode": "tax_included",
+          "taxRate": "0.13",
+          "currency": "CNY",
+          "coverTotalYuan": "8164000",
+          "hasTechDoc": true,
+          "commercialTerms": {
+            "paymentTerms": "预付 30%，进度款 30%，发货前 30%，质保金 10%",
+            "deliveryTerms": "收到预付款后 65 天分批交货",
+            "freight": "含运费至项目现场指定堆场",
+            "installation": "含指导安装、单机试车及负荷联动调试",
+            "warranty": "投产后 12 个月"
+          },
+          "lines": [
+            { "order": 1, "code": "QY-MKFJ-QMJ-M2", "name": "湿式节能溢流型球磨机", "spec": "MQY3245，710 kW（配气动离合器+慢传）", "qty": "1", "unit": "台", "unitPrice": "2180000", "totalYuan": "2180000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-MKFJ-QMJ-M2" }, "fields": [{ "id": "qf_m2_bearing", "group": "params", "label": "主轴承与电机", "value": "滚动轴承（SKF/FAG）+ 710 kW 高压 10kV 同步电机", "page": 2 }] },
+            { "order": 2, "code": "QY-LHF-NMJ-207", "name": "液压中心传动浓缩机", "spec": "NZS-18（Φ18m），22 kW", "qty": "1", "unit": "台", "unitPrice": "940000", "totalYuan": "940000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-NMJ-207" }, "fields": [{ "id": "qf_207_torque", "group": "params", "label": "驱动扭矩与保护", "value": "原技术协议未写明额定工作扭矩及自动提耙行程", "page": 2 }] },
+            { "order": 3, "code": "QY-LHF-JBC-A1", "name": "高浓度搅拌槽", "spec": "XB-Φ2800×2800，18.5 kW", "qty": "2", "unit": "台", "unitPrice": "92000", "totalYuan": "184000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-JBC-A1" }, "fields": [] },
+            { "order": 4, "code": "QY-LHF-FXJ-A2A", "name": "充气机械搅拌式浮选机（吸浆槽）", "spec": "XCF-16，37 kW/槽", "qty": "4", "unit": "台", "unitPrice": "248000", "totalYuan": "992000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A2A" }, "fields": [{ "id": "qf_a2a_imp", "group": "params", "label": "叶轮定子材质", "value": "高耐磨聚氨酯包覆叶轮定子，轴向间隙可调", "page": 3 }] },
+            { "order": 5, "code": "QY-LHF-FXJ-A2B", "name": "充气机械搅拌式浮选机（直流槽）", "spec": "KYF-16，30 kW/槽", "qty": "4", "unit": "台", "unitPrice": "226000", "totalYuan": "904000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A2B" }, "fields": [] },
+            { "order": 6, "code": "QY-LHF-PT-A2.01", "name": "浮选除杂刮板部件（粗扫选共用）", "spec": "双边刮板传动总成，4×1.5 kW", "qty": "1", "unit": "项", "unitPrice": "116000", "totalYuan": "116000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A2.01" }, "fields": [] },
+            { "order": 7, "code": "QY-LHF-PT-A.01", "name": "给矿箱（粗扫选共用）", "spec": "16m³ 耐磨内衬给矿箱", "qty": "2", "unit": "台", "unitPrice": "34000", "totalYuan": "68000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A.01" }, "fields": [] },
+            { "order": 8, "code": "QY-LHF-PT-A.02", "name": "中间箱（粗扫选共用）", "spec": "16m³ 耐磨内衬中间箱", "qty": "1", "unit": "台", "unitPrice": "38000", "totalYuan": "38000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A.02" }, "fields": [] },
+            { "order": 9, "code": "QY-LHF-PT-A.03", "name": "尾矿箱（粗扫选共用）", "spec": "16m³ 耐磨内衬尾矿箱", "qty": "1", "unit": "台", "unitPrice": "42000", "totalYuan": "42000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A.03" }, "fields": [] },
+            { "order": 10, "code": "QY-LHF-PT-A2.02", "name": "液位控制与充气量自控系统（粗扫选）", "spec": "超声波液位计+气动锥阀+PLC 柜", "qty": "1", "unit": "套", "unitPrice": "168000", "totalYuan": "168000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A2.02" }, "fields": [] },
+            { "order": 11, "code": "QY-LHF-FXJ-A5", "name": "充气机械搅拌式浮选机（精选一）", "spec": "XCF-8，22 kW", "qty": "1", "unit": "台", "unitPrice": "168000", "totalYuan": "168000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A5" }, "fields": [] },
+            { "order": 12, "code": "QY-LHF-PT-A5.01", "name": "浮选除杂刮板部件（精选一）", "spec": "适配 8m³ 槽体，1.1 kW", "qty": "1", "unit": "项", "unitPrice": "24000", "totalYuan": "24000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A5.01" }, "fields": [] },
+            { "order": 13, "code": "QY-LHF-PT-A5.02", "name": "尾矿箱及液位充气自控系统（精选一）", "spec": "8m³ 尾矿箱+气动执行器", "qty": "1", "unit": "套", "unitPrice": "66000", "totalYuan": "66000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A5.02" }, "fields": [] },
+            { "order": 14, "code": "QY-LHF-FXJ-A6", "name": "机械搅拌式浮选机（精选二）", "spec": "BF-4，11 kW/槽", "qty": "2", "unit": "台", "unitPrice": "88000", "totalYuan": "176000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A6" }, "fields": [] },
+            { "order": 15, "code": "QY-LHF-PT-A6.01", "name": "浮选刮板部件（精选二）", "spec": "适配 4m³ 双槽，1.1 kW", "qty": "1", "unit": "项", "unitPrice": "18000", "totalYuan": "18000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A6.01" }, "fields": [] },
+            { "order": 16, "code": "QY-WKCL-NMJ-W3", "name": "液压中心传动尾矿浓缩机", "spec": "NZS-21（Φ21m），30 kW", "qty": "1", "unit": "台", "unitPrice": "2080000", "totalYuan": "2080000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-WKCL-NMJ-W3" }, "fields": [{ "id": "qf_w3_torque", "group": "params", "label": "驱动扭矩与提耙", "value": "原技术协议缺 Φ21m 浓缩机额定扭矩与报警参数", "page": 4 }] }
+          ],
+          "issues": [
+            {
+              "issueKey": "qf-thickener-torque",
+              "kind": "clarify",
+              "scopeKind": "supplier",
+              "title": "两台浓缩机缺额定工作扭矩与自动提耙报警参数",
+              "requirement": "中心传动浓缩机须写明额定扭矩、停机保护扭矩、自动提耙行程及数显报警配置",
+              "response": "首版技术协议未列出 207 与 W3 两台浓缩机驱动扭矩与提耙报警值",
+              "impact": "无法核验高浓度尾矿沉降时的防压耙安全余量",
+              "guidance": "待厂家补充浓缩机详细技术规格表",
+              "question": "请补充 207（Φ18m）及 W3（Φ21m）两台浓缩机的额定工作扭矩、过载报警与自动提耙保护参数及是否带现场数显。",
+              "blocking": false,
+              "lineNos": [2, 16],
+              "itemCodes": ["QY-LHF-NMJ-207", "QY-WKCL-NMJ-W3"],
+              "group": "params",
+              "fieldId": "qf_w3_torque",
+              "page": 4
+            }
+          ]
+        },
+        {
+          "tag": "v2",
+          "trigger": "supplier_voluntary_revision",
+          "occurredAt": "2026-12-23T11:05:00+08:00",
+          "quoteDate": "2026-12-23",
+          "summary": "青峰矿装主动补交 207/W3 浓缩机详细技术协议补充件（报价 816.40 万元不变）",
+          "recordChangeNote": "厂家主动补交浓缩机驱动扭矩、自动提耙及数显过载保护技术附件，沿用首版报价单总价 816.40 万元不变。",
+          "taxMode": "tax_included",
+          "taxRate": "0.13",
+          "currency": "CNY",
+          "coverTotalYuan": "8164000",
+          "hasTechDoc": true,
+          "carryOriginal": true,
+          "commercialTerms": {
+            "paymentTerms": "预付 30%，进度款 30%，发货前 30%，质保金 10%",
+            "deliveryTerms": "收到预付款后 65 天分批交货",
+            "freight": "含运费至项目现场指定堆场",
+            "installation": "含指导安装、单机试车及负荷联动调试",
+            "warranty": "投产后 12 个月"
+          },
+          "lines": [
+            { "order": 1, "code": "QY-MKFJ-QMJ-M2", "name": "湿式节能溢流型球磨机", "spec": "MQY3245，710 kW（配气动离合器+慢传）", "qty": "1", "unit": "台", "unitPrice": "2180000", "totalYuan": "2180000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-MKFJ-QMJ-M2" }, "fields": [{ "id": "qf_m2_bearing", "group": "params", "label": "主轴承与电机", "value": "滚动轴承（SKF/FAG）+ 710 kW 高压 10kV 同步电机", "page": 2 }] },
+            { "order": 2, "code": "QY-LHF-NMJ-207", "name": "液压中心传动浓缩机", "spec": "NZS-18（Φ18m），22 kW", "qty": "1", "unit": "台", "unitPrice": "940000", "totalYuan": "940000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-NMJ-207" }, "fields": [{ "id": "qf_207_torque", "group": "params", "label": "驱动扭矩与保护", "value": "额定工作扭矩 180 kN·m，自动提耙行程 450 mm，带数字负荷报警显示", "page": 2 }] },
+            { "order": 3, "code": "QY-LHF-JBC-A1", "name": "高浓度搅拌槽", "spec": "XB-Φ2800×2800，18.5 kW", "qty": "2", "unit": "台", "unitPrice": "92000", "totalYuan": "184000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-JBC-A1" }, "fields": [] },
+            { "order": 4, "code": "QY-LHF-FXJ-A2A", "name": "充气机械搅拌式浮选机（吸浆槽）", "spec": "XCF-16，37 kW/槽", "qty": "4", "unit": "台", "unitPrice": "248000", "totalYuan": "992000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A2A" }, "fields": [{ "id": "qf_a2a_imp", "group": "params", "label": "叶轮定子材质", "value": "高耐磨聚氨酯包覆叶轮定子，轴向间隙可调", "page": 3 }] },
+            { "order": 5, "code": "QY-LHF-FXJ-A2B", "name": "充气机械搅拌式浮选机（直流槽）", "spec": "KYF-16，30 kW/槽", "qty": "4", "unit": "台", "unitPrice": "226000", "totalYuan": "904000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A2B" }, "fields": [] },
+            { "order": 6, "code": "QY-LHF-PT-A2.01", "name": "浮选除杂刮板部件（粗扫选共用）", "spec": "双边刮板传动总成，4×1.5 kW", "qty": "1", "unit": "项", "unitPrice": "116000", "totalYuan": "116000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A2.01" }, "fields": [] },
+            { "order": 7, "code": "QY-LHF-PT-A.01", "name": "给矿箱（粗扫选共用）", "spec": "16m³ 耐磨内衬给矿箱", "qty": "2", "unit": "台", "unitPrice": "34000", "totalYuan": "68000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A.01" }, "fields": [] },
+            { "order": 8, "code": "QY-LHF-PT-A.02", "name": "中间箱（粗扫选共用）", "spec": "16m³ 耐磨内衬中间箱", "qty": "1", "unit": "台", "unitPrice": "38000", "totalYuan": "38000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A.02" }, "fields": [] },
+            { "order": 9, "code": "QY-LHF-PT-A.03", "name": "尾矿箱（粗扫选共用）", "spec": "16m³ 耐磨内衬尾矿箱", "qty": "1", "unit": "台", "unitPrice": "42000", "totalYuan": "42000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A.03" }, "fields": [] },
+            { "order": 10, "code": "QY-LHF-PT-A2.02", "name": "液位控制与充气量自控系统（粗扫选）", "spec": "超声波液位计+气动锥阀+PLC 柜", "qty": "1", "unit": "套", "unitPrice": "168000", "totalYuan": "168000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A2.02" }, "fields": [] },
+            { "order": 11, "code": "QY-LHF-FXJ-A5", "name": "充气机械搅拌式浮选机（精选一）", "spec": "XCF-8，22 kW", "qty": "1", "unit": "台", "unitPrice": "168000", "totalYuan": "168000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A5" }, "fields": [] },
+            { "order": 12, "code": "QY-LHF-PT-A5.01", "name": "浮选除杂刮板部件（精选一）", "spec": "适配 8m³ 槽体，1.1 kW", "qty": "1", "unit": "项", "unitPrice": "24000", "totalYuan": "24000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A5.01" }, "fields": [] },
+            { "order": 13, "code": "QY-LHF-PT-A5.02", "name": "尾矿箱及液位充气自控系统（精选一）", "spec": "8m³ 尾矿箱+气动执行器", "qty": "1", "unit": "套", "unitPrice": "66000", "totalYuan": "66000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A5.02" }, "fields": [] },
+            { "order": 14, "code": "QY-LHF-FXJ-A6", "name": "机械搅拌式浮选机（精选二）", "spec": "BF-4，11 kW/槽", "qty": "2", "unit": "台", "unitPrice": "88000", "totalYuan": "176000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A6" }, "fields": [] },
+            { "order": 15, "code": "QY-LHF-PT-A6.01", "name": "浮选刮板部件（精选二）", "spec": "适配 4m³ 双槽，1.1 kW", "qty": "1", "unit": "项", "unitPrice": "18000", "totalYuan": "18000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A6.01" }, "fields": [] },
+            { "order": 16, "code": "QY-WKCL-NMJ-W3", "name": "液压中心传动尾矿浓缩机", "spec": "NZS-21（Φ21m），30 kW", "qty": "1", "unit": "台", "unitPrice": "2080000", "totalYuan": "2080000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-WKCL-NMJ-W3" }, "fields": [{ "id": "qf_w3_torque", "group": "params", "label": "驱动扭矩与提耙", "value": "额定工作扭矩 320 kN·m，过载 120% 报警，自动提耙行程 600 mm（带现场数显）", "page": 4 }] }
+          ],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "supplierCode": "SUP-DEMO-04",
+      "scopeType": "all",
+      "inviteSummary": "首轮发出清源选厂全厂标准设备清单（示范版 V1），邀约磨矿分级、铅锌硫混合浮选成套机组及浓缩机报价。",
+      "versions": [
+        {
+          "tag": "v1",
+          "trigger": "initial",
+          "occurredAt": "2026-12-20T10:15:00+08:00",
+          "quoteDate": "2026-12-20",
+          "summary": "博川矿机首轮成套报价（788.60 万元，浮选刮板/矿箱已含入主机不重算）及技术协议",
+          "taxMode": "tax_included",
+          "taxRate": "0.13",
+          "currency": "CNY",
+          "coverTotalYuan": "7886000",
+          "hasTechDoc": true,
+          "commercialTerms": {
+            "paymentTerms": "预付 30%，发货前付 60%，质保金 10%（12 个月）",
+            "deliveryTerms": "合同生效后 60 天内交付",
+            "freight": "含汽运至项目现场",
+            "installation": "含安装指导及调试",
+            "warranty": "调试后 12 个月"
+          },
+          "lines": [
+            { "order": 1, "code": "QY-MKFJ-QMJ-M2", "name": "湿式溢流型球磨机", "spec": "BC-MQY3245，630 kW（厂家选型功率）", "qty": "1", "unit": "台", "unitPrice": "2090000", "totalYuan": "2090000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-MKFJ-QMJ-M2" }, "fields": [{ "id": "bc_m2_power", "group": "params", "label": "驱动功率与轴承", "value": "630 kW（低于初选 710 kW）；调心滚子轴承（瓦轴）", "page": 2 }] },
+            { "order": 2, "code": "QY-LHF-NMJ-207", "name": "高效中心传动浓缩机", "spec": "BC-NZ18（Φ18m），18.5 kW", "qty": "1", "unit": "台", "unitPrice": "910000", "totalYuan": "910000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-NMJ-207" }, "fields": [] },
+            { "order": 3, "code": "QY-LHF-JBC-A1", "name": "高效搅拌槽", "spec": "BC-XB2800，18.5 kW", "qty": "2", "unit": "台", "unitPrice": "88000", "totalYuan": "176000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-JBC-A1" }, "fields": [] },
+            { "order": 4, "code": "QY-LHF-FXJ-A2A", "name": "充气浮选机（吸浆槽，含粗扫选共用刮板与矿箱）", "spec": "XCF-16，37 kW/槽", "qty": "4", "unit": "台", "unitPrice": "275000", "totalYuan": "1100000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A2A" }, "fields": [{ "id": "bc_a2a_inc", "group": "supply", "label": "已含共用配套", "value": "主机价已包含粗扫选共用刮板、给矿箱、中间箱及尾矿箱", "page": 3 }] },
+            { "order": 5, "code": "QY-LHF-FXJ-A2B", "name": "充气浮选机（直流槽）", "spec": "KYF-16，30 kW/槽", "qty": "4", "unit": "台", "unitPrice": "232000", "totalYuan": "928000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A2B" }, "fields": [] },
+            { "order": 6, "code": "QY-LHF-PT-A2.01", "name": "浮选除杂刮板部件（已含入 A2A 主机）", "spec": "双边刮板总成", "qty": "1", "unit": "项", "unitPrice": null, "totalYuan": null, "mathRole": "included", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A2.01", "includedInLineNo": 4 }, "fields": [] },
+            { "order": 7, "code": "QY-LHF-PT-A.01", "name": "给矿箱（已含入 A2A 主机）", "spec": "16m³ 耐磨内衬", "qty": "2", "unit": "台", "unitPrice": null, "totalYuan": null, "mathRole": "included", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A.01", "includedInLineNo": 4 }, "fields": [] },
+            { "order": 8, "code": "QY-LHF-PT-A.02", "name": "中间箱（已含入 A2A 主机）", "spec": "16m³ 耐磨内衬", "qty": "1", "unit": "台", "unitPrice": null, "totalYuan": null, "mathRole": "included", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A.02", "includedInLineNo": 4 }, "fields": [] },
+            { "order": 9, "code": "QY-LHF-PT-A.03", "name": "尾矿箱（已含入 A2A 主机）", "spec": "16m³ 耐磨内衬", "qty": "1", "unit": "台", "unitPrice": null, "totalYuan": null, "mathRole": "included", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A.03", "includedInLineNo": 4 }, "fields": [] },
+            { "order": 10, "code": "QY-LHF-PT-A2.02", "name": "液位与充气自控系统（粗扫选）", "spec": "超声波液位+气动阀+控制柜", "qty": "1", "unit": "套", "unitPrice": "162000", "totalYuan": "162000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A2.02" }, "fields": [] },
+            { "order": 11, "code": "QY-LHF-FXJ-A5", "name": "充气浮选机（精选一，含刮板）", "spec": "XCF-8，22 kW", "qty": "1", "unit": "台", "unitPrice": "188000", "totalYuan": "188000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A5" }, "fields": [] },
+            { "order": 12, "code": "QY-LHF-PT-A5.01", "name": "精选一刮板（已含入 A5 主机）", "spec": "适配 8m³", "qty": "1", "unit": "项", "unitPrice": null, "totalYuan": null, "mathRole": "included", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A5.01", "includedInLineNo": 11 }, "fields": [] },
+            { "order": 13, "code": "QY-LHF-PT-A5.02", "name": "尾矿箱及液位自控（精选一）", "spec": "8m³ 尾矿箱+自控阀", "qty": "1", "unit": "套", "unitPrice": "62000", "totalYuan": "62000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A5.02" }, "fields": [] },
+            { "order": 14, "code": "QY-LHF-FXJ-A6", "name": "机械搅拌浮选机（精选二，含刮板）", "spec": "BF-4，11 kW/槽", "qty": "2", "unit": "台", "unitPrice": "95000", "totalYuan": "190000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-LHF-FXJ-A6" }, "fields": [] },
+            { "order": 15, "code": "QY-LHF-PT-A6.01", "name": "精选二刮板（已含入 A6 主机）", "spec": "适配 4m³", "qty": "1", "unit": "项", "unitPrice": null, "totalYuan": null, "mathRole": "included", "binding": { "kind": "matched", "itemCode": "QY-LHF-PT-A6.01", "includedInLineNo": 14 }, "fields": [] },
+            { "order": 16, "code": "QY-WKCL-NMJ-W3", "name": "液压中心传动尾矿浓缩机", "spec": "BC-NZ21（Φ21m），30 kW", "qty": "1", "unit": "台", "unitPrice": "2080000", "totalYuan": "2080000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-WKCL-NMJ-W3" }, "fields": [{ "id": "bc_w3_torque", "group": "params", "label": "驱动扭矩", "value": "额定工作扭矩 310 kN·m，带自动提耙与数显报警", "page": 4 }] }
+          ],
+          "issues": [
+            {
+              "issueKey": "bc-m2-power-margin",
+              "kind": "clarify",
+              "scopeKind": "supplier",
+              "title": "球磨机实配电机 630 kW 低于初选 710 kW，须核实满载充填率余量",
+              "requirement": "满足 1500 t/d 给矿处理量及 38–42% 介质充填率连续满负荷运行",
+              "response": "厂家按滚动轴承降耗方案配置 630 kW 电机",
+              "impact": "滚动轴承虽可节电 6–8%，但高硬度矿石满载启动时需确认安全系数是否充足",
+              "guidance": "不直接判定低配，请厂家提供功率计算书及满载启动校核",
+              "question": "M2 球磨机贵司选配 630 kW 电机（我方初选 710 kW），请提供 42% 装球率下的轴功率计算书及满负荷连续运行保证说明。",
+              "blocking": false,
+              "lineNos": [1],
+              "itemCodes": ["QY-MKFJ-QMJ-M2"],
+              "group": "params",
+              "fieldId": "bc_m2_power",
+              "page": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "supplierCode": "SUP-DEMO-05",
+      "scopeType": "all",
+      "inviteSummary": "首轮发出清源选厂全厂标准设备清单（示范版 V1），邀约精矿与尾矿压滤机及絮凝剂装置报价。",
+      "versions": [
+        {
+          "tag": "v1",
+          "trigger": "initial",
+          "occurredAt": "2026-12-21T09:45:00+08:00",
+          "quoteDate": "2026-12-21",
+          "summary": "润泽过滤首轮纯报价单（346.80 万元，暂缺技术协议）",
+          "taxMode": "tax_included",
+          "taxRate": "0.13",
+          "currency": "CNY",
+          "coverTotalYuan": "3468000",
+          "hasTechDoc": false,
+          "commercialTerms": {
+            "paymentTerms": "预付 30%，发货前付 60%，质保金 10%",
+            "deliveryTerms": "收到预付款后 45 天交货",
+            "freight": "含汽运至项目现场",
+            "installation": "免费指导安装调试",
+            "warranty": "调试合格后 12 个月"
+          },
+          "lines": [
+            { "order": 1, "code": "QY-JKTS-YLJ-J3", "name": "全自动高压隔膜压滤机（铅锌精矿）", "spec": "RZ-XMZG120/1250", "qty": "2", "unit": "台", "unitPrice": "315000", "totalYuan": "630000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-JKTS-YLJ-J3" }, "fields": [] },
+            { "order": 2, "code": "QY-JKTS-YLJ-J5", "name": "全自动高压隔膜压滤机（钨精矿）", "spec": "RZ-XMZG40/800", "qty": "2", "unit": "台", "unitPrice": "164000", "totalYuan": "328000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-JKTS-YLJ-J5" }, "fields": [] },
+            { "order": 3, "code": "QY-WKCL-YLJ-W5", "name": "大型全自动隔膜压滤机（尾矿）", "spec": "RZ-XMZG500/1600", "qty": "3", "unit": "台", "unitPrice": "775000", "totalYuan": "2325000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-WKCL-YLJ-W5" }, "fields": [] },
+            { "order": 4, "code": "QY-WKCL-XNJ-606", "name": "絮凝剂（PAM）全自动制备装置", "spec": "RZ-PAM3000，3000 L/h", "qty": "1", "unit": "套", "unitPrice": "185000", "totalYuan": "185000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-WKCL-XNJ-606" }, "fields": [] }
+          ],
+          "issues": [
+            {
+              "issueKey": "rz-missing-tech-doc",
+              "kind": "deviation",
+              "scopeKind": "supplier",
+              "title": "未随报价提交技术协议（滤板材质、压榨压力与泵阀配置待核）",
+              "requirement": "报价须同步提交对应技术协议，明确滤板材质、隔膜压榨压力、拉板机构及电控配置",
+              "response": "仅回传报价表 1 份，暂未提供技术协议",
+              "impact": "可先参与横向价格摸底，但补齐技术协议前不可直接定标",
+              "guidance": "通知厂家尽快补交技术协议，补齐后按主动补件升 v2",
+              "question": "本次来件仅含报价表，请尽快补充 J3、J5、W5 隔膜压滤机及 606 絮凝剂装置的正式技术协议（明确滤板材质、过滤/压榨压力、滤布材质及自控配置）。",
+              "blocking": true,
+              "wholeOffer": true,
+              "quoteSection": "technical",
+              "issueType": "missing_technical_agreement",
+              "lineNos": [],
+              "itemCodes": [],
+              "page": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "supplierCode": "SUP-DEMO-06",
+      "scopeType": "all",
+      "inviteSummary": "首轮发出清源选厂全厂标准设备清单（示范版 V1），邀约水力旋流器组报价。",
+      "versions": [
+        {
+          "tag": "v1",
+          "trigger": "initial",
+          "occurredAt": "2026-12-21T14:20:00+08:00",
+          "quoteDate": "2026-12-21",
+          "summary": "海川流体首轮旋流器组报价（41.60 万元，配置齐全无偏差）及技术协议",
+          "taxMode": "tax_included",
+          "taxRate": "0.13",
+          "currency": "CNY",
+          "coverTotalYuan": "416000",
+          "hasTechDoc": true,
+          "commercialTerms": {
+            "paymentTerms": "预付 30%，货到付 60%，质保金 10%（12 个月）",
+            "deliveryTerms": "收到预付款后 30 天内发货",
+            "freight": "含汽运至项目现场",
+            "installation": "含免费现场安装指导与沉砂嘴选配调试",
+            "warranty": "设备投产后 12 个月"
+          },
+          "lines": [
+            { "order": 1, "code": "QY-MKFJ-XLQ-M3", "name": "聚氨酯内衬水力旋流器组（球磨分级）", "spec": "HC-FX350-GT×4（3用1备，含分配器/阀门/压力表）", "qty": "1", "unit": "组", "unitPrice": "248000", "totalYuan": "248000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-MKFJ-XLQ-M3" }, "fields": [{ "id": "hcl_m3_liner", "group": "params", "label": "内衬与沉砂嘴", "value": "全耐磨橡胶内衬 + 反应烧结碳化硅沉砂嘴（配 3 种口径）", "page": 2 }] },
+            { "order": 2, "code": "QY-WKCL-XLQ-W1", "name": "水力旋流器组（尾矿分级）", "spec": "HC-FX250-GT×4（3用1备，含分配器及压力表）", "qty": "1", "unit": "组", "unitPrice": "168000", "totalYuan": "168000", "mathRole": "add", "binding": { "kind": "matched", "itemCode": "QY-WKCL-XLQ-W1" }, "fields": [{ "id": "hcl_w1_liner", "group": "params", "label": "内衬材质", "value": "高耐磨橡胶 + 碳化硅锥段", "page": 2 }] }
+          ],
+          "issues": []
+        }
+      ]
+    }
+  ]
+}

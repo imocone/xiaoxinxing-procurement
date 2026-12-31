@@ -274,6 +274,12 @@ export const SupplierTreeRail: React.FC<Props> = ({
       primaryNote,
     });
     const showTodoBadge = !isGreyed && node.openClarificationCount > 0;
+    const listChangeCount = !isGreyed ? (node.listChangeImpactCount ?? 0) : 0;
+    const listChangeSentCount = !isGreyed ? (node.listChangeSentCount ?? 0) : 0;
+    const unquotedDocHint =
+      !isGreyed && allVers.length === 0 && node.totalDocCount > 0 && showPrice
+        ? `已收 ${node.totalDocCount} 件`
+        : '';
     const handleOpenTodos = (e?: React.MouseEvent): void => {
       e?.stopPropagation();
       if (
@@ -400,8 +406,8 @@ export const SupplierTreeRail: React.FC<Props> = ({
             </button>
 
             <div className="min-w-0 flex-1">
-              {/* Row 1：厂名 + 紧凑待办数（如有） + 右对齐等宽金额 */}
-              <div className="flex w-full min-w-0 items-center gap-1.5">
+              {/* Row 1：厂名 + 当前唯一询价状态（3~4字短标） + 右对齐等宽金额 */}
+              <div className="flex w-full min-w-0 items-center gap-1">
                 <button
                   type="button"
                   onClick={pickDefaultRound}
@@ -417,30 +423,53 @@ export const SupplierTreeRail: React.FC<Props> = ({
                 >
                   {displayName}
                 </button>
-                {showTodoBadge ? (
-                  <button
-                    type="button"
-                    onClick={handleOpenTodos}
-                    title={`点击查看未完待办 ${node.openClarificationCount} 项`}
-                    className={`inline-flex shrink-0 items-center gap-1 rounded px-1 py-0.5 text-xs leading-none tabular-nums transition-colors ${
-                      isCardActive
-                        ? 'border border-amber-200/80 bg-amber-50/90 font-medium text-amber-800 hover:bg-amber-100/80'
-                        : 'text-slate-500 hover:bg-amber-50 hover:text-amber-800'
-                    }`}
-                  >
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500/85" />
-                    <span>
-                      待办
-                      <span
-                        className={
-                          isCardActive ? 'ml-0.5 font-semibold' : 'ml-0.5 font-semibold text-slate-700'
-                        }
-                      >
-                        {node.openClarificationCount}
-                      </span>
+                <button
+                  type="button"
+                  onClick={(e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    if (cardStatus.opensTasks) {
+                      handleOpenTodos(e);
+                    } else {
+                      pickDefaultRound();
+                    }
+                  }}
+                  title={cardStatus.title}
+                  className="inline-flex shrink-0 items-center text-xs leading-none"
+                >
+                  {cardStatus.tone === 'danger' ? (
+                    <span className="inline-flex items-center rounded border border-red-200/90 bg-red-50/85 px-1 py-0.5 text-xs font-semibold text-red-800">
+                      {cardStatus.label}
                     </span>
-                  </button>
-                ) : null}
+                  ) : cardStatus.tone === 'action' ? (
+                    <span className="inline-flex items-center rounded border border-amber-300/90 bg-amber-50/90 px-1 py-0.5 text-xs font-semibold text-amber-900">
+                      {cardStatus.label}
+                    </span>
+                  ) : cardStatus.tone === 'waiting' ? (
+                    <span className="inline-flex items-center rounded border border-slate-200/95 bg-slate-100/90 px-1 py-0.5 text-xs font-medium text-slate-700">
+                      {cardStatus.label}
+                    </span>
+                  ) : cardStatus.tone === 'locked' ? (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-1 py-0.5 text-xs font-medium text-slate-700">
+                      <Lock className="h-3 w-3 text-slate-500" />
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  ) : cardStatus.tone === 'ready' ? (
+                    <span className="inline-flex items-center gap-1 px-0.5 py-0.5 text-xs text-emerald-700/85">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  ) : cardStatus.tone === 'pending_review' ? (
+                    <span className="inline-flex items-center gap-1 rounded px-0.5 py-0.5 text-xs text-slate-600 transition-colors hover:bg-amber-50 hover:text-amber-800">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500/85" />
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-0.5 py-0.5 text-xs text-slate-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={pickDefaultRound}
@@ -471,56 +500,61 @@ export const SupplierTreeRail: React.FC<Props> = ({
                 </button>
               </div>
 
-              {/* Row 2：当前唯一询价状态 + 折叠态轮次/版本右齐摘要 + 悬停微动作 */}
+              {/* Row 2：待办数与清单变更项数等次级计数 + 折叠态轮次/版本右齐摘要 + 悬停微动作 */}
               <div className="mt-1 flex items-center justify-between gap-1 text-xs leading-4">
                 <button
                   type="button"
                   onClick={() => {
-                    if (cardStatus.opensTasks) {
+                    if (showTodoBadge || listChangeCount > 0) {
                       handleOpenTodos();
                     } else {
                       pickDefaultRound();
                     }
                   }}
-                  title={cardStatus.title}
                   className="flex min-w-0 flex-wrap items-center gap-1.5 text-left tabular-nums"
                 >
-                  {cardStatus.tone === 'danger' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-red-200/90 bg-red-50/85 px-2 py-0 text-xs font-semibold text-red-800">
-                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                      <span>{cardStatus.label}</span>
+                  {showTodoBadge ? (
+                    isCardActive ? (
+                      <span
+                        title={`点击查看未完待办 ${node.openClarificationCount} 项`}
+                        className="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100/80"
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                        <span>待办 {node.openClarificationCount}</span>
+                      </span>
+                    ) : (
+                      <span
+                        title={`点击查看未完待办 ${node.openClarificationCount} 项`}
+                        className="inline-flex items-center gap-1.5 text-xs text-slate-500 transition-colors hover:text-amber-800"
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500/85" />
+                        <span>
+                          待办{' '}
+                          <span className="font-medium text-slate-700">
+                            {node.openClarificationCount}
+                          </span>
+                        </span>
+                      </span>
+                    )
+                  ) : null}
+                  {listChangeCount > 0 ? (
+                    <span
+                      title={`设备清单变更待处理 ${listChangeCount} 项`}
+                      className="text-xs font-medium text-amber-800"
+                    >
+                      变更 {listChangeCount} 项
                     </span>
-                  ) : cardStatus.tone === 'action' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 bg-amber-50/90 px-2 py-0 text-xs font-semibold text-amber-900">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
-                      <span>{cardStatus.label}</span>
+                  ) : listChangeSentCount > 0 ? (
+                    <span
+                      title={`已向厂家发出 ${listChangeSentCount} 项清单变更重报要求`}
+                      className="text-xs text-slate-400"
+                    >
+                      重报 {listChangeSentCount} 项
                     </span>
-                  ) : cardStatus.tone === 'waiting' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200/95 bg-slate-100/90 px-2 py-0 text-xs font-medium text-slate-700">
-                      <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
-                      <span>{cardStatus.label}</span>
-                    </span>
-                  ) : cardStatus.tone === 'locked' ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
-                      <Lock className="h-3 w-3 text-slate-500" />
-                      <span>{cardStatus.label}</span>
-                    </span>
-                  ) : cardStatus.tone === 'ready' ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700/85">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      <span>{cardStatus.label}</span>
-                    </span>
-                  ) : cardStatus.tone === 'pending_review' ? (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-600 transition-colors hover:text-amber-800">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500/85" />
-                      <span>{cardStatus.label}</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
-                      <span>{cardStatus.label}</span>
-                    </span>
-                  )}
+                  ) : null}
+                  {unquotedDocHint ? (
+                    <span className="text-xs text-amber-700">{unquotedDocHint}</span>
+                  ) : null}
                   {hasMultiProposals && !hasMultiEvents && !isGreyed && (
                     <span className="rounded bg-slate-100 px-1 font-medium text-slate-600">
                       多方案

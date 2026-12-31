@@ -554,7 +554,7 @@ test('deriveSupplierCardStatus 准确推导左栏卡片唯一当前询价状态�
     openClarificationCount: 0,
   } as unknown as WorkbenchRoundNodeDto;
 
-  // 1. 已报价且已发清单变更重报+澄清待回函 -> 已让重报 · 待回
+  // 1. 已报价且已发清单变更重报+澄清待回函 -> 重报待回
   const sentRequoteRound = {
     ...quotedBaseRound,
     events: [rfq, first, ask],
@@ -566,7 +566,7 @@ test('deriveSupplierCardStatus 准确推导左栏卡片唯一当前询价状态�
     showPrice: true,
     canWrite: true,
   });
-  assert.equal(stRequote.label, '已让重报 · 待回');
+  assert.equal(stRequote.label, '重报待回');
   assert.equal(stRequote.tone, 'waiting');
 
   // 2. 清单有改（卡在我方）优先级高于已让重报和澄清待回
@@ -581,21 +581,21 @@ test('deriveSupplierCardStatus 准确推导左栏卡片唯一当前询价状态�
     showPrice: true,
     canWrite: true,
   });
-  assert.equal(stListImpact.label, '清单有改 · 2项');
+  assert.equal(stListImpact.label, '清单有改');
   assert.equal(stListImpact.tone, 'action');
   assert.equal(stListImpact.opensTasks, true);
 
-  // 3. 仅发澄清尚未回函 -> 澄清待回函
+  // 3. 仅发澄清尚未回函 -> 待回函
   const stClarWaiting = deriveSupplierCardStatus({
     node: makeNode({ rounds: [sentRequoteRound], openClarificationCount: 12 }),
     isGreyed: false,
     showPrice: true,
     canWrite: true,
   });
-  assert.equal(stClarWaiting.label, '澄清待回函');
+  assert.equal(stClarWaiting.label, '待回函');
   assert.equal(stClarWaiting.tone, 'waiting');
 
-  // 4. 已报价但收到厂家主动更新未录新版 -> 有看价权显示「新件待录」，无看价权不泄露更新而退回「澄清待回函」
+  // 4. 已报价但收到厂家主动更新未录新版 -> 有看价权显示「新件待录」，无看价权不泄露更新而退回「待回函」
   const updatePendingRound = {
     ...sentRequoteRound,
     events: [rfq, first, ask, update],
@@ -616,7 +616,7 @@ test('deriveSupplierCardStatus 准确推导左栏卡片唯一当前询价状态�
       showPrice: false,
       canWrite: false,
     }).label,
-    '澄清待回函',
+    '待回函',
   );
 
   // 5. 报完价有未完待办、未发澄清函 -> 待澄清（与「澄清待回函」明确区分）
@@ -653,7 +653,7 @@ test('deriveSupplierCardStatus 准确推导左栏卡片唯一当前询价状态�
     '已选定',
   );
 
-  // 7. 未报价：已发询价未回 -> 询价待回函；已收件 -> 收2件 · 待录；仅草稿 -> 待发询
+  // 7. 未报价：已发询价未回 -> 待回函；已收件 -> 来件待录；仅草稿 -> 待发询
   const rfqOnlyRound = {
     ...quotedBaseRound,
     versions: [],
@@ -668,7 +668,7 @@ test('deriveSupplierCardStatus 准确推导左栏卡片唯一当前询价状态�
       showPrice: true,
       canWrite: true,
     }).label,
-    '询价待回函',
+    '待回函',
   );
   assert.equal(
     deriveSupplierCardStatus({
@@ -680,7 +680,7 @@ test('deriveSupplierCardStatus 准确推导左栏卡片唯一当前询价状态�
       showPrice: true,
       canWrite: true,
     }).label,
-    '收2件 · 待录',
+    '来件待录',
   );
   assert.equal(
     deriveSupplierCardStatus({

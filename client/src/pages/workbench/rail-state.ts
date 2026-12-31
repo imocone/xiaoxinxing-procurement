@@ -493,7 +493,7 @@ export function deriveSupplierCardStatus(params: {
   canWrite: boolean;
   primaryNote?: string;
 }): SupplierCardStatus {
-  const { node, isGreyed, showPrice, canWrite, primaryNote = '' } = params;
+  const { node, isGreyed, showPrice, primaryNote = '' } = params;
   if (isGreyed || node.projectSupplier.participationStatus === 'excluded' || node.allEventsEliminated) {
     return {
       label: '已淘汰',
@@ -590,7 +590,7 @@ export function deriveSupplierCardStatus(params: {
   const isLocked = activeRounds.length > 0 && activeRounds.every((r) => Boolean(r.locked));
   const isIntercepted = showPrice && !hasAnyVersion && /拦截/.test(primaryNote);
 
-  // 1. 最高优：卡在我方的硬阻断 / 必办项
+  // 1. 最高优：卡在我方的硬阻断 / 必办项（统一 3~4 字短标，保证第一行在窄栏不切厂名）
   if (node.latestIntegrityHold) {
     return {
       label: '原表待核',
@@ -600,7 +600,7 @@ export function deriveSupplierCardStatus(params: {
   }
   if (listChangePending > 0) {
     return {
-      label: `清单有改 · ${listChangePending}项`,
+      label: '清单有改',
       tone: 'action',
       title: `设备清单已更新，该厂家有 ${listChangePending} 项待核对变化（认可原报或发重报），点击查看`,
       opensTasks: true,
@@ -623,7 +623,7 @@ export function deriveSupplierCardStatus(params: {
   if (hasPendingFirstEntry) {
     const cnt = node.totalDocCount;
     return {
-      label: cnt > 0 && canWrite && showPrice ? `收${cnt}件 · 待录` : '来件待录',
+      label: '来件待录',
       tone: 'action',
       title:
         cnt > 0
@@ -657,7 +657,7 @@ export function deriveSupplierCardStatus(params: {
   // 2. 次优：已发出正式要求，正在等厂家回函
   if (listChangeSent > 0) {
     return {
-      label: '已让重报 · 待回',
+      label: '重报待回',
       tone: 'waiting',
       title: hasClarWaiting
         ? `已发 ${listChangeSent} 项清单变更重报与澄清函，等待厂家回函`
@@ -666,21 +666,21 @@ export function deriveSupplierCardStatus(params: {
   }
   if (hasClarWaiting) {
     return {
-      label: '澄清待回函',
+      label: '待回函',
       tone: 'waiting',
       title: '已发出澄清要求，等待厂家回函',
     };
   }
   if (hasScopeWaiting) {
     return {
-      label: '修正待回函',
+      label: '待回函',
       tone: 'waiting',
       title: '已发出范围修正函，等待厂家回函重报',
     };
   }
   if (hasRfqWaiting) {
     return {
-      label: '询价待回函',
+      label: '待回函',
       tone: 'waiting',
       title: '已发询价函，等待厂家首次回函报价',
     };
@@ -711,9 +711,11 @@ export function deriveSupplierCardStatus(params: {
   }
   if (openTodos > 0) {
     return {
-      label: isLocked ? '已选定 · 待办' : '待澄清',
-      tone: 'pending_review',
-      title: `当前有 ${openTodos} 项未完待办尚未发函或闭环，点击查看`,
+      label: isLocked ? '已选定' : '待澄清',
+      tone: isLocked ? 'locked' : 'pending_review',
+      title: isLocked
+        ? `已完成定标锁定，当前仍有 ${openTodos} 项待办跟进中`
+        : `当前有 ${openTodos} 项未完待办尚未发函或闭环，点击查看`,
       opensTasks: true,
     };
   }

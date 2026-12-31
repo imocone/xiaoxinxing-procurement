@@ -49,13 +49,16 @@ Instead of treating complex plant equipment sourcing as a simple price spreadshe
 ### 2. 三级成套机组设备清单：机组 → 主项 & 共用配套 → 单机专属子项
 ![三级成套机组设备清单](docs/screenshots/02-equipment-list.png)
 
-### 3. 询价工作台：左栏双干树过程回合 + 右栏原位偏差与原件跳页对照
-![询价工作台与原位偏差](docs/screenshots/03-inquiry-workbench.png)
+### 3. 询价工作台：左栏两行分工状态卡 + 双干树过程回合 + 安静默认阅读态
+![询价工作台与左栏状态卡](docs/screenshots/03-inquiry-workbench.png)
 
-### 4. 唯一主比价表：多厂并排同台比价、原件跳页直达与缺协议/偏差风险标签醒目呈现
+### 4. 精工报价版本对比：一键切换「设备 / 条款 / 文件」三视图与行内三列对照表
+![精工报价版本对比](docs/screenshots/06-version-diff.png)
+
+### 5. 唯一主比价表：多厂并排同台比价、原件跳页直达与缺协议/偏差风险标签醒目呈现
 ![唯一主比价表](docs/screenshots/04-comparison-matrix.png)
 
-### 5. 精简四身份人员权限：管理员 / 操作员 / 仅查看（可看价） / 仅查看（不看价）
+### 6. 精简四身份人员权限：管理员 / 操作员 / 仅查看（可看价） / 仅查看（不看价）
 ![四身份权限管理](docs/screenshots/05-permissions.png)
 
 ---

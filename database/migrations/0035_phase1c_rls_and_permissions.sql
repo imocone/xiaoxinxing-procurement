@@ -21,10 +21,10 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
-  SELECT current_setting('role', true) = 'authenticated_workspace_aadlb6nxfoaaw'
-      OR session_user = 'authenticated_workspace_aadlb6nxfoaaw'
+  SELECT current_setting('role', true) = 'authenticated_workspace_your_app_schema'
+      OR session_user = 'authenticated_workspace_your_app_schema'
 $$;
 
 CREATE OR REPLACE FUNCTION v2_rls_is_member(p_pid uuid)
@@ -32,7 +32,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM project_members m
@@ -47,7 +47,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM project_members m
@@ -62,7 +62,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM project_members m
@@ -77,7 +77,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM project_members m
@@ -93,7 +93,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM project_members m
@@ -109,7 +109,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM supplier_maintainers sm
@@ -122,7 +122,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM project_members m
@@ -136,7 +136,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND (
     EXISTS (SELECT 1 FROM supplier_maintainers sm WHERE sm.user_id = v2_rls_uid())
@@ -153,7 +153,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT COALESCE((
     SELECT d.contains_price FROM documents d
@@ -174,7 +174,7 @@ RETURNS numeric
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT sum((e->>'qty')::numeric)
   FROM purchase_awards aw
@@ -218,7 +218,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT EXISTS (
     SELECT 1
@@ -239,7 +239,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT COALESCE(
     jsonb_agg(jsonb_build_object('documentId', dl.document_id, 'purposes', dl.link_purposes_json)),
@@ -256,7 +256,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT COALESCE(jsonb_agg(dl.link_purposes_json), '[]'::jsonb)
   FROM document_links dl
@@ -270,7 +270,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT CASE
     WHEN v2_rls_is_authenticated_caller() AND NOT v2_rls_is_member(p_project_id) THEN '[]'::jsonb
@@ -295,7 +295,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT CASE
     WHEN v2_rls_is_authenticated_caller() AND NOT v2_rls_is_member(p_project_id) THEN '[]'::jsonb
@@ -329,7 +329,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT (NOT v2_rls_is_authenticated_caller() OR v2_rls_is_member(p_project_id))
     AND EXISTS (
@@ -997,7 +997,7 @@ CREATE OR REPLACE FUNCTION v2_cmd_create_project(p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
 DECLARE
   v_code varchar(64) := TRIM(COALESCE(p_payload->>'code', ''));
@@ -1052,7 +1052,7 @@ CREATE OR REPLACE FUNCTION v2_guard_last_project_owner()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
 DECLARE
   v_other_owners int;
@@ -1123,7 +1123,7 @@ END $$;
 DROP POLICY IF EXISTS authenticated_select_policy ON supplier_maintainers;
 DROP POLICY IF EXISTS authenticated_all_policy ON supplier_maintainers;
 DROP POLICY IF EXISTS rls_auth_select ON supplier_maintainers;
-CREATE POLICY rls_auth_select ON supplier_maintainers FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_select ON supplier_maintainers FOR SELECT TO authenticated_workspace_your_app_schema
   USING (user_id = v2_rls_uid());
 
 -- 4.2 suppliers（成员/维护人可读，仅企业维护人可写删）
@@ -1133,13 +1133,13 @@ DROP POLICY IF EXISTS rls_auth_select ON suppliers;
 DROP POLICY IF EXISTS rls_auth_insert ON suppliers;
 DROP POLICY IF EXISTS rls_auth_update ON suppliers;
 DROP POLICY IF EXISTS rls_auth_delete ON suppliers;
-CREATE POLICY rls_auth_select ON suppliers FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_select ON suppliers FOR SELECT TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_supplier_maintainer() OR v2_rls_is_any_project_member());
-CREATE POLICY rls_auth_insert ON suppliers FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_insert ON suppliers FOR INSERT TO authenticated_workspace_your_app_schema
   WITH CHECK (v2_rls_is_supplier_maintainer());
-CREATE POLICY rls_auth_update ON suppliers FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_update ON suppliers FOR UPDATE TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_supplier_maintainer()) WITH CHECK (v2_rls_is_supplier_maintainer());
-CREATE POLICY rls_auth_delete ON suppliers FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_delete ON suppliers FOR DELETE TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_supplier_maintainer());
 
 -- 4.3 project_members（同项目成员可读，仅项目 owner 可增删改，杜绝越权自提权限）
@@ -1149,13 +1149,13 @@ DROP POLICY IF EXISTS rls_auth_select ON project_members;
 DROP POLICY IF EXISTS rls_auth_insert ON project_members;
 DROP POLICY IF EXISTS rls_auth_update ON project_members;
 DROP POLICY IF EXISTS rls_auth_delete ON project_members;
-CREATE POLICY rls_auth_select ON project_members FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_select ON project_members FOR SELECT TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON project_members FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_insert ON project_members FOR INSERT TO authenticated_workspace_your_app_schema
   WITH CHECK (v2_rls_is_owner(project_id));
-CREATE POLICY rls_auth_update ON project_members FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_update ON project_members FOR UPDATE TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_owner(project_id)) WITH CHECK (v2_rls_is_owner(project_id));
-CREATE POLICY rls_auth_delete ON project_members FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_delete ON project_members FOR DELETE TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_owner(project_id));
 
 -- 4.4 projects（成员可读，具备建项资格可建，writer 可改，仅 owner 可删）
@@ -1165,13 +1165,13 @@ DROP POLICY IF EXISTS rls_auth_select ON projects;
 DROP POLICY IF EXISTS rls_auth_insert ON projects;
 DROP POLICY IF EXISTS rls_auth_update ON projects;
 DROP POLICY IF EXISTS rls_auth_delete ON projects;
-CREATE POLICY rls_auth_select ON projects FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_select ON projects FOR SELECT TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_member(id));
-CREATE POLICY rls_auth_insert ON projects FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_insert ON projects FOR INSERT TO authenticated_workspace_your_app_schema
   WITH CHECK (v2_rls_can_create_project() AND owner_user_id = v2_rls_uid());
-CREATE POLICY rls_auth_update ON projects FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_update ON projects FOR UPDATE TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_writer(id)) WITH CHECK (v2_rls_is_writer(id));
-CREATE POLICY rls_auth_delete ON projects FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_delete ON projects FOR DELETE TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_owner(id));
 
 -- 4.5 非价格类项目业务表（14 张：成员可读，仅 owner/editor 可增改删）
@@ -1182,10 +1182,10 @@ DROP POLICY IF EXISTS rls_auth_select ON project_items;
 DROP POLICY IF EXISTS rls_auth_insert ON project_items;
 DROP POLICY IF EXISTS rls_auth_update ON project_items;
 DROP POLICY IF EXISTS rls_auth_delete ON project_items;
-CREATE POLICY rls_auth_select ON project_items FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON project_items FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON project_items FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON project_items FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON project_items FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON project_items FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON project_items FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON project_items FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- item_requirement_revisions
 DROP POLICY IF EXISTS authenticated_select_policy ON item_requirement_revisions;
@@ -1194,10 +1194,10 @@ DROP POLICY IF EXISTS rls_auth_select ON item_requirement_revisions;
 DROP POLICY IF EXISTS rls_auth_insert ON item_requirement_revisions;
 DROP POLICY IF EXISTS rls_auth_update ON item_requirement_revisions;
 DROP POLICY IF EXISTS rls_auth_delete ON item_requirement_revisions;
-CREATE POLICY rls_auth_select ON item_requirement_revisions FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON item_requirement_revisions FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON item_requirement_revisions FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON item_requirement_revisions FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON item_requirement_revisions FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON item_requirement_revisions FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON item_requirement_revisions FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON item_requirement_revisions FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- package_plans
 DROP POLICY IF EXISTS authenticated_select_policy ON package_plans;
@@ -1206,10 +1206,10 @@ DROP POLICY IF EXISTS rls_auth_select ON package_plans;
 DROP POLICY IF EXISTS rls_auth_insert ON package_plans;
 DROP POLICY IF EXISTS rls_auth_update ON package_plans;
 DROP POLICY IF EXISTS rls_auth_delete ON package_plans;
-CREATE POLICY rls_auth_select ON package_plans FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON package_plans FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON package_plans FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON package_plans FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON package_plans FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON package_plans FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON package_plans FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON package_plans FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- packages
 DROP POLICY IF EXISTS authenticated_select_policy ON packages;
@@ -1218,10 +1218,10 @@ DROP POLICY IF EXISTS rls_auth_select ON packages;
 DROP POLICY IF EXISTS rls_auth_insert ON packages;
 DROP POLICY IF EXISTS rls_auth_update ON packages;
 DROP POLICY IF EXISTS rls_auth_delete ON packages;
-CREATE POLICY rls_auth_select ON packages FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON packages FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON packages FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON packages FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON packages FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON packages FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON packages FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON packages FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- package_items
 DROP POLICY IF EXISTS authenticated_select_policy ON package_items;
@@ -1230,10 +1230,10 @@ DROP POLICY IF EXISTS rls_auth_select ON package_items;
 DROP POLICY IF EXISTS rls_auth_insert ON package_items;
 DROP POLICY IF EXISTS rls_auth_update ON package_items;
 DROP POLICY IF EXISTS rls_auth_delete ON package_items;
-CREATE POLICY rls_auth_select ON package_items FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON package_items FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON package_items FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON package_items FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON package_items FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON package_items FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON package_items FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON package_items FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- project_suppliers
 DROP POLICY IF EXISTS authenticated_select_policy ON project_suppliers;
@@ -1242,10 +1242,10 @@ DROP POLICY IF EXISTS rls_auth_select ON project_suppliers;
 DROP POLICY IF EXISTS rls_auth_insert ON project_suppliers;
 DROP POLICY IF EXISTS rls_auth_update ON project_suppliers;
 DROP POLICY IF EXISTS rls_auth_delete ON project_suppliers;
-CREATE POLICY rls_auth_select ON project_suppliers FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON project_suppliers FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON project_suppliers FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON project_suppliers FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON project_suppliers FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON project_suppliers FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON project_suppliers FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON project_suppliers FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- rfq_rounds
 DROP POLICY IF EXISTS authenticated_select_policy ON rfq_rounds;
@@ -1254,10 +1254,10 @@ DROP POLICY IF EXISTS rls_auth_select ON rfq_rounds;
 DROP POLICY IF EXISTS rls_auth_insert ON rfq_rounds;
 DROP POLICY IF EXISTS rls_auth_update ON rfq_rounds;
 DROP POLICY IF EXISTS rls_auth_delete ON rfq_rounds;
-CREATE POLICY rls_auth_select ON rfq_rounds FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON rfq_rounds FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON rfq_rounds FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON rfq_rounds FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON rfq_rounds FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON rfq_rounds FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON rfq_rounds FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON rfq_rounds FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- rfq_event_suppliers
 DROP POLICY IF EXISTS authenticated_select_policy ON rfq_event_suppliers;
@@ -1266,10 +1266,10 @@ DROP POLICY IF EXISTS rls_auth_select ON rfq_event_suppliers;
 DROP POLICY IF EXISTS rls_auth_insert ON rfq_event_suppliers;
 DROP POLICY IF EXISTS rls_auth_update ON rfq_event_suppliers;
 DROP POLICY IF EXISTS rls_auth_delete ON rfq_event_suppliers;
-CREATE POLICY rls_auth_select ON rfq_event_suppliers FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON rfq_event_suppliers FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON rfq_event_suppliers FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON rfq_event_suppliers FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON rfq_event_suppliers FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON rfq_event_suppliers FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON rfq_event_suppliers FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON rfq_event_suppliers FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- rfq_invitations
 DROP POLICY IF EXISTS authenticated_select_policy ON rfq_invitations;
@@ -1278,10 +1278,10 @@ DROP POLICY IF EXISTS rls_auth_select ON rfq_invitations;
 DROP POLICY IF EXISTS rls_auth_insert ON rfq_invitations;
 DROP POLICY IF EXISTS rls_auth_update ON rfq_invitations;
 DROP POLICY IF EXISTS rls_auth_delete ON rfq_invitations;
-CREATE POLICY rls_auth_select ON rfq_invitations FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON rfq_invitations FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON rfq_invitations FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON rfq_invitations FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON rfq_invitations FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON rfq_invitations FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON rfq_invitations FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON rfq_invitations FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- correspondence
 DROP POLICY IF EXISTS authenticated_select_policy ON correspondence;
@@ -1290,10 +1290,10 @@ DROP POLICY IF EXISTS rls_auth_select ON correspondence;
 DROP POLICY IF EXISTS rls_auth_insert ON correspondence;
 DROP POLICY IF EXISTS rls_auth_update ON correspondence;
 DROP POLICY IF EXISTS rls_auth_delete ON correspondence;
-CREATE POLICY rls_auth_select ON correspondence FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON correspondence FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON correspondence FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON correspondence FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON correspondence FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON correspondence FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON correspondence FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON correspondence FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- scope_items
 DROP POLICY IF EXISTS authenticated_select_policy ON scope_items;
@@ -1302,10 +1302,10 @@ DROP POLICY IF EXISTS rls_auth_select ON scope_items;
 DROP POLICY IF EXISTS rls_auth_insert ON scope_items;
 DROP POLICY IF EXISTS rls_auth_update ON scope_items;
 DROP POLICY IF EXISTS rls_auth_delete ON scope_items;
-CREATE POLICY rls_auth_select ON scope_items FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON scope_items FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON scope_items FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON scope_items FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON scope_items FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON scope_items FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON scope_items FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON scope_items FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- clarifications
 DROP POLICY IF EXISTS authenticated_select_policy ON clarifications;
@@ -1314,10 +1314,10 @@ DROP POLICY IF EXISTS rls_auth_select ON clarifications;
 DROP POLICY IF EXISTS rls_auth_insert ON clarifications;
 DROP POLICY IF EXISTS rls_auth_update ON clarifications;
 DROP POLICY IF EXISTS rls_auth_delete ON clarifications;
-CREATE POLICY rls_auth_select ON clarifications FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON clarifications FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON clarifications FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON clarifications FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON clarifications FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON clarifications FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON clarifications FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON clarifications FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- clarification_refs
 DROP POLICY IF EXISTS authenticated_select_policy ON clarification_refs;
@@ -1326,10 +1326,10 @@ DROP POLICY IF EXISTS rls_auth_select ON clarification_refs;
 DROP POLICY IF EXISTS rls_auth_insert ON clarification_refs;
 DROP POLICY IF EXISTS rls_auth_update ON clarification_refs;
 DROP POLICY IF EXISTS rls_auth_delete ON clarification_refs;
-CREATE POLICY rls_auth_select ON clarification_refs FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON clarification_refs FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON clarification_refs FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON clarification_refs FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON clarification_refs FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON clarification_refs FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON clarification_refs FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON clarification_refs FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- review_records
 DROP POLICY IF EXISTS authenticated_select_policy ON review_records;
@@ -1338,10 +1338,10 @@ DROP POLICY IF EXISTS rls_auth_select ON review_records;
 DROP POLICY IF EXISTS rls_auth_insert ON review_records;
 DROP POLICY IF EXISTS rls_auth_update ON review_records;
 DROP POLICY IF EXISTS rls_auth_delete ON review_records;
-CREATE POLICY rls_auth_select ON review_records FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_member(project_id));
-CREATE POLICY rls_auth_insert ON review_records FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_update ON review_records FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
-CREATE POLICY rls_auth_delete ON review_records FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_select ON review_records FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_is_member(project_id));
+CREATE POLICY rls_auth_insert ON review_records FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_update ON review_records FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id)) WITH CHECK (v2_rls_is_writer(project_id));
+CREATE POLICY rls_auth_delete ON review_records FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_is_writer(project_id));
 
 -- 4.6 价格/商务敏感表（9 张：仅 can_view_price 可读，仅 owner/editor + can_view_price 可增改删）
 -- supplier_proposals
@@ -1351,10 +1351,10 @@ DROP POLICY IF EXISTS rls_auth_select ON supplier_proposals;
 DROP POLICY IF EXISTS rls_auth_insert ON supplier_proposals;
 DROP POLICY IF EXISTS rls_auth_update ON supplier_proposals;
 DROP POLICY IF EXISTS rls_auth_delete ON supplier_proposals;
-CREATE POLICY rls_auth_select ON supplier_proposals FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_view_price(project_id));
-CREATE POLICY rls_auth_insert ON supplier_proposals FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_update ON supplier_proposals FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_delete ON supplier_proposals FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_select ON supplier_proposals FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_can_view_price(project_id));
+CREATE POLICY rls_auth_insert ON supplier_proposals FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_update ON supplier_proposals FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_delete ON supplier_proposals FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id));
 
 -- proposal_versions
 DROP POLICY IF EXISTS authenticated_select_policy ON proposal_versions;
@@ -1363,10 +1363,10 @@ DROP POLICY IF EXISTS rls_auth_select ON proposal_versions;
 DROP POLICY IF EXISTS rls_auth_insert ON proposal_versions;
 DROP POLICY IF EXISTS rls_auth_update ON proposal_versions;
 DROP POLICY IF EXISTS rls_auth_delete ON proposal_versions;
-CREATE POLICY rls_auth_select ON proposal_versions FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_view_price(project_id));
-CREATE POLICY rls_auth_insert ON proposal_versions FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_update ON proposal_versions FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_delete ON proposal_versions FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_select ON proposal_versions FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_can_view_price(project_id));
+CREATE POLICY rls_auth_insert ON proposal_versions FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_update ON proposal_versions FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_delete ON proposal_versions FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id));
 
 -- quote_lines
 DROP POLICY IF EXISTS authenticated_select_policy ON quote_lines;
@@ -1375,10 +1375,10 @@ DROP POLICY IF EXISTS rls_auth_select ON quote_lines;
 DROP POLICY IF EXISTS rls_auth_insert ON quote_lines;
 DROP POLICY IF EXISTS rls_auth_update ON quote_lines;
 DROP POLICY IF EXISTS rls_auth_delete ON quote_lines;
-CREATE POLICY rls_auth_select ON quote_lines FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_view_price(project_id));
-CREATE POLICY rls_auth_insert ON quote_lines FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_update ON quote_lines FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_delete ON quote_lines FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_select ON quote_lines FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_can_view_price(project_id));
+CREATE POLICY rls_auth_insert ON quote_lines FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_update ON quote_lines FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_delete ON quote_lines FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id));
 
 -- quote_line_items
 DROP POLICY IF EXISTS authenticated_select_policy ON quote_line_items;
@@ -1387,10 +1387,10 @@ DROP POLICY IF EXISTS rls_auth_select ON quote_line_items;
 DROP POLICY IF EXISTS rls_auth_insert ON quote_line_items;
 DROP POLICY IF EXISTS rls_auth_update ON quote_line_items;
 DROP POLICY IF EXISTS rls_auth_delete ON quote_line_items;
-CREATE POLICY rls_auth_select ON quote_line_items FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_view_price(project_id));
-CREATE POLICY rls_auth_insert ON quote_line_items FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_update ON quote_line_items FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_delete ON quote_line_items FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_select ON quote_line_items FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_can_view_price(project_id));
+CREATE POLICY rls_auth_insert ON quote_line_items FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_update ON quote_line_items FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_delete ON quote_line_items FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id));
 
 -- comparison_scenarios
 DROP POLICY IF EXISTS authenticated_select_policy ON comparison_scenarios;
@@ -1399,10 +1399,10 @@ DROP POLICY IF EXISTS rls_auth_select ON comparison_scenarios;
 DROP POLICY IF EXISTS rls_auth_insert ON comparison_scenarios;
 DROP POLICY IF EXISTS rls_auth_update ON comparison_scenarios;
 DROP POLICY IF EXISTS rls_auth_delete ON comparison_scenarios;
-CREATE POLICY rls_auth_select ON comparison_scenarios FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_view_price(project_id));
-CREATE POLICY rls_auth_insert ON comparison_scenarios FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_update ON comparison_scenarios FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_delete ON comparison_scenarios FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_select ON comparison_scenarios FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_can_view_price(project_id));
+CREATE POLICY rls_auth_insert ON comparison_scenarios FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_update ON comparison_scenarios FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_delete ON comparison_scenarios FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id));
 
 -- purchase_awards（修复 0010 FOR ALL USING 未限写角色删除漏洞）
 DROP POLICY IF EXISTS awards_members ON purchase_awards;
@@ -1410,10 +1410,10 @@ DROP POLICY IF EXISTS rls_auth_select ON purchase_awards;
 DROP POLICY IF EXISTS rls_auth_insert ON purchase_awards;
 DROP POLICY IF EXISTS rls_auth_update ON purchase_awards;
 DROP POLICY IF EXISTS rls_auth_delete ON purchase_awards;
-CREATE POLICY rls_auth_select ON purchase_awards FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_view_price(project_id));
-CREATE POLICY rls_auth_insert ON purchase_awards FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_update ON purchase_awards FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_delete ON purchase_awards FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_select ON purchase_awards FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_can_view_price(project_id));
+CREATE POLICY rls_auth_insert ON purchase_awards FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_update ON purchase_awards FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_delete ON purchase_awards FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id));
 
 -- letter_templates（修复 0020 FOR ALL USING 未限写角色删除漏洞）
 DROP POLICY IF EXISTS letter_members ON letter_templates;
@@ -1421,10 +1421,10 @@ DROP POLICY IF EXISTS rls_auth_select ON letter_templates;
 DROP POLICY IF EXISTS rls_auth_insert ON letter_templates;
 DROP POLICY IF EXISTS rls_auth_update ON letter_templates;
 DROP POLICY IF EXISTS rls_auth_delete ON letter_templates;
-CREATE POLICY rls_auth_select ON letter_templates FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_view_price(project_id));
-CREATE POLICY rls_auth_insert ON letter_templates FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_update ON letter_templates FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_delete ON letter_templates FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_select ON letter_templates FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_can_view_price(project_id));
+CREATE POLICY rls_auth_insert ON letter_templates FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_update ON letter_templates FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_delete ON letter_templates FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id));
 
 -- agreement_reviews（拆分明确四动作策略）
 DROP POLICY IF EXISTS review_read ON agreement_reviews;
@@ -1433,10 +1433,10 @@ DROP POLICY IF EXISTS rls_auth_select ON agreement_reviews;
 DROP POLICY IF EXISTS rls_auth_insert ON agreement_reviews;
 DROP POLICY IF EXISTS rls_auth_update ON agreement_reviews;
 DROP POLICY IF EXISTS rls_auth_delete ON agreement_reviews;
-CREATE POLICY rls_auth_select ON agreement_reviews FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_view_price(project_id));
-CREATE POLICY rls_auth_insert ON agreement_reviews FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_update ON agreement_reviews FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_delete ON agreement_reviews FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_select ON agreement_reviews FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_can_view_price(project_id));
+CREATE POLICY rls_auth_insert ON agreement_reviews FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_update ON agreement_reviews FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_delete ON agreement_reviews FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id));
 
 -- review_previews（补齐受控写路径策略）
 DROP POLICY IF EXISTS review_read ON review_previews;
@@ -1444,10 +1444,10 @@ DROP POLICY IF EXISTS rls_auth_select ON review_previews;
 DROP POLICY IF EXISTS rls_auth_insert ON review_previews;
 DROP POLICY IF EXISTS rls_auth_update ON review_previews;
 DROP POLICY IF EXISTS rls_auth_delete ON review_previews;
-CREATE POLICY rls_auth_select ON review_previews FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_view_price(project_id));
-CREATE POLICY rls_auth_insert ON review_previews FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_update ON review_previews FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
-CREATE POLICY rls_auth_delete ON review_previews FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw USING (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_select ON review_previews FOR SELECT TO authenticated_workspace_your_app_schema USING (v2_rls_can_view_price(project_id));
+CREATE POLICY rls_auth_insert ON review_previews FOR INSERT TO authenticated_workspace_your_app_schema WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_update ON review_previews FOR UPDATE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id)) WITH CHECK (v2_rls_can_write_price(project_id));
+CREATE POLICY rls_auth_delete ON review_previews FOR DELETE TO authenticated_workspace_your_app_schema USING (v2_rls_can_write_price(project_id));
 
 -- 4.7 混合含价隔离表（2 张：documents / document_links）
 DROP POLICY IF EXISTS authenticated_select_policy ON documents;
@@ -1456,17 +1456,17 @@ DROP POLICY IF EXISTS rls_auth_select ON documents;
 DROP POLICY IF EXISTS rls_auth_insert ON documents;
 DROP POLICY IF EXISTS rls_auth_update ON documents;
 DROP POLICY IF EXISTS rls_auth_delete ON documents;
-CREATE POLICY rls_auth_select ON documents FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_select ON documents FOR SELECT TO authenticated_workspace_your_app_schema
   USING (
     (project_id IS NOT NULL AND v2_rls_is_member(project_id) AND (NOT contains_price OR v2_rls_can_view_price(project_id)))
     OR (project_id IS NULL AND NOT contains_price AND (v2_rls_is_supplier_maintainer() OR v2_rls_is_any_project_member()))
   );
-CREATE POLICY rls_auth_insert ON documents FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_insert ON documents FOR INSERT TO authenticated_workspace_your_app_schema
   WITH CHECK (
     (project_id IS NOT NULL AND v2_rls_is_writer(project_id) AND (NOT contains_price OR v2_rls_can_write_price(project_id)))
     OR (project_id IS NULL AND NOT contains_price AND v2_rls_is_supplier_maintainer())
   );
-CREATE POLICY rls_auth_update ON documents FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_update ON documents FOR UPDATE TO authenticated_workspace_your_app_schema
   USING (
     (project_id IS NOT NULL AND v2_rls_is_writer(project_id) AND (NOT contains_price OR v2_rls_can_write_price(project_id)))
     OR (project_id IS NULL AND NOT contains_price AND v2_rls_is_supplier_maintainer())
@@ -1475,7 +1475,7 @@ CREATE POLICY rls_auth_update ON documents FOR UPDATE TO authenticated_workspace
     (project_id IS NOT NULL AND v2_rls_is_writer(project_id) AND (NOT contains_price OR v2_rls_can_write_price(project_id)))
     OR (project_id IS NULL AND NOT contains_price AND v2_rls_is_supplier_maintainer())
   );
-CREATE POLICY rls_auth_delete ON documents FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_delete ON documents FOR DELETE TO authenticated_workspace_your_app_schema
   USING (
     (project_id IS NOT NULL AND v2_rls_is_writer(project_id) AND (NOT contains_price OR v2_rls_can_write_price(project_id)))
     OR (project_id IS NULL AND NOT contains_price AND v2_rls_is_supplier_maintainer())
@@ -1487,21 +1487,21 @@ DROP POLICY IF EXISTS rls_auth_select ON document_links;
 DROP POLICY IF EXISTS rls_auth_insert ON document_links;
 DROP POLICY IF EXISTS rls_auth_update ON document_links;
 DROP POLICY IF EXISTS rls_auth_delete ON document_links;
-CREATE POLICY rls_auth_select ON document_links FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_select ON document_links FOR SELECT TO authenticated_workspace_your_app_schema
   USING (
     v2_rls_is_member(project_id) AND (
       v2_rls_can_view_price(project_id)
       OR (proposal_version_id IS NULL AND NOT (link_purposes_json ? 'quote') AND NOT v2_rls_doc_contains_price(document_id))
     )
   );
-CREATE POLICY rls_auth_insert ON document_links FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_insert ON document_links FOR INSERT TO authenticated_workspace_your_app_schema
   WITH CHECK (
     v2_rls_is_writer(project_id) AND (
       v2_rls_can_write_price(project_id)
       OR (proposal_version_id IS NULL AND NOT (link_purposes_json ? 'quote') AND NOT v2_rls_doc_contains_price(document_id))
     )
   );
-CREATE POLICY rls_auth_update ON document_links FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_update ON document_links FOR UPDATE TO authenticated_workspace_your_app_schema
   USING (
     v2_rls_is_writer(project_id) AND (
       v2_rls_can_write_price(project_id)
@@ -1514,7 +1514,7 @@ CREATE POLICY rls_auth_update ON document_links FOR UPDATE TO authenticated_work
       OR (proposal_version_id IS NULL AND NOT (link_purposes_json ? 'quote') AND NOT v2_rls_doc_contains_price(document_id))
     )
   );
-CREATE POLICY rls_auth_delete ON document_links FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_delete ON document_links FOR DELETE TO authenticated_workspace_your_app_schema
   USING (
     v2_rls_is_writer(project_id) AND (
       v2_rls_can_write_price(project_id)
@@ -1529,20 +1529,20 @@ DROP POLICY IF EXISTS rls_auth_select ON command_receipts;
 DROP POLICY IF EXISTS rls_auth_insert ON command_receipts;
 DROP POLICY IF EXISTS rls_auth_update ON command_receipts;
 DROP POLICY IF EXISTS rls_auth_delete ON command_receipts;
-CREATE POLICY rls_auth_select ON command_receipts FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_select ON command_receipts FOR SELECT TO authenticated_workspace_your_app_schema
   USING (
     v2_rls_is_member(project_id) AND (
       v2_rls_can_view_price(project_id)
       OR command_type IN ('confirm_scope_change', 'create_rfq_and_invite', 'open_next_round', 'create_internal_clarification', 'requirement_sheet', 'notice')
     )
   );
-CREATE POLICY rls_auth_insert ON command_receipts FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_insert ON command_receipts FOR INSERT TO authenticated_workspace_your_app_schema
   WITH CHECK (
     v2_rls_is_writer(project_id) AND (
       v2_rls_can_write_price(project_id)
       OR command_type IN ('confirm_scope_change', 'create_rfq_and_invite', 'open_next_round', 'create_internal_clarification', 'requirement_sheet', 'notice')
     )
   );
-CREATE POLICY rls_auth_update ON command_receipts FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_update ON command_receipts FOR UPDATE TO authenticated_workspace_your_app_schema
   USING (v2_rls_can_write_price(project_id))
   WITH CHECK (v2_rls_can_write_price(project_id));

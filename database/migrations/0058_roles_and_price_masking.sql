@@ -26,7 +26,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_is_admin()
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND (
     'admin' = ANY(string_to_array(COALESCE(current_setting('app.role_ids', true), ''), ','))
@@ -37,7 +37,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_is_admin_uid(p_uid text)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT NULLIF(BTRIM(COALESCE(p_uid, '')), '') IS NOT NULL
     AND BTRIM(p_uid) <> 'anonymous'
@@ -50,7 +50,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_is_supplier_maintainer()
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT v2_rls_is_admin()
 $$;
@@ -58,7 +58,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_can_create_project()
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT v2_rls_uid() IS NOT NULL AND (
     v2_rls_is_admin()
@@ -69,7 +69,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_is_any_project_member()
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT v2_rls_is_admin() OR (
     v2_rls_uid() IS NOT NULL AND EXISTS (
@@ -83,7 +83,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_is_member(p_pid uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT v2_rls_is_admin() OR (
     v2_rls_uid() IS NOT NULL AND EXISTS (
@@ -98,7 +98,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_is_writer(p_pid uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT v2_rls_is_admin() OR (
     v2_rls_uid() IS NOT NULL AND EXISTS (
@@ -113,7 +113,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_is_owner(p_pid uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT v2_rls_is_admin() OR (
     v2_rls_uid() IS NOT NULL AND EXISTS (
@@ -128,7 +128,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_can_view_price(p_pid uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT v2_rls_is_admin() OR (
     v2_rls_uid() IS NOT NULL AND EXISTS (
@@ -144,7 +144,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_rls_can_write_price(p_pid uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT v2_rls_is_admin() OR (
     v2_rls_uid() IS NOT NULL AND EXISTS (
@@ -160,7 +160,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_resolve_project_access(p_project_id uuid, p_user_id text)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_uid text;
@@ -216,7 +216,7 @@ $$;
 
 DROP POLICY IF EXISTS rls_auth_select ON review_previews;
 CREATE POLICY rls_auth_select ON review_previews
-  FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+  FOR SELECT TO authenticated_workspace_your_app_schema
   USING (
     v2_rls_can_view_price(project_id)
     OR (v2_rls_is_member(project_id) AND NOT v2_rls_doc_contains_price(document_id))
@@ -229,7 +229,7 @@ CREATE POLICY rls_auth_select ON review_previews
 CREATE OR REPLACE FUNCTION v2_qry_projects_list(p_user_id text)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_uid text;
@@ -285,7 +285,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_qry_overview_bundle(p_project_id uuid, p_user_id text)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -482,7 +482,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_qry_workbench_tree(p_project_id uuid, p_user_id text)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -701,7 +701,7 @@ CREATE OR REPLACE FUNCTION v2_qry_proposals_bundle(
 )
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -975,7 +975,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_qry_invitation_workspace(p_project_id uuid, p_user_id text, p_invitation_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -1181,7 +1181,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_internal_strip_sheet_prices(p_project_id uuid, p_sheet jsonb, p_strip_history boolean DEFAULT false)
 RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT jsonb_build_object(
     'fields', COALESCE((
@@ -1224,7 +1224,7 @@ DROP FUNCTION IF EXISTS v2_qry_review_tasks(uuid, uuid);
 CREATE OR REPLACE FUNCTION v2_qry_review_tasks(pid uuid, iid uuid, p_user_id text DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_uid text;
@@ -1321,7 +1321,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_qry_invitation_agreement(p_project_id uuid, p_user_id text, p_invitation_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -1374,7 +1374,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_qry_comparison_reviews(p_project_id uuid, p_user_id text, p_version_ids uuid[])
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -1414,7 +1414,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_qry_list_change_impacts(p_project_id uuid, p_user_id text, p_invitation_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -1529,7 +1529,7 @@ CREATE OR REPLACE FUNCTION v2_qry_version_evidence(
 )
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -1602,7 +1602,7 @@ CREATE OR REPLACE FUNCTION v2_qry_evaluation_bundle(
 )
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -1735,7 +1735,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_qry_clarifications_bundle(p_project_id uuid, p_user_id text, p_invitation_id uuid DEFAULT NULL::uuid)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_access jsonb;
@@ -1806,7 +1806,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_qry_follow(uid text, pid uuid)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_uid text;
@@ -2153,7 +2153,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_qry_project_members(p_project_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 BEGIN
   IF NOT (v2_rls_is_trusted_service_caller() OR v2_rls_is_owner(p_project_id)) THEN
@@ -2194,7 +2194,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_cmd_upsert_project_member(p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_pid uuid := (p_payload->>'projectId')::uuid;
@@ -2274,7 +2274,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_cmd_remove_project_member(p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_pid uuid := (p_payload->>'projectId')::uuid;
@@ -2307,7 +2307,7 @@ $$;
 CREATE OR REPLACE FUNCTION v2_cmd_sync_admin_maintainer(p_user_id text, p_grant boolean)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_uid text := NULLIF(BTRIM(COALESCE(p_user_id, '')), '');

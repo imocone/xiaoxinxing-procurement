@@ -6,14 +6,15 @@ import { axiosForBackend } from '@client/src/api/procurement-http';
 import { toast } from 'sonner';
 import { createClarification } from '@client/src/api/evaluation';
 import { actOnClarification } from '@client/src/api/letters';
-import { acceptListChange } from '@client/src/api/sourcing';
-import { buildListChangeRequoteQuestion } from './QuoteListChanges';
+import { acceptListChange, revokeListChange } from '@client/src/api/sourcing';
+import { revisionTargets } from './list-change-actions';
 import {
   extractApiErrorMessage,
   generateIdempotencyKey,
 } from '@client/src/utils/format';
 import type {
   DocumentDto,
+  ListChangeImpactItemDto,
   InvitationWorkspaceResponse,
   ProposalVersionDto,
   RfqInvitationDto,
@@ -41,7 +42,9 @@ import {
   getTaskLineIds,
   isClosedTask,
   mergeWorkspaceTasks,
+  projectTaskForVersion,
   shortItemCode,
+  taskBelongsToVersion,
   taskMatchesQuoteLine,
 } from './review-tasks';
 
@@ -70,6 +73,7 @@ type Options = {
     fieldId?: string;
     taskId?: string;
     quoteSection?: 'commercial' | 'technical';
+    listChange?: boolean;
     stamp: number;
   };
   historical: boolean;
@@ -137,7 +141,7 @@ export function useAgreement({
   const [all, setAll] = useState(false);
   const [focusedTask, setFocusedTask] = useState<{
     id: string;
-    action: 'verify' | 'reply' | 'compose' | 'inspect' | 'list';
+    action: 'verify' | 'reply' | 'compose' | 'inspect' | 'list' | 'changes';
     ids?: string[];
     key: string;
     stamp: number;
@@ -168,7 +172,7 @@ export function useAgreement({
   const client = useQueryClient();
   const base = '/api/sourcing/projects/' + projectId + '/review';
   const disabled =
-    frozen || preview || !workspace?.writable || !agreement?.writable || !!workspace?.locked || historical;
+    frozen || preview || !workspace?.writable || !agreement?.writable || !workspace.canViewPrice || historical;
   // 冻结快照下钻绝不读取当前可修订工作摘录，避免后续修改渗入历史回看视图
   const sheet = frozen ? undefined : agreement?.sheets[versionId];
   const ids = new Set([
@@ -186,7 +190,17 @@ export function useAgreement({
       /\.(pdf|png|jpe?g|gif|webp)$/i.test(d.fileName),
   );
 
-  const tasks = useMemo(() => {
+  const activeVersionIds = useMemo(
+    () =>
+      new Set(
+        (workspace?.proposals ?? [])
+          .filter((p) => p.status === 'active' && Boolean(p.latestVersionId))
+          .map((p) => p.latestVersionId as string),
+      ),
+    [workspace?.proposals],
+  );
+
+  const allInvitationTasks = useMemo(() => {
     if (frozen) return [];
     const merged = mergeWorkspaceTasks(
       agreement?.tasks ?? [],
@@ -211,9 +225,43 @@ export function useAgreement({
     invitation,
   ]);
 
+  // Viewed version tasks: active version only sees its own + unscoped tasks;
+  // historical version restores its read-only historical deviations & clarifications.
+  const tasks = useMemo(() => {
+    const scoped = allInvitationTasks
+      .filter((t) =>
+        taskBelongsToVersion(t, versionId, { historical, activeVersionIds }),
+      )
+      .map((t) => {
+        const projected = projectTaskForVersion(t, versionId, historical);
+        const ctx = projected.context;
+        if (!ctx?.fieldId) return projected;
+        const currentField = agreement?.sheets[ctx.versionId]?.fields.find(
+          (f) => f.id === ctx.fieldId && (!f.lineId || f.lineId === ctx.lineId),
+        );
+        return { ...projected, currentField };
+      });
+    return scoped;
+  }, [allInvitationTasks, versionId, historical, activeVersionIds, agreement?.sheets]);
+
   // An equipment field scopes a new note, never the supplier's open letter.
   const roundTasks = tasks.filter(t => t.invitationId === invitationId &&
     t.projectId === projectId && t.supplierId === supplierId && t.roundNo === invitation.roundNo);
+
+  // Global right-edge FAB count strictly reflects active-version open tasks (never historical superseded versions).
+  const activeOpenRoundCount = useMemo(
+    () =>
+      allInvitationTasks.filter(
+        (t) =>
+          t.invitationId === invitationId &&
+          t.projectId === projectId &&
+          t.supplierId === supplierId &&
+          t.roundNo === invitation.roundNo &&
+          !isClosedTask(t) &&
+          taskBelongsToVersion(t, '', { historical: false, activeVersionIds }),
+      ).length,
+    [allInvitationTasks, invitationId, projectId, supplierId, invitation.roundNo, activeVersionIds],
+  );
 
   const allQuery = useQuery({
     queryKey: ['review-tasks', projectId, viewer],
@@ -243,6 +291,7 @@ export function useAgreement({
         ['follow'],
         ['clarifications-all', projectId],
         ['overview', projectId],
+        ['items', projectId],
       ].map((queryKey) => client.invalidateQueries({ queryKey })),
     );
   };
@@ -353,7 +402,7 @@ export function useAgreement({
       ? []
       : (options?.lineIds?.length ? options.lineIds : id ? [id] : []);
     const primaryLineId = pickedLineIds[0] ?? '';
-    const isWholeOffer = !primaryLineId;
+    const isWholeOffer = !primaryLineId && !options?.itemIds?.length;
     return run({
       data: {
         action: 'task',
@@ -373,7 +422,7 @@ export function useAgreement({
           original: field?.value,
           suggestionId,
           pins,
-          ...(options?.listChangeRequote ? { listChangeRequote: true } : {}),
+          ...(options?.listChangeRequote ? { listChangeRequote: true, itemIds: options.itemIds } : {}),
         },
       },
     });
@@ -386,7 +435,7 @@ export function useAgreement({
     suggestionId?: string,
     options?: ReviewCreateOptions,
   ) => {
-    const targetLineId = options?.wholeOffer
+    const targetLineId = options?.wholeOffer || options?.itemIds?.length
       ? ''
       : (options?.lineIds?.[0] ?? lineId);
     if (
@@ -559,7 +608,8 @@ export function useAgreement({
       : undefined;
     const byExplicitCode = focusItemCode
       ? version?.lines.find((l) =>
-          l.itemLinks.some((lk) => lk.itemCode === focusItemCode),
+          l.itemLinks.some((lk) => lk.itemCode === focusItemCode) ||
+          Boolean(l.groupCodes?.includes(focusItemCode)),
         )
       : undefined;
     const targetIds = getTaskLineIds(task);
@@ -612,7 +662,8 @@ export function useAgreement({
       !initialFocus.fieldId &&
       !initialFocus.taskId &&
       !initialFocus.quoteSection &&
-      !initialFocus.lineId
+      !initialFocus.lineId &&
+      !initialFocus.listChange
     )
       return;
     const token = [
@@ -622,6 +673,7 @@ export function useAgreement({
       initialFocus.fieldId ?? '',
       initialFocus.taskId ?? '',
       initialFocus.quoteSection ?? '',
+      initialFocus.listChange ? '1' : '0',
     ].join('|');
     if (handledInitialFocusRef.current === token) return;
     const hitLine =
@@ -646,14 +698,45 @@ export function useAgreement({
         key,
       });
     }
-  }, [initialFocus, enabled, frozen, agreement, version, key]);
+    if (
+      initialFocus.listChange &&
+      !disabled &&
+      !historical &&
+      workspace?.proposals.some((p) => p.status === 'active' && p.latestVersionId === version.id)
+    ) {
+      const targetLineObj = hitLine ? version.lines.find((l) => l.id === hitLine) : undefined;
+      const lineItemIds = new Set(
+        targetLineObj
+          ? [
+              ...targetLineObj.itemLinks.map((lk) => lk.projectItemId),
+              ...(targetLineObj.groupItemIds ?? []),
+            ]
+          : [],
+      );
+      const versionImpacts = (workspace.listChangeImpacts ?? []).filter(
+        (it) => it.proposalVersionId === version.id && !it.accepted,
+      );
+      const pendingImpacts = versionImpacts.filter((it) => !it.requoteSent);
+      const matchedImpact =
+        pendingImpacts.find((it) => lineItemIds.has(it.projectItemId)) ??
+        versionImpacts.find((it) => lineItemIds.has(it.projectItemId)) ??
+        pendingImpacts[0] ??
+        versionImpacts[0];
+      setSeed(undefined);
+      setAll(false);
+      setFocusedTask({
+        id: matchedImpact?.projectItemId ?? '',
+        action: 'changes',
+        key,
+        stamp: initialFocus.stamp,
+      });
+      setOpen(true);
+    }
+  }, [initialFocus, enabled, frozen, agreement, version, key, disabled, historical, workspace, setOpen]);
 
   // Register active quote desk host so the global right-edge FAB controls this supplier's task desk.
   const active = enabled && !frozen && !!agreement;
-  const openRoundCount = useMemo(
-    () => roundTasks.filter((t) => !isClosedTask(t)).length,
-    [roundTasks],
-  );
+  const openRoundCount = activeOpenRoundCount;
   const openListRef = useRef<() => void>(() => {});
   const closeDeskRef = useRef<() => void>(() => {});
   openListRef.current = () => {
@@ -726,7 +809,7 @@ export function useAgreement({
       ? version?.lines.find((l) =>
           l.itemLinks.some(
             (lk) => lk.itemCode === effectiveTarget.focusItemCode,
-          ),
+          ) || Boolean(l.groupCodes?.includes(effectiveTarget.focusItemCode!)),
         )
       : undefined;
     const lineIds = getTaskLineIds(effectiveTarget.task);
@@ -1048,25 +1131,19 @@ export function useAgreement({
   ].join(' · ');
 
   const activeListVersionNo = workspace?.activeListVersionNo ?? 1;
-  const listChangeImpacts = workspace?.listChangeImpacts ?? [];
-  const hasOpenListChangeRequoteTask = useMemo(
-    () =>
-      tasks.some(
-        (t) =>
-          t.status === 'open' &&
-          (Boolean(t.context?.listChangeRequote) || t.issueType === 'scope_gap'),
-      ),
-    [tasks],
+  const listChangeImpacts = useMemo(() =>
+    !frozen && !historical && version && versionId
+      ? (workspace?.listChangeImpacts ?? []).filter((it) => it.proposalVersionId === version.id)
+      : [], [frozen, historical, version, versionId, workspace?.listChangeImpacts]);
+  const canHandleChanges = !disabled && !!versionId && workspace?.proposals.some(
+    (proposal) => proposal.status === 'active' && proposal.latestVersionId === versionId,
   );
-  const latestActiveVersionId = useMemo(() => {
-    const activeProp = (workspace?.proposals ?? []).find((p) => p.status === 'active' && p.latestVersionId);
-    return activeProp?.latestVersionId ?? version?.id ?? null;
-  }, [workspace?.proposals, version?.id]);
 
   const locateQuoteLineByItemCode = useCallback(
     (itemCode: string) => {
       const hitLine = version?.lines.find((l) =>
-        l.itemLinks.some((lk) => lk.itemCode === itemCode),
+        l.itemLinks.some((lk) => lk.itemCode === itemCode) ||
+        Boolean(l.groupCodes?.includes(itemCode)),
       );
       if (!hitLine) {
         toast.info(`未在本版报价中找到 ${itemCode} 对应的设备行`);
@@ -1083,58 +1160,40 @@ export function useAgreement({
     [key, version?.lines],
   );
 
-  const handleAcceptListChange = useCallback(
-    async (itemIds?: string[]) => {
-      if (!latestActiveVersionId) {
-        toast.error('未找到当前有效报价版本');
-        return;
+  const decisionKey = useRef({ signature: '', id: '' });
+  const [deciding, setDeciding] = useState(false);
+  async function changeAcceptance(rows: ListChangeImpactItemDto[], revoke: boolean) {
+    if (!canHandleChanges || !agreement || gate.current) return;
+    gate.current = true;
+    setDeciding(true);
+    try {
+      const items = revisionTargets(rows, versionId, revoke);
+      const expectedLockVersion = agreement.lockVersion;
+      const signature = JSON.stringify([key, revoke, items, expectedLockVersion]);
+      if (decisionKey.current.signature !== signature) {
+        decisionKey.current = { signature, id: generateIdempotencyKey(revoke ? 'revoke-list' : 'accept-list') };
       }
-      try {
-        await acceptListChange(projectId, invitationId, {
-          proposalVersionId: latestActiveVersionId,
-          ...(itemIds && itemIds.length > 0 ? { itemIds } : {}),
-          idempotencyKey: generateIdempotencyKey('accept-list'),
-        });
-        toast.success(
-          itemIds && itemIds.length > 0
-            ? '已确认该项保持现报，清除清单变更提醒'
-            : '已确认保持现报，清除清单变更提醒并恢复比价与定标资格',
-        );
-        await Promise.all([
-          client.invalidateQueries({ queryKey: ['invitation-workspace', projectId, invitationId] }),
-          client.invalidateQueries({ queryKey: ['workbench-tree', projectId] }),
-          client.invalidateQueries({ queryKey: ['comparison-eval-union', projectId] }),
-          client.invalidateQueries({ queryKey: ['comparison-reviews', projectId] }),
-          client.invalidateQueries({ queryKey: ['items', projectId] }),
-          client.invalidateQueries({ queryKey: ['overview', projectId] }),
-        ]);
-      } catch (err: unknown) {
-        toast.error(extractApiErrorMessage(err, '保持现报操作失败'));
-        throw err;
-      }
-    },
-    [client, invitationId, latestActiveVersionId, projectId],
-  );
-
-  const handleRequestListChangeRequote = useCallback(async () => {
-    const pending = listChangeImpacts.filter((it) => !it.requoteSent);
-    if (pending.length === 0) {
-      setOpen(true);
-      return;
-    }
-    if (!hasOpenListChangeRequoteTask) {
-      const qText = buildListChangeRequoteQuestion(pending, activeListVersionNo);
-      await onCreateTask(qText, [], undefined, undefined, {
-        scopeKind: 'supplier',
-        wholeOffer: true,
-        listChangeRequote: true,
+      await (revoke ? revokeListChange : acceptListChange)(projectId, invitationId, {
+        proposalVersionId: versionId, items, expectedLockVersion, idempotencyKey: decisionKey.current.id,
       });
-      toast.success('已并入待澄清列表，可勾选与其他问题一并发出');
+      decisionKey.current = { signature: '', id: '' };
+      toast.success(revoke ? '已撤销认可，恢复待核实' : `已认可 ${items.length} 项原报价`);
+    } catch (err) {
+      const message = extractApiErrorMessage(err, revoke ? '撤销失败，请刷新后重试' : '认可失败，请刷新后重试');
+      toast.error(revoke && /定标|已锁定|先解锁/.test(message)
+        ? '该项认可已用于定标，请先在比价页解除对应选定。' : message);
+    } finally {
+      try { await invalidateReviewQueries(); }
+      finally { gate.current = false; setDeciding(false); }
     }
-    setFocusedTask({ id: '', action: 'list', key, stamp: Date.now() });
+  }
+  const revoke = canHandleChanges ? (item: ListChangeImpactItemDto) => changeAcceptance([item], true) : undefined;
+  const openListChange = canHandleChanges ? (id: string) => {
+    setSeed(undefined);
     setAll(false);
+    setFocusedTask({ id, action: 'changes', key, stamp: Date.now() });
     setOpen(true);
-  }, [activeListVersionNo, hasOpenListChangeRequoteTask, key, listChangeImpacts, onCreateTask]);
+  } : undefined;
 
   const intent = focusedTask?.key === key && open ? focusedTask : null;
   const deskScope = key;
@@ -1157,7 +1216,7 @@ export function useAgreement({
           quoteLines={quoteLineOptions}
           rawQuoteLines={version?.lines}
           disabled={disabled}
-          busy={busy}
+          busy={busy || deciding}
           open={open}
           setOpen={(value) => {
             if (!value) setFocusedTask(null);
@@ -1175,8 +1234,11 @@ export function useAgreement({
           onCreateInternal={onCreateInternal}
           activeListVersionNo={activeListVersionNo}
           listChangeImpacts={listChangeImpacts}
-          hasOpenListChangeRequoteTask={hasOpenListChangeRequoteTask}
-          onAcceptListChange={latestActiveVersionId ? handleAcceptListChange : undefined}
+          invitationLock={agreement?.lockVersion}
+          historyLocked={workspace?.locked}
+          sentItemIds={workspace?.scopeSnapshot?.items.map((it) => it.projectItemId)}
+          onAcceptListChange={canHandleChanges ? (rows) => changeAcceptance(rows, false) : undefined}
+          onRevokeListChange={revoke}
           onLocateItemCode={locateQuoteLineByItemCode}
           onOpenEpisode={onOpenEpisode && (id=>{setOpen(false);onOpenEpisode(id);})}
           onAction={onAction}
@@ -1253,14 +1315,15 @@ export function useAgreement({
     active,
     historical,
     disabled,
-    busy,
+    busy: busy || deciding,
     activeListVersionNo,
-    listChangeImpacts: historical ? [] : listChangeImpacts,
-    hasOpenListChangeRequoteTask,
-    acceptListChange: latestActiveVersionId && !historical ? handleAcceptListChange : undefined,
-    requestListChangeRequote: !historical ? handleRequestListChangeRequote : undefined,
+    listChangeImpacts,
+    openListChange,
+    revokeListChange: revoke,
     locateQuoteLineByItemCode,
     origins: sheet?.origins,
+    commercialFields:
+      sheet?.fields.filter((f) => !f.lineId && f.quoteSection === 'commercial') ?? [],
     quoteFields,
     parts: (id:string) => includedFields(sheet,id),
     invitationTasks: tasks,

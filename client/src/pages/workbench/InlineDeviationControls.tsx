@@ -16,8 +16,8 @@ import {
   getTaskLegacySource,
   getTaskPins,
   isInternalTask,
+  taskInlineDetails,
   taskIssueText,
-  taskOperatorSummary,
 } from './review-tasks';
 
 export type InlineKindChoice =
@@ -216,7 +216,14 @@ export function InlineTaskActionStrip({
     Boolean(onVerify);
   const outboundId = findTaskOutboundCorrespondenceId(task);
   const summaryText = taskIssueText(task);
-  const { detail: opDetail, guidance: opGuidance } = taskOperatorSummary(task, summaryText);
+  const inlineDetails = taskInlineDetails(task, summaryText);
+  const hasInlineDetails = Boolean(
+    inlineDetails.requirement ||
+      inlineDetails.response ||
+      inlineDetails.impact ||
+      inlineDetails.guidance ||
+      inlineDetails.fallbackDetail,
+  );
   const reasonText = summaryText || task.question?.trim() || '';
   const taskTone: 'danger' | 'pending' | 'internal' = isInternalTask(task)
     ? 'internal'
@@ -331,13 +338,33 @@ export function InlineTaskActionStrip({
               </span>
             </div>
           )}
-          {(opDetail || opGuidance) && (
+          {hasInlineDetails && (
             <div className="rc-dev-card-body">
-              {opDetail && <p className="rc-dev-card-detail">{opDetail}</p>}
-              {opGuidance && (
+              {inlineDetails.requirement && (
+                <p className="rc-dev-card-kv">
+                  <span className="rc-dev-card-k">我方要求：</span>
+                  {inlineDetails.requirement}
+                </p>
+              )}
+              {inlineDetails.response && (
+                <p className="rc-dev-card-kv">
+                  <span className="rc-dev-card-k">厂家原报：</span>
+                  {inlineDetails.response}
+                </p>
+              )}
+              {inlineDetails.impact && (
+                <p className="rc-dev-card-kv">
+                  <span className="rc-dev-card-k">影响：</span>
+                  {inlineDetails.impact}
+                </p>
+              )}
+              {inlineDetails.fallbackDetail && (
+                <p className="rc-dev-card-detail">{inlineDetails.fallbackDetail}</p>
+              )}
+              {inlineDetails.guidance && (
                 <p className="rc-dev-card-guidance">
                   <span>建议处置：</span>
-                  {opGuidance}
+                  {inlineDetails.guidance}
                 </p>
               )}
             </div>
@@ -391,9 +418,10 @@ export function InlineTaskActionStrip({
                   <button
                     type="button"
                     className="rc-dev-pill-ghost"
+                    title="在右侧待办栏定位办理"
                     onClick={() => onInspect(task.id)}
                   >
-                    详情
+                    待办
                   </button>
                 )}
               </>

@@ -12,10 +12,13 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+import fitz
+
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "lib.inquiry"
 
+from .inquiry_terms import FORBIDDEN_EXTERNAL_PHRASES, check_pdf_forbidden_phrases
 from ..style.m_style import (
     M_BLACK,
     M_BODY,
@@ -37,9 +40,19 @@ def _safe_filename_part(text: str) -> str:
     return re.sub(r'[\\/:*?"<>|\s]+', "_", text.strip()).strip("_") or "未命名"
 
 
-def normalize_letter_items(raw_items: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """支持直接传入结构化澄清条目，或直接传入 MCP review_tasks 原始数组（自动滤除内部/已关闭事项，剥离内部 guidance/impact）。"""
+def _check_text_forbidden_phrases(text: str, label: str = "技术与商务澄清函") -> None:
+    hits = [w for w in FORBIDDEN_EXTERNAL_PHRASES if w in text]
+    if hits:
+        raise AssertionError(f"[{label}] 检测到禁止出现的字样：{hits}")
+
+
+def normalize_letter_items(
+    raw_items: list[dict[str, Any]],
+    active_version_id: str | None = None,
+) -> list[dict[str, str]]:
+    """支持直接传入结构化澄清条目，或直接传入 MCP review_tasks 原始数组（自动滤除内部/已关闭/旧版本事项，剥离内部 guidance/impact）。"""
     out: list[dict[str, str]] = []
+    target_ver = str(active_version_id).strip() if active_version_id else ""
     for idx, raw in enumerate(raw_items, 1):
         # 若为 MCP review_tasks 结构，强制只保留 scopeKind == supplier 且 status == open
         if "scopeKind" in raw or "status" in raw:
@@ -48,6 +61,20 @@ def normalize_letter_items(raw_items: list[dict[str, Any]]) -> list[dict[str, st
             if raw.get("status", "open") != "open":
                 continue
             ctx = raw.get("context") or raw.get("reviewContext") or {}
+            if target_ver:
+                ctx_ver = str(ctx.get("versionId") or "").strip()
+                if ctx_ver and ctx_ver != target_ver:
+                    continue
+                if not ctx_ver:
+                    raised_vers = [
+                        str(ref.get("proposalVersionId") or "").strip()
+                        for ref in (raw.get("refs") or [])
+                        if isinstance(ref, dict)
+                        and ref.get("refRole") == "raised_on_version"
+                        and ref.get("proposalVersionId")
+                    ]
+                    if raised_vers and target_ver not in raised_vers:
+                        continue
             codes = ctx.get("itemCodes") or raw.get("itemCodes") or []
             scope_prefix = "、".join(str(c).strip() for c in codes if str(c).strip())
             base_title = str(ctx.get("title") or raw.get("title") or f"澄清事项 {idx}").strip()
@@ -87,14 +114,15 @@ def generate_clarification_letter(
     letter_date = str(config.get("date") or date.today().isoformat()).strip()
     issuer = str(config.get("issuer") or "项目采购组").strip()
     title = str(config.get("title") or "技术与商务澄清函").strip()
+    active_version_id = config.get("active_version_id") or config.get("activeVersionId")
 
-    items = normalize_letter_items(list(config.get("items") or []))
+    items = normalize_letter_items(list(config.get("items") or []), active_version_id=active_version_id)
     if not items:
-        raise ValueError("无可用的对外供应商待澄清事项（已自动排除内部核实项与非待办项）")
+        raise ValueError("无可用的对外供应商待澄清事项（已自动排除内部核实项、非待办项及历史版本项）")
 
     intro = str(
         config.get("intro")
-        or f"贵司就「{project}」提交的第 {round_no} 轮报价及技术资料已收悉。经核查，现有以下 {len(items)} 项事宜请贵司书面澄清或确认："
+        or f"贵司就「{project}」提交的第 {round_no} 轮报价及技术资料已收到。经核查，现有以下 {len(items)} 项事宜请贵司书面澄清或确认："
     ).strip()
     closing = str(
         config.get("closing")
@@ -128,6 +156,11 @@ def generate_clarification_letter(
     m_add_body(doc, closing, after_pt=6)
     m_add_signature(doc, issuer, letter_date)
 
+    docx_full_text = "\n".join(p.text for p in doc.paragraphs) + "\n" + "\n".join(
+        c.text for t in doc.tables for r in t.rows for c in r.cells
+    )
+    _check_text_forbidden_phrases(docx_full_text, "技术与商务澄清函")
+
     outdir.mkdir(parents=True, exist_ok=True)
     stem = f"{_safe_filename_part(project)}_{_safe_filename_part(supplier)}_第{round_no}轮技术与商务澄清函_{_safe_filename_part(letter_date)}"
     docx_path = outdir / f"{stem}.docx"
@@ -139,15 +172,17 @@ def generate_clarification_letter(
     if render_pdf:
         pdf_str = soffice_to_pdf(str(docx_path), str(outdir))
         pdf_path = Path(pdf_str)
+        with fitz.open(str(pdf_path)) as pdf_doc:
+            page_count = len(pdf_doc)
+        check_pdf_forbidden_phrases(
+            pdf_path,
+            range(page_count),
+            FORBIDDEN_EXTERNAL_PHRASES,
+            "技术与商务澄清函",
+        )
         if verify_fonts:
-            import fitz
-            with fitz.open(str(pdf_path)) as _pdoc:
-                page_count = len(_pdoc)
-            try:
-                verify_pdf_fonts(str(pdf_path), range(page_count))
-                font_check = {"ok": True, "bad_fonts": []}
-            except AssertionError as exc:
-                font_check = {"ok": False, "bad_fonts": [str(exc)]}
+            verify_pdf_fonts(str(pdf_path), range(page_count))
+            font_check = {"ok": True, "pages": page_count, "bad_fonts": []}
 
     return {
         "docx_path": str(docx_path),

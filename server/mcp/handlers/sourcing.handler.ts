@@ -208,7 +208,26 @@ export async function handleInquiryWorkspace(
         input.invitationId,
         caller.actor,
       );
-      const openClars = ws.clarifications.filter(
+      const activeVersionIds = new Set(
+        ws.proposals
+          .filter((p) => p.status === 'active' && Boolean(p.latestVersionId))
+          .map((p) => p.latestVersionId as string),
+      );
+      const taskById = new Map((ws.agreement?.tasks ?? []).map((t) => [t.id, t] as const));
+      const activeClars = ws.clarifications.filter((c) => {
+        const taskCtx = taskById.get(c.id)?.context;
+        if (taskCtx?.listChangeRequote) return false;
+        const ctxVerId = taskCtx?.versionId?.trim() || '';
+        if (ctxVerId) return activeVersionIds.has(ctxVerId);
+        const raisedVerIds = (c.refs ?? [])
+          .filter((r) => r.refRole === 'raised_on_version' && Boolean(r.proposalVersionId))
+          .map((r) => r.proposalVersionId as string);
+        if (raisedVerIds.length > 0) {
+          return raisedVerIds.some((vid) => activeVersionIds.has(vid));
+        }
+        return true;
+      });
+      const openClars = activeClars.filter(
         (c) => c.status !== 'resolved' && c.status !== 'accepted_deviation',
       );
       const corrLimit = input.correspondenceLimit ?? 30;
@@ -222,10 +241,10 @@ export async function handleInquiryWorkspace(
         cancelledReason: c.cancelReason ?? null,
       });
       const corrSlice = ws.correspondences.slice(0, corrLimit);
-      const clarSlice = ws.clarifications.slice(0, clarLimit);
+      const clarSlice = activeClars.slice(0, clarLimit);
       const isTruncated =
         ws.correspondences.length > corrSlice.length ||
-        ws.clarifications.length > clarSlice.length;
+        activeClars.length > clarSlice.length;
       const hints: string[] = [];
       if (ws.scopeSnapshot) {
         hints.push(
@@ -234,7 +253,7 @@ export async function handleInquiryWorkspace(
       }
       if (isTruncated) {
         hints.push(
-          `往来 ${corrSlice.length}/${ws.correspondences.length} 条、澄清 ${clarSlice.length}/${ws.clarifications.length} 条已截断；可调大 correspondenceLimit/clarificationLimit 或设 includeHandoffContext=true 获取完整协议`,
+          `往来 ${corrSlice.length}/${ws.correspondences.length} 条、澄清 ${clarSlice.length}/${activeClars.length} 条已截断；可调大 correspondenceLimit/clarificationLimit 或设 includeHandoffContext=true 获取完整协议`,
         );
       }
       return {
@@ -288,7 +307,7 @@ export async function handleInquiryWorkspace(
               documentIds: c.documentIds ?? [],
             })),
             openClarificationCount: openClars.length,
-            clarificationTotal: ws.clarifications.length,
+            clarificationTotal: activeClars.length,
             clarifications: clarSlice.map((c) => ({
               id: c.id,
               scopeKind: c.scopeKind,
@@ -440,6 +459,10 @@ const ScopeItemOutput = z.object({
   revisionNo: z.number().int(),
   snapshotName: z.string(),
   snapshotModelSpec: z.string().nullable(),
+  inquiryQuantity: z
+    .string()
+    .nullable()
+    .describe('发询时针对本厂单独指定的拆量询价数量（未单独拆量时为 null，按 snapshotQuantityNum 计）'),
   snapshotQuantityRaw: z.string().nullable(),
   snapshotQuantityNum: z.string().nullable(),
   snapshotUnit: z.string().nullable(),
@@ -534,6 +557,7 @@ export async function handleScopeGet(
           revisionNo: it.revisionNo,
           snapshotName: it.snapshotName,
           snapshotModelSpec: it.snapshotModelSpec ?? null,
+          inquiryQuantity: it.inquiryQuantity ?? null,
           snapshotQuantityRaw: it.snapshotQuantityRaw ?? null,
           snapshotQuantityNum: it.snapshotQuantityNum ?? null,
           snapshotUnit: it.snapshotUnit ?? null,
@@ -567,7 +591,7 @@ export const FollowListInput = {
   onlyOpenActions: z
     .boolean()
     .default(false)
-    .describe('是否仅返回当前活跃轮次中存在待办/待发/待核报价/待补件/等报价的跟进项（自动排除历史轮、已锁定、已关闭/未参与）'),
+    .describe('是否仅返回当前活跃轮次中存在待办/待发/待核报价/待补件/等报价的跟进项（已选定厂家有清单变化时仍提醒，排除历史轮、已关闭/未参与）'),
   limit: z.number().int().min(1).max(50).default(25).describe('每页返回跟进条数'),
   cursor: z.string().optional().describe('翻页游标，首页省略'),
 };
@@ -582,6 +606,8 @@ const FollowItemOutput = z.object({
   supplier: z.string(),
   status: z.string(),
   locked: z.boolean(),
+  listChangeCount: z.number(),
+  requoteSentCount: z.number(),
   newer: z.boolean().describe('是否已被已发出的更高轮次替代（true 表示历史轮次）'),
   quoteDraft: z.boolean().describe('是否存在尚未发布的报价暂存草稿'),
   stageLabel: z.string().describe('统一状态真源给出的当前跟进阶段标签'),
@@ -616,14 +642,33 @@ export async function handleFollowList(
   const offset = decodeOffsetCursor(input.cursor);
   try {
     const all = await deps.follow(input.projectId, caller.actor);
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
     const enriched = all.map((f) => {
-      const currentScopeVersions = (f.versions ?? []).filter((v) => v.scopeId === f.scopeId);
+      const hasHeldVersion = (f.versions ?? []).some((v) => Boolean(v.integrityHold));
+      const currentScopeVersions = (f.versions ?? []).filter((v) => !v.integrityHold);
       const missingDocs = currentScopeVersions.some((v) => !v.files) ? ['报价/技术原件'] : [];
       const openList = f.open ?? [];
       const internalOpen = openList.filter((q) => q.scope !== 'supplier').length;
+      const isOverdue = Boolean(
+        !f.eliminated &&
+          !f.locked &&
+          !f.newer &&
+          f.status !== 'closed' &&
+          f.status !== 'declined' &&
+          currentScopeVersions.length === 0 &&
+          f.due &&
+          /^\d{4}-\d{2}-\d{2}/.test(f.due) &&
+          f.due.slice(0, 10) < today,
+      );
       const unified = deriveInquiryState({
         isEliminated: Boolean(f.eliminated),
         isLocked: Boolean(f.locked),
+        listChanges: f.listChanges,
         isSupersededRound: Boolean(f.newer),
         status: isInvitationStatus(f.status) ? f.status : 'draft',
         hasIssuedScope: Boolean(f.scopeId),
@@ -631,6 +676,9 @@ export async function handleFollowList(
         hasQuoteDraft: Boolean(f.quoteDraft),
         hasStructuredQuoteForCurrentScope: currentScopeVersions.length > 0,
         hasAnyHistoricalQuote: (f.versions?.length ?? 0) > 0,
+        hasInboundAttachments: Boolean(f.hasInboundAttachments),
+        isOverdue,
+        originalStatus: hasHeldVersion ? 'held' : undefined,
         dueDate: f.due ?? null,
         missingDocs,
         openClarificationCount: openList.length,
@@ -667,6 +715,8 @@ export async function handleFollowList(
           supplier: f.supplier,
           status: f.status,
           locked: f.locked,
+          listChangeCount: f.listChanges?.pending ?? 0,
+          requoteSentCount: f.listChanges?.sent ?? 0,
           newer: f.newer,
           quoteDraft: Boolean(f.quoteDraft),
           stageLabel: unified.stageLabel,

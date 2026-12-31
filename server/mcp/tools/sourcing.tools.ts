@@ -5,6 +5,7 @@ import {
   type McpContext,
   type McpToolResult,
 } from '@lark-apaas/fullstack-nestjs-core';
+import { ResponsesService } from '@server/modules/responses/responses.service';
 import { SourcingService } from '@server/modules/sourcing/sourcing.service';
 import {
   InquiryInviteInput,
@@ -32,7 +33,10 @@ import { runMcpTool } from '@server/mcp/tools/mcp-runtime';
 
 @McpTools({ prefix: 'inquiry_' })
 export class InquiryMcpTools {
-  constructor(private readonly sourcingService: SourcingService) {}
+  constructor(
+    private readonly sourcingService: SourcingService,
+    private readonly responsesService: ResponsesService,
+  ) {}
 
   @McpTool({
     title: '查看项目询价工作台树或单厂邀请详情',
@@ -122,9 +126,9 @@ export class InquiryMcpTools {
   }
 
   @McpTool({
-    title: '维护邀请状态、参与厂家、发函范围草稿/确认与询价通知',
+    title: '维护邀请状态、参与厂家、发函范围草稿/确认、询价通知与清除报价草稿',
     description:
-      '统一维护询价日常状态与范围变更：update_invitation 改负责人/截止日/状态/下一步备注、update_project_supplier 改项目内厂家参与状态、update_event_supplier 改事件内厂家阶段、save_scope_draft 保存待告知范围草稿、confirm_scope 确认发出范围变更、notice 执行询价通知动作。要求 editor/owner 写权限。失败码：MCP_USER_REQUIRED、FORBIDDEN、CONFLICT、INVALID_INPUT。',
+      '统一维护询价日常状态与范围变更：update_invitation 改负责人/截止日/状态/下一步备注、update_project_supplier 改项目内厂家参与状态、update_event_supplier 改事件内厂家阶段、save_scope_draft 保存待告知范围草稿、confirm_scope 确认发出范围变更、notice 执行询价通知动作、clear_quote_draft 清除卡住的服务端报价暂存草稿。要求 editor/owner 写权限。失败码：MCP_USER_REQUIRED、FORBIDDEN、CONFLICT、INVALID_INPUT。',
     inputSchema: InquiryManageInput,
     outputSchema: InquiryManageOutput,
     annotations: {
@@ -152,6 +156,13 @@ export class InquiryMcpTools {
           confirmScopeChange: (pid, iid, dto, actor) =>
             this.sourcingService.confirmScopeChange(pid, iid, dto, actor),
           notice: (pid, dto, actor) => this.sourcingService.notice(pid, dto, actor),
+          clearQuoteDraft: (pid, propId, expectedLockVersion, actor) =>
+            this.responsesService.saveDraft(
+              pid,
+              propId,
+              { expectedLockVersion, draftPayload: null },
+              actor,
+            ),
         },
         input,
         ctx,

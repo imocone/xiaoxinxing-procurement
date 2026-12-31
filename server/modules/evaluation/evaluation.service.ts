@@ -96,7 +96,7 @@ export class EvaluationService {
   async awards(projectId:string,actor:RequestActor) {
     const access = await this.accessGuard.assertProjectAccess(projectId,actor);
     if (!access.canViewPrice) return [];
-    return await this.db.execute(sql`SELECT a.id,a.invitation_id "invitationId",a.version_id "versionId",a.event_key "eventKey",
+    return await this.db.execute(sql`SELECT a.id,a.invitation_id "invitationId",v.proposal_id "proposalId",a.version_id "versionId",a.event_key "eventKey",
       a.supplier_id "supplierId",s.name supplier,a.entries,a.lock_version "lockVersion",a.commitment,a.released,a.reason,
       a.actor_id actor,a.decided_at "date",a.withdrawn_at withdrawn,a.withdrawn_by "withdrawnBy",r.round_no round,v.supplier_version_no version
       FROM purchase_awards a JOIN suppliers s ON s.id=a.supplier_id JOIN proposal_versions v ON v.id=a.version_id
@@ -929,6 +929,7 @@ export class EvaluationService {
         correspondenceId: string;
         projectItemId: string;
         itemRequirementRevisionId: string;
+        inquiryQuantity: string | null;
         snapshotItemCode: string | null;
         sourcePackageName: string | null;
         changeKind: string;
@@ -942,6 +943,7 @@ export class EvaluationService {
         correspondenceId: cid,
         projectItemId: String(sc.projectItemId ?? ''),
         itemRequirementRevisionId: String(sc.itemRequirementRevisionId ?? ''),
+        inquiryQuantity: sc.inquiryQuantity == null ? null : String(sc.inquiryQuantity),
         snapshotItemCode: sc.snapshotItemCode ? String(sc.snapshotItemCode).trim() : null,
         sourcePackageName: sc.sourcePackageName ? String(sc.sourcePackageName) : null,
         changeKind: String(sc.changeKind ?? 'initial'),
@@ -1000,7 +1002,7 @@ export class EvaluationService {
             scopeCodeMap.set(sc.snapshotItemCode, sc.projectItemId);
           }
         }
-        for (const id of offeredItems(version.lines, scopeCodeMap)) businessItemIds.add(id);
+        for (const id of offeredItems(version.lines, scopeCodeMap, access.canViewPrice ? 'priced' : 'technical')) businessItemIds.add(id);
       }
     } else if (dto.scopeMode === 'single_package' && packageId) {
       const rawPkgs = Array.isArray(bundle.packages)
@@ -1013,6 +1015,8 @@ export class EvaluationService {
       for (const x of rawPkgItems) {
         const iid: string = String(x.projectItemId ?? '');
         if (!iid) continue;
+        const item = itemById.get(iid);
+        if (!item || item.status !== 'active') continue;
         businessItemIds.add(iid);
         pkgNameByItemId.set(iid, pkgName);
       }
@@ -1030,11 +1034,16 @@ export class EvaluationService {
         const iid: string = String(pi.projectItemId ?? '');
         const pid: string = String(pi.packageId ?? '');
         if (!iid) continue;
+        const item = itemById.get(iid);
+        if (!item || item.status !== 'active') continue;
         businessItemIds.add(iid);
         pkgNameByItemId.set(iid, pkgMap.get(pid) ?? '');
       }
     } else if (validatedCustomItemIds.length > 0) {
-      for (const id of validatedCustomItemIds) businessItemIds.add(id);
+      for (const id of validatedCustomItemIds) {
+        const item = itemById.get(id);
+        if (item && item.status === 'active') businessItemIds.add(id);
+      }
     } else {
       for (const item of allItems) {
         if (item.status === 'active') businessItemIds.add(item.id);
@@ -1042,7 +1051,7 @@ export class EvaluationService {
       // The project quote browser also needs original lines for retired items.
       if (!validatedColumns.length) {
         for (const { version } of selectedPairs) {
-          for (const id of offeredItems(version.lines)) businessItemIds.add(id);
+          for (const id of offeredItems(version.lines, undefined, access.canViewPrice ? 'priced' : 'technical')) businessItemIds.add(id);
         }
       }
     }
@@ -1121,38 +1130,18 @@ export class EvaluationService {
     const allProjectItems: TargetItemEvalInput[] = allItems.map((item) => toEvalInput(item, 0));
 
     // 4) 组装各列完整视图（含轮次、商务条款、交货期、关联原件）
-    const selectedVersionIds = Array.from(new Set(selectedPairs.map((p) => p.version.id)));
-    const acceptedRevsByVersionId = new Map<string, Record<string, string>>();
-    if (selectedVersionIds.length > 0) {
-      const accRows = await this.db
-        .select({
-          id: proposalVersions.id,
-          acceptedItemRevisionsJson: proposalVersions.acceptedItemRevisionsJson,
-        })
-        .from(proposalVersions)
-        .where(
-          and(
-            eq(proposalVersions.projectId, projectId),
-            sql`${proposalVersions.id} = ANY(${toPgUuidArray(selectedVersionIds)}::uuid[])`,
-          ),
-        );
-      for (const r of accRows) {
-        if (isPlainRecord(r.acceptedItemRevisionsJson)) {
-          const map: Record<string, string> = {};
-          for (const [k, v] of Object.entries(r.acceptedItemRevisionsJson)) {
-            if (typeof v === 'string' && v.trim()) map[k] = v.trim();
-          }
-          if (Object.keys(map).length > 0) {
-            acceptedRevsByVersionId.set(r.id, map);
-          }
-        }
-      }
+    const changesByVersion = new Map<string, NonNullable<ColumnScopeMeta['listChanges']>>();
+    for (const change of Array.isArray(bundle.listChanges) ? bundle.listChanges : []) {
+      if (!isPlainRecord(change) || !change.proposalVersionId || !change.projectItemId) continue;
+      const versionId = String(change.proposalVersionId);
+      const changes = changesByVersion.get(versionId) ?? {};
+      changes[String(change.projectItemId)] = {
+        accepted: change.accepted === true,
+        suppressed: change.suppressed === true,
+        requoteSent: change.requoteSent === true,
+      };
+      changesByVersion.set(versionId, changes);
     }
-    const currentRevisionByItemId = new Map<string, string>(
-      allItems
-        .filter((it) => Boolean(it.currentRevisionId))
-        .map((it) => [it.id, it.currentRevisionId as string]),
-    );
 
     const columns: ComparisonColumnView[] = [];
     const columnMetaByVersionId: Record<string, ColumnScopeMeta> = {};
@@ -1170,16 +1159,6 @@ export class EvaluationService {
       for (const sc of atQuoteScopes) {
         scopeRevisionByItemId[sc.projectItemId] = sc.itemRequirementRevisionId;
       }
-      const acceptedMap = acceptedRevsByVersionId.get(version.id);
-      if (acceptedMap) {
-        for (const [itemId, acceptedRevId] of Object.entries(acceptedMap)) {
-          const currentRevId = currentRevisionByItemId.get(itemId);
-          if (currentRevId && acceptedRevId === currentRevId) {
-            scopeRevisionByItemId[itemId] = currentRevId;
-          }
-        }
-      }
-
       const atQuoteItemSet: Set<string> = new Set(atQuoteScopes.map((sc) => sc.projectItemId));
       const currentScopeItemIds: string[] = currentScopes.map((sc) => sc.projectItemId);
       const appendedItemIds: string[] = currentScopes
@@ -1192,7 +1171,7 @@ export class EvaluationService {
 
       columns.push({
         integrityHold: version.integrityHold,
-        currentResponse: Boolean(!version.integrityHold && invMeta?.eligible && invMeta.currentScopeCorrespondenceId===version.basedOnScopeCorrespondenceId && proposal.status === 'active' && latestVerId === version.id),
+        currentResponse: Boolean(!version.integrityHold && invMeta?.eligible && proposal.status === 'active' && latestVerId === version.id),
         invitationId: proposal.invitationId,
         eventKey: invMeta?.eventKey ?? '',
         roundId: invMeta?.roundId ?? '',
@@ -1236,6 +1215,10 @@ export class EvaluationService {
       columnMetaByVersionId[version.id] = {
         inactive: !!version.integrityHold || !invMeta?.eligible || proposal.status !== 'active' || !latestVerId,
         scopeRevisionByItemId,
+        listChanges: changesByVersion.get(version.id),
+        quotedInquiryQuantities: Object.fromEntries(atQuoteScopes.map((sc) => [sc.projectItemId, sc.inquiryQuantity])),
+        currentInquiryQuantities: Object.fromEntries(currentScopes.map((sc) => [sc.projectItemId, sc.inquiryQuantity])),
+        currentScopeRevisions: Object.fromEntries(currentScopes.map((sc) => [sc.projectItemId, sc.itemRequirementRevisionId])),
         currentScopeItemIds,
         appendedItemIds,
         commercialConditions: version.commercialConditions,

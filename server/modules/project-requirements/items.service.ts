@@ -44,6 +44,7 @@ import {
   type CommitImportItemsRequest,
   type CommitImportItemsResponse,
   type ImportItemsPreviewResponse,
+  type ImportVersionDiffAwardedImpact,
   type ImportVersionDiffImpactedSupplier,
   type ImportVersionDiffSummaryDto,
   type ItemRequirementRevisionDto,
@@ -795,30 +796,38 @@ export class ItemsService {
       }
     }
 
-    // 预判受影响的已报价供应商（仅扫描各邀请最新有效报价的供货行）
+    // 按导入后的需求量判断是否已选满，增量需求可能让原来的落选厂重新进入提醒范围。
+    const nextQuantities = Object.fromEntries(parsed.rows.map((row) => [row.itemCode, row.quantityNum]));
     const quotedRows = (await this.db.execute(sql`
-      SELECT
-        i.id AS invitation_id,
-        i.supplier_id,
+      SELECT i.id AS invitation_id, i.supplier_id,
         COALESCE(NULLIF(TRIM(s.short_name), ''), s.name) AS supplier_name,
-        array_agg(DISTINCT qli.project_item_id::text) FILTER (WHERE qli.project_item_id IS NOT NULL) AS quoted_item_ids,
-        array_agg(DISTINCT pi.item_code) FILTER (WHERE pi.item_code IS NOT NULL) AS quoted_codes
-      FROM rfq_invitations i
+        array_agg(DISTINCT pi.id::text) AS quoted_item_ids
+      FROM (
+        SELECT sp.invitation_id AS id, supply.item_id AS project_item_id
+        FROM supplier_proposals sp
+        JOIN v2_version_supply_items(${projectId}::uuid) supply ON supply.version_id = sp.latest_version_id
+        WHERE sp.project_id = ${projectId}::uuid AND sp.status = 'active'
+      ) t
+      JOIN rfq_invitations i ON i.id = t.id
+      JOIN rfq_rounds r ON r.id = i.round_id
       JOIN suppliers s ON s.id = i.supplier_id
-      JOIN supplier_proposals sp ON sp.invitation_id = i.id AND sp.status = 'active' AND sp.latest_version_id IS NOT NULL
-      JOIN proposal_versions pv ON pv.id = sp.latest_version_id
-      LEFT JOIN quote_lines ql ON ql.proposal_version_id = pv.id AND ql.response_type = 'offered'
-      LEFT JOIN quote_line_items qli ON qli.quote_line_id = ql.id AND qli.coverage_role IN ('supply_primary', 'supply_included')
-      LEFT JOIN project_items pi ON pi.id = qli.project_item_id
-      WHERE i.project_id = ${projectId}::uuid
-        AND i.status NOT IN ('declined', 'closed')
+      JOIN project_items pi ON pi.id = t.project_item_id AND pi.item_kind = 'demand'
+      JOIN item_requirement_revisions rev ON rev.id = pi.current_revision_id
+      LEFT JOIN project_suppliers ps ON ps.project_id = ${projectId}::uuid AND ps.supplier_id = i.supplier_id
+      LEFT JOIN rfq_event_suppliers es ON es.project_id = ${projectId}::uuid AND es.event_key = r.event_key AND es.supplier_id = i.supplier_id
+      LEFT JOIN v2_item_award_totals(${projectId}::uuid) a ON a.item_id = pi.id
+      WHERE i.status NOT IN ('declined', 'closed') AND NOT v2_has_newer_issued_round(i.id)
+        AND COALESCE(ps.participation_status, 'active') <> 'excluded'
+        AND COALESCE(es.stage, 'invited') <> 'eliminated'
+        AND NOT COALESCE(a.total >= COALESCE(
+          NULLIF(${JSON.stringify(nextQuantities)}::jsonb->>pi.item_code, '')::numeric, rev.quantity_num)
+          AND NOT (i.supplier_id = ANY(a.suppliers)), false)
       GROUP BY i.id, i.supplier_id, s.short_name, s.name
     `)) as unknown as Array<{
       invitation_id: string;
       supplier_id: string;
       supplier_name: string;
       quoted_item_ids: string[] | null;
-      quoted_codes: string[] | null;
     }>;
 
     const itemCodeById = new Map<string, string>(existingItems.map((x) => [x.id, x.itemCode]));
@@ -844,6 +853,44 @@ export class ItemsService {
       }
     }
 
+    const deactivatedIdSet = new Set(deactivatedItems.map((d) => d.itemId));
+    const awardedImpactedItems: ImportVersionDiffAwardedImpact[] = [];
+    if (changedItemIdSet.size > 0) {
+      const changedIds = Array.from(changedItemIdSet);
+      const awardRows = (await this.db.execute(sql`
+        SELECT
+          (e->>'itemId') AS item_id,
+          array_agg(DISTINCT COALESCE(NULLIF(TRIM(s.short_name), ''), s.name)) AS supplier_names,
+          sum((e->>'qty')::numeric)::text AS total_qty
+        FROM purchase_awards a
+        JOIN suppliers s ON s.id = a.supplier_id
+        CROSS JOIN LATERAL jsonb_array_elements(a.entries) e
+        WHERE a.project_id = ${projectId}::uuid
+          AND a.withdrawn_at IS NULL
+          AND (e->>'itemId')::uuid = ANY(${toPgUuidArray(changedIds)}::uuid[])
+        GROUP BY (e->>'itemId')
+      `)) as unknown as Array<{
+        item_id: string;
+        supplier_names: string[] | null;
+        total_qty: string;
+      }>;
+      const existingById = new Map(existingItems.map((x) => [x.id, x]));
+      for (const ar of awardRows) {
+        const old = existingById.get(ar.item_id);
+        if (!old) continue;
+        awardedImpactedItems.push({
+          itemId: old.id,
+          itemCode: old.itemCode,
+          name: old.currentRevision?.name ?? old.itemCode,
+          changeKind: deactivatedIdSet.has(old.id) ? 'deactivated' : 'modified',
+          awardedSuppliers: Array.isArray(ar.supplier_names) ? ar.supplier_names : [],
+          awardedTotalQty: String(ar.total_qty ?? '0'),
+          unit: old.currentRevision?.unit ?? null,
+        });
+      }
+      awardedImpactedItems.sort((a, b) => compareNaturalItemCode(a.itemCode, b.itemCode));
+    }
+
     parsed.versionDiff = {
       currentListVersionNo: curVerNo,
       nextListVersionNo:
@@ -859,18 +906,19 @@ export class ItemsService {
       deactivatedItems,
       impactedSuppliers,
       unaffectedQuotedCount,
+      ...(awardedImpactedItems.length > 0 ? { awardedImpactedItems } : {}),
     };
 
     return parsed;
   }
 
-  /** 提交已预览核对的标准化条目（支持整表版本升级 V1→V2：未变项保修订号、修改项升修订、新增项建项、缺席旧项软停用） */
+  /** 提交已预览核对的标准化条目（单事务原子落库，支持整表版本升级 V1→V2：未变项保修订号、修改项升修订、新增项建项、缺席旧项软停用） */
   async commitImportItems(
     projectId: string,
     dto: CommitImportItemsRequest,
     actor: RequestActor,
   ): Promise<CommitImportItemsResponse> {
-    const access = await this.accessGuard.assertProjectAccess(projectId, actor, {
+    await this.accessGuard.assertProjectAccess(projectId, actor, {
       requireWrite: true,
     });
 
@@ -879,12 +927,18 @@ export class ItemsService {
     const existingByCode = new Map<string, ProjectItemDto>(
       existingItems.map((x) => [x.itemCode, x]),
     );
-    const codeToId: Map<string, string> = new Map<string, string>(
-      existingItems.map((x) => [x.itemCode, x.id]),
+    const existingById = new Map<string, ProjectItemDto>(
+      existingItems.map((x) => [x.id, x]),
+    );
+    const existingActiveByCode = new Map<string, ProjectItemDto>(
+      existingItems
+        .filter((x) => x.status === 'active')
+        .map((x) => [x.itemCode, x]),
     );
 
     const dedupedRows: CommitImportItemsRequest['rows'] = [];
     const batchCodeSet: Set<string> = new Set<string>();
+    const batchRowByCode: Map<string, CommitImportItemsRequest['rows'][number]> = new Map();
     let duplicateSkipped = 0;
     for (const row of dto.rows) {
       const code = row.itemCode.trim();
@@ -893,17 +947,40 @@ export class ItemsService {
         continue;
       }
       batchCodeSet.add(code);
-      dedupedRows.push({ ...row, itemCode: code });
+      const normalizedRow = { ...row, itemCode: code };
+      dedupedRows.push(normalizedRow);
+      batchRowByCode.set(code, normalizedRow);
     }
 
-    // 写入前严格校验所有父级编码存在且无循环，绝不静默把找不到父项的子设备变成顶级项！
-    const parentByCode: Map<string, string | null> = new Map<string, string | null>();
+    // 导入后真正处于活跃状态的设备全集（整表换版时仅限本次表格中的编号；增量导入时含未在表中的存量活跃项）
+    const postActiveCodes: Set<string> = replaceWholeList
+      ? new Set<string>(batchCodeSet)
+      : new Set<string>([...existingActiveByCode.keys(), ...batchCodeSet]);
+
+    // 写入前严格校验：所有父级编码在导入后必须处于活跃状态，且整张导入后父子图（含未在本次表中的存量项）严格无环！
+    const fullParentByCode: Map<string, string | null> = new Map<string, string | null>();
+    if (!replaceWholeList) {
+      for (const old of existingActiveByCode.values()) {
+        if (batchCodeSet.has(old.itemCode)) continue;
+        const pItem = old.parentId ? existingById.get(old.parentId) : undefined;
+        fullParentByCode.set(
+          old.itemCode,
+          pItem && pItem.status === 'active' ? pItem.itemCode : null,
+        );
+      }
+    }
+
     const missingParents: string[] = [];
+    const inactiveParents: string[] = [];
     for (const row of dedupedRows) {
       const pCode: string | null = row.parentCode?.trim() || null;
-      parentByCode.set(row.itemCode, pCode);
-      if (pCode && !codeToId.has(pCode) && !batchCodeSet.has(pCode)) {
-        missingParents.push(`${row.itemCode} -> ${pCode}`);
+      fullParentByCode.set(row.itemCode, pCode);
+      if (pCode && !postActiveCodes.has(pCode)) {
+        if (existingByCode.has(pCode)) {
+          inactiveParents.push(`${row.itemCode} -> ${pCode}`);
+        } else {
+          missingParents.push(`${row.itemCode} -> ${pCode}`);
+        }
       }
     }
     if (missingParents.length > 0) {
@@ -911,15 +988,22 @@ export class ItemsService {
         `以下导入条目的上级编号不存在，请检查表格父子层级后重试：${missingParents.slice(0, 5).join('、')}`,
       );
     }
-    for (const row of dedupedRows) {
-      const visited: Set<string> = new Set<string>([row.itemCode]);
-      let cursor: string | null = parentByCode.get(row.itemCode) ?? null;
-      while (cursor && batchCodeSet.has(cursor)) {
+    if (inactiveParents.length > 0) {
+      throw new BadRequestException(
+        `以下导入条目的上级编号已停用或不在本次整表清单中，不能作为活跃设备的上级：${inactiveParents.slice(0, 5).join('、')}`,
+      );
+    }
+    for (const code of fullParentByCode.keys()) {
+      const visited: Set<string> = new Set<string>([code]);
+      let cursor: string | null = fullParentByCode.get(code) ?? null;
+      while (cursor && fullParentByCode.has(cursor)) {
         if (visited.has(cursor)) {
-          throw new BadRequestException(`导入清单中存在父子循环引用（涉及编号：${cursor}），请修正后重试`);
+          throw new BadRequestException(
+            `导入后清单中存在父子循环引用（涉及编号：${cursor}），请修正后重试`,
+          );
         }
         visited.add(cursor);
-        cursor = parentByCode.get(cursor) ?? null;
+        cursor = fullParentByCode.get(cursor) ?? null;
       }
     }
 
@@ -930,89 +1014,102 @@ export class ItemsService {
       .limit(1);
     const prevListVerNo = proj?.activeListVersionNo ?? (existingItems.length > 0 ? 1 : 0);
 
-    // 若原项目已有条目且尚无 V1 基线记录，先自动补齐 V1 历史记录
-    if (existingItems.length > 0) {
-      const existingVers = await this.db
-        .select({ versionNo: projectListVersions.versionNo })
-        .from(projectListVersions)
-        .where(eq(projectListVersions.projectId, projectId))
-        .limit(1);
-      if (existingVers.length === 0) {
-        const activeOld = existingItems.filter((x) => x.status === 'active');
-        await this.db.insert(projectListVersions).values({
-          projectId,
-          versionNo: 1,
-          title: '清单 V1',
-          sourceFileName: '初始基线清单',
-          summaryJson: {
-            addedCount: activeOld.length,
-            modifiedCount: 0,
-            deactivatedCount: 0,
-            unchangedCount: 0,
-            activeMainCount: activeOld.filter((x) => x.itemKind !== 'group' && (x.itemRole ?? (x.parentId ? 'accessory' : 'main')) === 'main').length,
-            activeSubCount: activeOld.filter((x) => x.itemKind !== 'group' && (x.itemRole ?? (x.parentId ? 'accessory' : 'main')) !== 'main').length,
-            activeGroupCount: activeOld.filter((x) => x.itemKind === 'group').length,
-          },
-          createdBy: actor.userId,
-          createdByName: actor.userName,
-        }).onConflictDoNothing();
+    // 对整张导入后活跃父子图做完整拓扑排序（严格父先于子，支持父子互换层级及任意深度链），再抽取本次批次执行顺序
+    const orderedCodes: string[] = [];
+    const resolvedCodes = new Set<string>();
+    let pendingCodes = Array.from(fullParentByCode.keys());
+    while (pendingCodes.length > 0) {
+      const ready = pendingCodes.filter((code) => {
+        const pCode = fullParentByCode.get(code);
+        return !pCode || resolvedCodes.has(pCode);
+      });
+      const deferred = pendingCodes.filter((code) => {
+        const pCode = fullParentByCode.get(code);
+        return Boolean(pCode) && !resolvedCodes.has(pCode as string);
+      });
+      if (ready.length === 0) {
+        throw new BadRequestException(
+          `仍有 ${deferred.length} 条设备无法解析父级归属，已中止导入`,
+        );
       }
+      for (const code of ready) {
+        orderedCodes.push(code);
+        resolvedCodes.add(code);
+      }
+      pendingCodes = deferred;
     }
-
-    let createdCount = 0;
-    let modifiedCount = 0;
-    let unchangedCount = 0;
-    let deactivatedCount = 0;
-    const touchedIds: string[] = [];
-    const addedCodes: string[] = [];
-    const modifiedCodes: string[] = [];
-    const deactivatedCodes: string[] = [];
+    const orderedRows: CommitImportItemsRequest['rows'] = orderedCodes
+      .filter((code) => batchRowByCode.has(code))
+      .map((code) => batchRowByCode.get(code)!);
 
     const nextVerLabel = prevListVerNo > 0 ? `清单 V${prevListVerNo + 1} 整表换版` : '标准化清单导入';
+    const normalizeQty = (row: CommitImportItemsRequest['rows'][number]) => {
+      const rawQtyStr = unwrapValidation(parseOptionalTrimmedString(row.quantityRaw, '数量'));
+      const qtyNumInput =
+        row.quantityNum !== undefined
+          ? unwrapValidation(parseOptionalTrimmedString(row.quantityNum, '数量数值'))
+          : undefined;
+      const unitInput =
+        row.unit !== undefined
+          ? unwrapValidation(parseOptionalTrimmedString(row.unit, '单位'))
+          : undefined;
+      const parsedQty = parseQuantityInput(rawQtyStr, unitInput);
+      const quantityNum = qtyNumInput !== undefined ? qtyNumInput : parsedQty.quantityNum;
+      const unit = unitInput !== undefined ? unitInput : parsedQty.unit;
+      let quantityRaw = parsedQty.quantityRaw;
+      if (
+        unit &&
+        quantityRaw &&
+        quantityNum !== null &&
+        quantityRaw.endsWith(unit) &&
+        quantityRaw !== quantityNum
+      ) {
+        const trimmedBase = quantityRaw.slice(0, -unit.length).trim();
+        if (trimmedBase === quantityNum) quantityRaw = quantityNum;
+      }
+      return { quantityRaw, quantityNum, unit };
+    };
 
-    const processRow = async (row: CommitImportItemsRequest['rows'][number]): Promise<void> => {
+    const operations: Array<Record<string, unknown>> = [];
+    for (const row of orderedRows) {
       const pCode: string | null = row.parentCode?.trim() || null;
-      const parentId: string | null = pCode ? codeToId.get(pCode) ?? null : null;
       const existing = existingByCode.get(row.itemCode);
 
       if (!existing) {
-        const saved = await this.saveItemRevision(
-          projectId,
-          {
-            parentId,
-            itemCode: row.itemCode,
-            itemKind: row.itemKind ?? 'demand',
-            itemRole: row.itemRole ?? (parentId ? 'accessory' : 'main'),
-            assemblyGroup: row.assemblyGroup ?? null,
-            categoryPath: row.categoryPath ?? null,
-            ...(row.equipmentClass?.trim() ? { tags: withClass([], row.equipmentClass) } : {}),
-            sortOrder: row.sortOrder,
-            name: row.name,
-            modelSpec: row.modelSpec ?? null,
-            quantityRaw: row.quantityRaw ?? null,
-            quantityNum: row.quantityNum ?? null,
-            unit: row.unit ?? null,
-            specs: row.specs ?? [],
-            operatingConditions: row.operatingConditions ?? null,
-            sourceNote: row.sourceNote ?? null,
-            changeReason: nextVerLabel,
-            idempotencyKey: dto.idempotencyKey
-              ? `${dto.idempotencyKey}:${row.itemCode}`
-              : undefined,
+        const { quantityRaw, quantityNum, unit } = normalizeQty(row);
+        const saveBody = {
+          itemCode: row.itemCode,
+          itemKind: row.itemKind ?? 'demand',
+          itemRole: row.itemRole ?? (pCode ? 'accessory' : 'main'),
+          assemblyGroup: row.assemblyGroup ?? null,
+          categoryPath: row.categoryPath ?? null,
+          ...(row.equipmentClass?.trim() ? { tags: withClass([], row.equipmentClass) } : {}),
+          sortOrder: row.sortOrder,
+          name: row.name,
+          modelSpec: row.modelSpec ?? null,
+          quantityRaw,
+          quantityNum,
+          unit,
+          specs: row.specs ?? [],
+          operatingConditions: row.operatingConditions ?? null,
+          sourceNote: row.sourceNote ?? null,
+          changeReason: nextVerLabel,
+        };
+        operations.push({
+          op: 'create',
+          itemCode: row.itemCode,
+          parentCode: pCode,
+          savePayload: {
+            ...saveBody,
+            payloadHash: computePayloadHash(saveBody),
           },
-          actor,
-          access,
-        );
-        codeToId.set(row.itemCode, saved.itemId);
-        touchedIds.push(saved.itemId);
-        addedCodes.push(row.itemCode);
-        createdCount += 1;
-        return;
+        });
+        continue;
       }
 
       if (!replaceWholeList) {
-        unchangedCount += 1;
-        return;
+        operations.push({ op: 'unchanged', itemCode: row.itemCode });
+        continue;
       }
 
       const diff = diffItemDemandContent(
@@ -1031,50 +1128,51 @@ export class ItemsService {
       );
 
       if (diff.changed || existing.status === 'inactive') {
-        const saved = await this.saveItemRevision(
-          projectId,
-          {
-            itemId: existing.id,
-            expectedLockVersion: existing.lockVersion,
-            parentId,
-            itemCode: row.itemCode,
-            itemKind: row.itemKind ?? existing.itemKind,
-            itemRole: row.itemRole ?? (parentId ? 'accessory' : 'main'),
-            assemblyGroup: row.assemblyGroup ?? null,
-            categoryPath: row.categoryPath ?? null,
-            tags: row.equipmentClass?.trim()
-              ? withClass(existing.tags, row.equipmentClass)
-              : existing.tags,
-            sortOrder: row.sortOrder,
-            status: 'active',
-            name: row.name,
-            modelSpec: row.modelSpec ?? null,
-            quantityRaw: row.quantityRaw ?? null,
-            quantityNum: row.quantityNum ?? null,
-            unit: row.unit ?? null,
-            specs: row.specs ?? [],
-            operatingConditions: row.operatingConditions ?? null,
-            sourceNote: row.sourceNote ?? null,
-            changeReason: `${nextVerLabel}${diff.summary ? `：${diff.summary}` : ''}`.slice(0, 500),
-            idempotencyKey: dto.idempotencyKey
-              ? `${dto.idempotencyKey}:${row.itemCode}`
-              : undefined,
+        const { quantityRaw, quantityNum, unit } = normalizeQty(row);
+        const saveBody = {
+          itemId: existing.id,
+          expectedLockVersion: existing.lockVersion,
+          itemCode: row.itemCode,
+          itemKind: row.itemKind ?? existing.itemKind,
+          itemRole: row.itemRole ?? (pCode ? 'accessory' : 'main'),
+          assemblyGroup: row.assemblyGroup ?? null,
+          categoryPath: row.categoryPath ?? null,
+          tags: row.equipmentClass?.trim()
+            ? withClass(existing.tags, row.equipmentClass)
+            : existing.tags,
+          sortOrder: row.sortOrder,
+          status: 'active',
+          name: row.name,
+          modelSpec: row.modelSpec ?? null,
+          quantityRaw,
+          quantityNum,
+          unit,
+          specs: row.specs ?? [],
+          operatingConditions: row.operatingConditions ?? null,
+          sourceNote: row.sourceNote ?? null,
+          changeReason: `${nextVerLabel}${diff.summary ? `：${diff.summary}` : ''}`.slice(0, 500),
+        };
+        operations.push({
+          op: 'modify',
+          itemCode: row.itemCode,
+          parentCode: pCode,
+          savePayload: {
+            ...saveBody,
+            payloadHash: computePayloadHash(saveBody),
           },
-          actor,
-          access,
-        );
-        touchedIds.push(saved.itemId);
-        modifiedCodes.push(row.itemCode);
-        modifiedCount += 1;
+        });
       } else {
         // 需求实质未变：仅同步元信息（排序/机组/分类/父子/标签），严禁升级 current_revision_id！
-        const nextRole = row.itemRole ?? (parentId ? 'accessory' : 'main');
+        const existingParentCode = existing.parentId
+          ? existingItems.find((x) => x.id === existing.parentId)?.itemCode ?? null
+          : null;
+        const nextRole = row.itemRole ?? (pCode ? 'accessory' : 'main');
         const nextKind = row.itemKind ?? existing.itemKind;
         const nextTags = row.equipmentClass?.trim()
           ? withClass(existing.tags, row.equipmentClass)
           : existing.tags;
         const metaChanged =
-          existing.parentId !== parentId ||
+          existingParentCode !== pCode ||
           existing.itemKind !== nextKind ||
           (existing.itemRole ?? 'main') !== nextRole ||
           (existing.assemblyGroup ?? null) !== (row.assemblyGroup ?? null) ||
@@ -1083,116 +1181,80 @@ export class ItemsService {
           JSON.stringify(existing.tags) !== JSON.stringify(nextTags);
 
         if (metaChanged) {
-          await this.updateItemMetadata(
-            projectId,
-            existing.id,
-            {
-              expectedLockVersion: existing.lockVersion,
-              parentId,
-              itemKind: nextKind,
-              itemRole: nextRole,
-              assemblyGroup: row.assemblyGroup ?? null,
-              categoryPath: row.categoryPath ?? null,
-              tags: nextTags,
-              sortOrder: row.sortOrder,
-            },
-            actor,
-          );
+          operations.push({
+            op: 'meta_update',
+            itemId: existing.id,
+            itemCode: row.itemCode,
+            expectedLockVersion: existing.lockVersion,
+            parentCode: pCode,
+            itemKind: nextKind,
+            itemRole: nextRole,
+            assemblyGroup: row.assemblyGroup ?? null,
+            categoryPath: row.categoryPath ?? null,
+            tags: nextTags,
+            sortOrder: row.sortOrder,
+          });
+        } else {
+          operations.push({ op: 'unchanged', itemCode: row.itemCode });
         }
-        unchangedCount += 1;
       }
-    };
-
-    const runBatch = async (
-      batchRows: CommitImportItemsRequest['rows'],
-    ): Promise<void> => {
-      const CONCURRENCY: number = 3;
-      for (let i: number = 0; i < batchRows.length; i += CONCURRENCY) {
-        const slice = batchRows.slice(i, i + CONCURRENCY);
-        await Promise.all(slice.map((row) => processRow(row)));
-      }
-    };
-
-    let remaining = dedupedRows;
-    while (remaining.length > 0) {
-      const ready = remaining.filter((row) => {
-        const pCode = row.parentCode?.trim();
-        return !pCode || codeToId.has(pCode);
-      });
-      const deferred = remaining.filter((row) => {
-        const pCode = row.parentCode?.trim();
-        return Boolean(pCode) && !codeToId.has(pCode as string);
-      });
-      if (ready.length === 0) {
-        throw new BadRequestException(
-          `仍有 ${deferred.length} 条设备无法解析父级归属，已中止导入`,
-        );
-      }
-      await runBatch(ready);
-      remaining = deferred;
     }
 
     // 整表换版模式：将不在本次新表中的旧活跃设备软停用（绝不物理删除，保留全部历史报价）
     if (replaceWholeList && existingItems.length > 0) {
       for (const old of existingItems) {
         if (old.status === 'active' && !batchCodeSet.has(old.itemCode)) {
-          await this.db
-            .update(projectItems)
-            .set({
-              status: 'inactive',
-              lockVersion: sql`${projectItems.lockVersion} + 1`,
-            })
-            .where(and(eq(projectItems.id, old.id), eq(projectItems.projectId, projectId)));
-          deactivatedCount += 1;
-          deactivatedCodes.push(old.itemCode);
+          operations.push({
+            op: 'deactivate',
+            itemId: old.id,
+            itemCode: old.itemCode,
+            expectedLockVersion: old.lockVersion,
+          });
         }
       }
     }
 
-    let finalListVersionNo = prevListVerNo || 1;
-    const hasEffectiveChange = createdCount > 0 || modifiedCount > 0 || deactivatedCount > 0;
-    if (hasEffectiveChange) {
-      finalListVersionNo = existingItems.length === 0 ? 1 : Math.max(prevListVerNo, 1) + 1;
-      const latestItems = await this.listProjectItems(projectId, actor);
-      const activeLatest = latestItems.filter((x) => x.status === 'active');
-      await this.db
-        .insert(projectListVersions)
-        .values({
-          projectId,
-          versionNo: finalListVersionNo,
-          title: `清单 V${finalListVersionNo}`,
-          sourceFileName: dto.fileName?.trim() || null,
-          summaryJson: {
-            addedCount: createdCount,
-            modifiedCount,
-            deactivatedCount,
-            unchangedCount,
-            addedCodes,
-            modifiedCodes,
-            deactivatedCodes,
-            activeMainCount: activeLatest.filter((x) => x.itemKind !== 'group' && (x.itemRole ?? (x.parentId ? 'accessory' : 'main')) === 'main').length,
-            activeSubCount: activeLatest.filter((x) => x.itemKind !== 'group' && (x.itemRole ?? (x.parentId ? 'accessory' : 'main')) !== 'main').length,
-            activeGroupCount: activeLatest.filter((x) => x.itemKind === 'group').length,
-          },
-          createdBy: actor.userId,
-          createdByName: actor.userName,
-        })
-        .onConflictDoNothing();
-
-      await this.db
-        .update(projects)
-        .set({ activeListVersionNo: finalListVersionNo })
-        .where(eq(projects.id, projectId));
-    }
-
-    return {
-      createdCount,
-      skippedCount: unchangedCount + duplicateSkipped,
-      modifiedCount,
-      deactivatedCount,
-      unchangedCount,
-      listVersionNo: finalListVersionNo,
-      itemIds: touchedIds,
+    // 幂等哈希严格基于调用方稳定意图（不含受库内当前状态影响的 operations 差异），确保网络卡顿重试可干净回放
+    const intentForHash = {
+      projectId,
+      fileName: dto.fileName?.trim() || null,
+      replaceWholeList,
+      rows: dedupedRows,
     };
+    const commandBody = {
+      projectId,
+      actorId: actor.userId,
+      actorName: actor.userName,
+      fileName: dto.fileName?.trim() || null,
+      replaceWholeList,
+      duplicateSkipped,
+      operations,
+    };
+    const fullPayload = {
+      ...commandBody,
+      idempotencyKey: dto.idempotencyKey?.trim() || null,
+      payloadHash: computePayloadHash(intentForHash),
+    };
+
+    try {
+      const res = (await this.db.execute(
+        sql`SELECT v2_cmd_commit_import_items(${JSON.stringify(fullPayload)}::jsonb) AS result`,
+      )) as unknown as Array<{ result?: Record<string, unknown> }>;
+      const out = res[0]?.result;
+      if (!out || out.ok !== true) {
+        throw new BadRequestException('整批导入命令未返回有效回执');
+      }
+      return {
+        createdCount: Number(out.createdCount ?? 0),
+        skippedCount: Number(out.skippedCount ?? 0),
+        modifiedCount: Number(out.modifiedCount ?? 0),
+        deactivatedCount: Number(out.deactivatedCount ?? 0),
+        unchangedCount: Number(out.unchangedCount ?? 0),
+        listVersionNo: Number(out.listVersionNo ?? prevListVerNo ?? 1),
+        itemIds: Array.isArray(out.itemIds) ? out.itemIds.map(String) : [],
+      };
+    } catch (err: unknown) {
+      return mapPgCommandError(err);
+    }
   }
 }

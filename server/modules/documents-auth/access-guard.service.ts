@@ -114,6 +114,39 @@ export class AccessGuardService {
     return false;
   }
 
+  /**
+   * 供应商级文件（企业资质证照等）：
+   * - 维护（上传/删除）：仅管理员或供应商维护员；
+   * - 查看：管理员或在任意项目中具备看价权（can_view_price=true）的成员；
+   * - 仅无看价权成员：不可查看任何供应商文件。
+   */
+  async getSupplierDocumentAccess(actor: RequestActor): Promise<{
+    maintain: boolean;
+    member: boolean;
+    canViewSupplierDocs: boolean;
+  }> {
+    const result = await this.db.execute(sql`
+      SELECT (
+               v2_rls_is_admin()
+               OR EXISTS(SELECT 1 FROM supplier_maintainers WHERE user_id = ${actor.userId})
+             ) AS maintain,
+             EXISTS(SELECT 1 FROM project_members WHERE user_id = ${actor.userId}) AS member,
+             EXISTS(
+               SELECT 1 FROM project_members
+               WHERE user_id = ${actor.userId} AND can_view_price = true
+             ) AS has_price_access
+    `);
+    const rights = (result as unknown as Array<{
+      maintain?: boolean;
+      member?: boolean;
+      has_price_access?: boolean;
+    }>)[0];
+    const maintain = actor.isAdminRole === true || rights?.maintain === true;
+    const member = maintain || rights?.member === true;
+    const canViewSupplierDocs = maintain || rights?.has_price_access === true;
+    return { maintain, member, canViewSupplierDocs };
+  }
+
   /** 封堵非管理员建项目：仅管理员或首个空工作区冷启动允许新建项目 */
   async assertCanCreateProject(actor: RequestActor): Promise<void> {
     if (actor.isAdminRole === true) return;

@@ -236,6 +236,22 @@ export class SourcingController {
     );
   }
 
+  @NeedLogin()
+  @Post('projects/:projectId/invitations/:invitationId/revoke-list-change')
+  async revokeListChange(
+    @Req() req: Request,
+    @Param('projectId', ParseUuidNotFoundPipe) projectId: string,
+    @Param('invitationId', ParseUuidNotFoundPipe) invitationId: string,
+    @Body() dto: AcceptListChangeRequest,
+  ): Promise<AcceptListChangeResponse> {
+    return this.sourcingService.revokeListChange(
+      projectId,
+      invitationId,
+      dto,
+      extractActor(req),
+    );
+  }
+
   @Get('projects/:projectId/invitations/:invitationId/workspace')
   async getInvitationWorkspace(
     @Req() req: Request,

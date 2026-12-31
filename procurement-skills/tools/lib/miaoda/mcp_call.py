@@ -434,7 +434,7 @@ def main() -> int:
         raw, digest = sha256_file(fp)
         file_name = args.file_name or fp.name
         file_ext = fp.suffix.lstrip(".").lower() or None
-        contains_price = args.contains_price == "true"
+        contains_price = True if args.supplier else (args.contains_price == "true")
         tool_args: dict[str, Any] = {
             "kind": "original",
             "projectId": args.project,
@@ -496,7 +496,7 @@ def main() -> int:
         raw, digest = sha256_file(fp)
         file_name = args.file_name or fp.name
         file_ext = fp.suffix.lstrip(".").lower() or None
-        contains_price = args.contains_price == "true"
+        contains_price = True if args.supplier else (args.contains_price == "true")
 
         def _do_upload(pdf_out_dir: Path) -> dict[str, Any]:
             rendered = render_word_preview_pdf(fp, pdf_out_dir)

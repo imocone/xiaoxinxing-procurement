@@ -541,6 +541,12 @@ const OverviewPage: React.FC = () => {
                                 </div>
                               ) : null}
                             </div>
+                          ) : row.originalStatus === 'held' && row.latestVersionLabel ? (
+                            <div className="space-y-0.5">
+                              <span className="inline-flex items-center rounded border border-red-200 bg-red-50 px-2 py-0.5 font-mono text-xs font-medium text-red-700">
+                                {formatExternalVersionOnly(row.latestVersionLabel)} · 原表待核
+                              </span>
+                            </div>
                           ) : row.latestVersionLabel ? (
                             <div className="font-medium text-amber-800">
                               旧版 {formatExternalVersionOnly(row.latestVersionLabel)}（待重报）

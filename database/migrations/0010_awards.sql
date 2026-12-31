@@ -10,8 +10,8 @@ CREATE TABLE IF NOT EXISTS purchase_awards (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_current_award ON purchase_awards(project_id,supplier_id,event_key) WHERE withdrawn_at IS NULL;
 ALTER TABLE purchase_awards ENABLE ROW LEVEL SECURITY;
-CREATE POLICY awards_service ON purchase_awards FOR ALL TO service_role_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY awards_members ON purchase_awards FOR ALL TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY awards_service ON purchase_awards FOR ALL TO service_role_workspace_your_app_schema USING (true);
+CREATE POLICY awards_members ON purchase_awards FOR ALL TO authenticated_workspace_your_app_schema
  USING (EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=purchase_awards.project_id
  AND m.user_id=current_setting('app.user_id',true) AND m.can_view_price))
  WITH CHECK (EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=purchase_awards.project_id

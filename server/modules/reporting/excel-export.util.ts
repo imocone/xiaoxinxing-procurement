@@ -185,7 +185,7 @@ const buildModelCellText = (
     tags.push(`[${DEVIATION_LEVEL_LABELS[summary.deviationLevel]}]`);
   }
   if (isAppended) tags.push('(追加)');
-  if (reqChanged) tags.push('(需求已变)');
+  if (reqChanged) tags.push('(清单有改)');
 
   const body: string = formatOfferTitle(
     summary.supplierItemName,
@@ -376,7 +376,7 @@ export const renderComparisonWorkbook = async (
     if (!ag) continue;
     if (r.itemKind === 'group') {
       if (!assemblyGroupItemMap.has(ag)) assemblyGroupItemMap.set(ag, r);
-    } else if (!r.contextOnly) {
+    } else if (!r.contextOnly && !r.inactive) {
       const list = assemblyMembersMap.get(ag) ?? [];
       list.push(r);
       assemblyMembersMap.set(ag, list);
@@ -395,7 +395,7 @@ export const renderComparisonWorkbook = async (
     const accCnt = members.length - mainCnt;
 
     const sumByVer = new Map<string, ReturnType<typeof summarizeScopedColumn>>();
-    const candidates: Array<{ verId: string; amount: bigint; currency: string }> = [];
+    const candidates: Array<{ verId: string; supplierId: string; amount: bigint; currency: string }> = [];
     for (const col of cols) {
       const s = summarizeScopedColumn(col, members, { allRows: allTargetRows });
       sumByVer.set(col.proposalVersionId, s);
@@ -409,7 +409,12 @@ export const renderComparisonWorkbook = async (
         try {
           const amt = BigInt(s.amountMinor);
           if (amt > 0n) {
-            candidates.push({ verId: col.proposalVersionId, amount: amt, currency: col.currency });
+            candidates.push({
+              verId: col.proposalVersionId,
+              supplierId: col.supplierId?.trim() ?? '',
+              amount: amt,
+              currency: col.currency,
+            });
           }
         } catch {
           // ignore
@@ -417,8 +422,10 @@ export const renderComparisonWorkbook = async (
       }
     }
     const currencies = new Set(candidates.map((c) => c.currency));
+    const hasMissingSupplierId = candidates.some((c) => !c.supplierId);
+    const distinctSuppliers = new Set(candidates.map((c) => c.supplierId));
     const lowestIds = new Set<string>();
-    if (candidates.length > 0 && currencies.size === 1) {
+    if (!hasMissingSupplierId && distinctSuppliers.size >= 2 && currencies.size === 1) {
       let minAmt = candidates[0].amount;
       for (const c of candidates) {
         if (c.amount < minAmt) minAmt = c.amount;
@@ -750,7 +757,7 @@ export const renderComparisonWorkbook = async (
           isChosen,
           isLowestFirst,
           cell.isAppended,
-          cell.requirementChangedSinceScope && !cellRiskFlags.some((f) => f.code === 'REQUIREMENT_CHANGED'),
+          lineIdx === 0 && cell.requirementChangedSinceScope && !cellRiskFlags.some((f) => f.code === 'REQUIREMENT_CHANGED'),
           !!rank?.sameLevel,
           fullLine,
         );
@@ -1252,7 +1259,7 @@ export const renderComparisonWorkbook = async (
   // A filtered live export must not silently append other equipment to its ledger.
   // Unallocated commercial charges remain visible. Historical workbooks keep the original ledger.
   const scopeDemandRows = snapshot.targetItems.filter(
-    (row: ComparisonMatrixRow) => !row.contextOnly && row.itemKind === 'demand',
+    (row: ComparisonMatrixRow) => !row.contextOnly && !row.inactive && row.itemKind === 'demand',
   );
   const scopeIds = new Set<string>(scopeDemandRows.map((row) => row.projectItemId));
   const scopeCodes = new Set<string>(

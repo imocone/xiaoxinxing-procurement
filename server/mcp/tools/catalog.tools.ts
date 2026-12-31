@@ -227,6 +227,8 @@ export class ItemMcpTools {
             this.itemsService.previewStandardExcel(pid, fn, b64, actor),
           commitImportItems: (pid, dto, actor) =>
             this.itemsService.commitImportItems(pid, dto, actor),
+          listProjectItems: (pid, actor) =>
+            this.itemsService.listProjectItems(pid, actor),
         },
         input,
         ctx,

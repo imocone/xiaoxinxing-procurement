@@ -47,25 +47,25 @@ DROP POLICY IF EXISTS rls_auth_delete ON project_list_versions;
 DROP POLICY IF EXISTS service_role_bypass_policy ON project_list_versions;
 
 CREATE POLICY service_role_bypass_policy ON project_list_versions
-  FOR ALL TO service_role_workspace_aadlb6nxfoaaw
+  FOR ALL TO service_role_workspace_your_app_schema
   USING (true)
   WITH CHECK (true);
 
 CREATE POLICY rls_auth_select ON project_list_versions
-  FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+  FOR SELECT TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_member(project_id));
 
 CREATE POLICY rls_auth_insert ON project_list_versions
-  FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw
+  FOR INSERT TO authenticated_workspace_your_app_schema
   WITH CHECK (v2_rls_is_writer(project_id));
 
 CREATE POLICY rls_auth_update ON project_list_versions
-  FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw
+  FOR UPDATE TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_writer(project_id))
   WITH CHECK (v2_rls_is_writer(project_id));
 
 CREATE POLICY rls_auth_delete ON project_list_versions
-  FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw
+  FOR DELETE TO authenticated_workspace_your_app_schema
   USING (v2_rls_is_writer(project_id));
 
 -- Backfill V1 baseline for existing projects that already have items

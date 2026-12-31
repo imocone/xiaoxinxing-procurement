@@ -15,7 +15,7 @@ function loadQuoteCompiler() {
  * 2. P0-05：v2_cmd_preview_verified_awards 真实资格干跑拒绝不合格定标；双连接并发 v2_cmd_commit_award_with_preview 严格一次性消费与同键安全重放；
  * 3. P0-06：非 owner 调用 v2_cmd_delete_project 完整回滚零部分删除；双连接并发降级两位共管 owner 严格保留最后一位 owner；
  * 4. P1-03：发函后设备位号改名，v2_cmd_publish_receipt 仍按冻结 scope_items.snapshot_item_code 放行原函编号报价；
- * 5. P1-05：anon_workspace_aadlb6nxfoaaw（即使伪造 app.user_id）在全部 SECURITY DEFINER 辅助函数与建项目命令下严格 fail-closed；
+ * 5. P1-05：anon_workspace_your_app_schema（即使伪造 app.user_id）在全部 SECURITY DEFINER 辅助函数与建项目命令下严格 fail-closed；
  * 6. P1-06：非 owner 成员不可查询他人 operation_preview；command_receipts 不可覆写历史回执与已消费预演凭证。
  */
 export async function exerciseAuditRemediationE2e({
@@ -34,19 +34,19 @@ export async function exerciseAuditRemediationE2e({
   let isoProjectId = null;
 
   try {
-    // 0. P1-D: pg_proc 全量核查 workspace_aadlb6nxfoaaw 存在、SECURITY DEFINER 总数 > 0 且 100% 均将 pg_temp 置尾
+    // 0. P1-D: pg_proc 全量核查 workspace_your_app_schema 存在、SECURITY DEFINER 总数 > 0 且 100% 均将 pg_temp 置尾
     const [secDefSummary] = await sql`
       SELECT
-        EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'workspace_aadlb6nxfoaaw') AS schema_exists,
+        EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'workspace_your_app_schema') AS schema_exists,
         (
           SELECT COUNT(*)::int
           FROM pg_proc p
           JOIN pg_namespace n ON n.oid = p.pronamespace
-          WHERE n.nspname = 'workspace_aadlb6nxfoaaw'
+          WHERE n.nspname = 'workspace_your_app_schema'
             AND p.prosecdef = true
         ) AS total_secdef
     `;
-    assert.equal(secDefSummary?.schema_exists, true, 'P1-D: 目标 schema workspace_aadlb6nxfoaaw 必须存在');
+    assert.equal(secDefSummary?.schema_exists, true, 'P1-D: 目标 schema workspace_your_app_schema 必须存在');
     assert.ok(
       Number(secDefSummary?.total_secdef ?? 0) >= 20,
       `P1-D: SECURITY DEFINER 函数总数异常（${secDefSummary?.total_secdef}），防止环境配置错导致空结果误过`,
@@ -55,11 +55,11 @@ export async function exerciseAuditRemediationE2e({
       SELECT p.proname, p.proconfig
       FROM pg_proc p
       JOIN pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname = 'workspace_aadlb6nxfoaaw'
+      WHERE n.nspname = 'workspace_your_app_schema'
         AND p.prosecdef = true
         AND NOT EXISTS (
           SELECT 1 FROM unnest(COALESCE(p.proconfig, ARRAY[]::text[])) cfg
-          WHERE cfg = 'search_path=workspace_aadlb6nxfoaaw, pg_catalog, pg_temp'
+          WHERE cfg = 'search_path=workspace_your_app_schema, pg_catalog, pg_temp'
         )
     `;
     assert.equal(
@@ -69,10 +69,10 @@ export async function exerciseAuditRemediationE2e({
     );
 
     // ----------------------------------------------------------
-    // 1. P1-05: anon_workspace_aadlb6nxfoaaw 严格 fail-closed 验证
+    // 1. P1-05: anon_workspace_your_app_schema 严格 fail-closed 验证
     // ----------------------------------------------------------
     await sql.begin(async (tx) => {
-      await tx.unsafe('SET LOCAL ROLE anon_workspace_aadlb6nxfoaaw');
+      await tx.unsafe('SET LOCAL ROLE anon_workspace_your_app_schema');
       await tx`SELECT set_config('app.user_id', ${owner}, true)`;
       const [check] = await tx`
         SELECT
@@ -210,7 +210,7 @@ export async function exerciseAuditRemediationE2e({
     // ----------------------------------------------------------
     await assert.rejects(async () => {
       await sql.begin(async (tx) => {
-        await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+        await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
         await tx`SELECT set_config('app.user_id', ${peerEditor}, true)`;
         await tx`SELECT v2_cmd_delete_project(${isoProjectId}::uuid)`;
       });
@@ -440,7 +440,7 @@ export async function exerciseAuditRemediationE2e({
     `;
     // 非 owner 的看价编辑员在 authenticated RLS 下不可查看到他人 operation_preview
     await sql.begin(async (tx) => {
-      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
       await tx`SELECT set_config('app.user_id', ${peerEditor}, true)`;
       const leaked = await tx`
         SELECT id FROM command_receipts
@@ -561,12 +561,12 @@ export async function exerciseAuditRemediationE2e({
     const awardsBefore = await sql`SELECT id FROM purchase_awards WHERE project_id = ${isoProjectId}`;
     assert.equal(awardsBefore.length, 0, '干跑预演必须完整回滚，零落库');
 
-    // 双连接在真实 authenticated_workspace_aadlb6nxfoaaw RLS 身份下并发消费同一 raceToken（异幂等键）-> 严格 1 成功 1 拒绝！
+    // 双连接在真实 authenticated_workspace_your_app_schema RLS 身份下并发消费同一 raceToken（异幂等键）-> 严格 1 成功 1 拒绝！
     const key1 = 'race-commit-1-' + randomUUID();
     const key2 = 'race-commit-2-' + randomUUID();
     const runCommitAsAuth = (pool, actorId, commitKey) =>
       pool.begin(async (tx) => {
-        await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+        await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
         await tx`SELECT set_config('app.user_id', ${actorId}, true)`;
         const [row] = await tx`
           SELECT v2_cmd_commit_award_with_preview(
@@ -609,7 +609,7 @@ export async function exerciseAuditRemediationE2e({
     );
     // 同样验证 v2_cmd_verify_operation_preview 在 authenticated RLS 下对已消费凭证返回 already_committed
     await sql.begin(async (tx) => {
-      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
       await tx`SELECT set_config('app.user_id', ${survivingOwner}, true)`;
       const [verRow] = await tx`
         SELECT v2_cmd_verify_operation_preview(${JSON.stringify({
@@ -756,7 +756,7 @@ export async function exerciseAuditRemediationE2e({
       },
     );
 
-    // P0-A1(报价提交): 在真实 authenticated_workspace_aadlb6nxfoaaw RLS 身份下通过 v2_cmd_commit_quote_with_preview 首次提交 -> 同键断线重放 -> 异键拒绝！
+    // P0-A1(报价提交): 在真实 authenticated_workspace_your_app_schema RLS 身份下通过 v2_cmd_commit_quote_with_preview 首次提交 -> 同键断线重放 -> 异键拒绝！
     const [regOrigRec] = await sql`
       SELECT payload_hash FROM command_receipts
       WHERE project_id = ${isoProjectId}
@@ -838,7 +838,7 @@ export async function exerciseAuditRemediationE2e({
       manualCheck: { rowCount: 1, totalMinor: '900000' },
     };
     await sql.begin(async (tx) => {
-      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
       await tx`SELECT set_config('app.user_id', ${survivingOwner}, true)`;
       await tx`
         SELECT v2_cmd_create_operation_preview(${JSON.stringify({
@@ -854,7 +854,7 @@ export async function exerciseAuditRemediationE2e({
     });
     const runQuoteCommitAsAuth = (pool, commitKey) =>
       pool.begin(async (tx) => {
-        await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+        await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
         await tx`SELECT set_config('app.user_id', ${survivingOwner}, true)`;
         const [r] = await tx`
           SELECT v2_cmd_commit_quote_with_preview(
@@ -922,7 +922,7 @@ export async function exerciseAuditRemediationE2e({
       },
     };
     await sql.begin(async (tx) => {
-      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
       await tx`SELECT set_config('app.user_id', ${survivingOwner}, true)`;
       await tx`
         SELECT v2_cmd_create_operation_preview(${JSON.stringify({
@@ -938,7 +938,7 @@ export async function exerciseAuditRemediationE2e({
     });
     const runFirstSameKeyAsAuth = (pool) =>
       pool.begin(async (tx) => {
-        await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+        await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
         await tx`SELECT set_config('app.user_id', ${survivingOwner}, true)`;
         const [r] = await tx`
           SELECT v2_cmd_commit_quote_with_preview(
@@ -994,7 +994,7 @@ export async function exerciseAuditRemediationE2e({
     // 无看价编辑员在真实 authenticated RLS 下仅改 modelSpec（不传 quantityRaw、不传 documentLinks）-> 必须成功且保留原含价附件和 quantityRaw！
     let npRevId;
     await sql.begin(async (tx) => {
-      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
       await tx`SELECT set_config('app.user_id', ${noPriceEditor}, true)`;
       const [npUpd] = await tx`
         SELECT v2_cmd_save_item_revision(${JSON.stringify({
@@ -1021,7 +1021,7 @@ export async function exerciseAuditRemediationE2e({
 
     // P0-C(网页批量 items/sheet): 无看价编辑员在真实 authenticated RLS 下通过 v2_cmd_requirement_sheet 修改含价附件设备数量 -> 必须成功且保留含价附件、且仍不可读价！
     await sql.begin(async (tx) => {
-      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_aadlb6nxfoaaw');
+      await tx.unsafe('SET LOCAL ROLE authenticated_workspace_your_app_schema');
       await tx`SELECT set_config('app.user_id', ${noPriceEditor}, true)`;
       const [sheetRes] = await tx`
         SELECT v2_cmd_requirement_sheet(${JSON.stringify({

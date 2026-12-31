@@ -26,16 +26,35 @@ export const workQuery = (id?: string) => ({
 });
 
 const live = (r: Follow) =>
-  !r.eliminated && !r.newer && !r.locked && !['declined', 'closed'].includes(r.status);
+  !r.eliminated && !r.newer && !['declined', 'closed'].includes(r.status);
 
 function step(r: Follow): string {
-  const currentScopeVersions = (r.versions ?? []).filter((v) => v.scopeId === r.scopeId);
+  const hasHeldVersion = (r.versions ?? []).some((v) => Boolean(v.integrityHold));
+  const currentScopeVersions = (r.versions ?? []).filter((v) => !v.integrityHold);
   const missingDocs = currentScopeVersions.some((v) => !v.files) ? ['报价/技术原件'] : [];
   const openList = r.open ?? [];
   const internalOpen = openList.filter((q) => q.scope !== 'supplier').length;
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const isOverdue = Boolean(
+    !r.eliminated &&
+      !r.locked &&
+      !r.newer &&
+      r.status !== 'closed' &&
+      r.status !== 'declined' &&
+      currentScopeVersions.length === 0 &&
+      r.due &&
+      /^\d{4}-\d{2}-\d{2}/.test(r.due) &&
+      r.due.slice(0, 10) < today,
+  );
   return deriveInquiryState({
     isEliminated: Boolean(r.eliminated),
     isLocked: Boolean(r.locked),
+    listChanges: r.listChanges,
     isSupersededRound: Boolean(r.newer),
     status: isInvitationStatus(r.status) ? r.status : 'draft',
     hasIssuedScope: Boolean(r.scopeId),
@@ -43,6 +62,9 @@ function step(r: Follow): string {
     hasQuoteDraft: Boolean(r.quoteDraft),
     hasStructuredQuoteForCurrentScope: currentScopeVersions.length > 0,
     hasAnyHistoricalQuote: (r.versions?.length ?? 0) > 0,
+    hasInboundAttachments: Boolean(r.hasInboundAttachments),
+    isOverdue,
+    originalStatus: hasHeldVersion ? 'held' : undefined,
     dueDate: r.due ?? null,
     missingDocs,
     openClarificationCount: openList.length,
@@ -61,7 +83,7 @@ export function FollowList({
   initialView,
   projectId,
   track,
-  canWrite = true,
+  canWrite: writable = true,
   canViewPrice = true,
   select,
   adjust,
@@ -78,6 +100,7 @@ export function FollowList({
   adjust?: (ids: string[]) => void;
   onClarify?: (r: Follow, issueIds: string[]) => void;
 }) {
+  const canWrite = writable && canViewPrice;
   const query = useQuery(workQuery(projectId));
   const [checked, check] = useState<string[]>(initialView?.checked ?? []);
   const [pickedIssues, setPickedIssues] = useState<Record<string, string[]>>({});
@@ -145,7 +168,8 @@ export function FollowList({
       (matchesName(search, r.project, r.title, r.supplier) ||
         r.open.some((q) => q.question.toLowerCase().includes(search.toLowerCase()))) &&
       (mode === '全部' ||
-        (mode === '待办' ? /^(待|等)/.test(step(r)) : step(r).startsWith(mode))),
+        (mode === '待办' ? /^(待|等|清单有改|已让重报)/.test(step(r))
+          : step(r).startsWith(mode) || step(r) === (mode === '待' ? '清单有改' : '已让重报'))),
   );
 
   const prepare = (r: Follow, action: Notice['action'], targetId?: string, targetLock?: number) => {
@@ -290,7 +314,7 @@ export function FollowList({
                     >
                       记跟进/要求
                     </button>
-                    {r.scopeId && (
+                    {r.scopeId && !r.locked && (
                       <button onClick={() => prepare(r, 'withdraw')}>撤回本轮</button>
                     )}
                   </div>
@@ -432,7 +456,7 @@ export function FollowList({
                         登记已发澄清
                       </button>
                     )}
-                    {canWrite && projectId && q.status === 'sent' && !onClarify && (
+                    {canWrite && !r.locked && projectId && q.status === 'sent' && !onClarify && (
                       <button
                         className="text-zinc-600 hover:text-zinc-950 hover:underline"
                         onClick={() => prepare(r, 'clarification', q.id, q.lock)}

@@ -24,12 +24,12 @@ export function itemProgressSql(projectId: string) {
       UNION ALL
       SELECT pi.id::text,i.supplier_id,'quoted'
       FROM invitations i JOIN supplier_proposals sp ON sp.invitation_id=i.id AND sp.status='active'
-      JOIN proposal_versions v ON v.id=sp.latest_version_id AND v.based_on_scope_correspondence_id=i.current_scope_correspondence_id
+      JOIN proposal_versions v ON v.id=sp.latest_version_id
       JOIN quote_lines l ON l.proposal_version_id=v.id AND l.project_id=i.project_id
       JOIN quote_line_items li ON li.quote_line_id=l.id AND li.project_id=i.project_id AND li.proposal_version_id=v.id
       JOIN project_items pi ON pi.id=li.project_item_id AND pi.project_id=i.project_id
       JOIN scope_items si ON si.project_item_id=pi.id AND si.correspondence_id=v.based_on_scope_correspondence_id
-        AND si.item_requirement_revision_id=pi.current_revision_id
+        AND v2_item_awardable(v,pi.id,pi.current_revision_id)
       WHERE i.eligible
         AND NOT EXISTS (SELECT FROM agreement_reviews a WHERE a.version_id=v.id AND a.sheet ? 'origins'
           AND NOT EXISTS (SELECT FROM command_receipts r WHERE r.project_id=v.project_id AND r.command_type='quote_verified'

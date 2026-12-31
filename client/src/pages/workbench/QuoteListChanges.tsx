@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { listChangeLabel } from './quote-presentation';
 import type { ListChangeImpactItemDto } from '@shared/api.interface';
 import {
   analyzeListImpact,
@@ -18,49 +19,14 @@ export function ListImpactInlineBadge({
   activeListVersionNo: number;
 }) {
   if (!impacts.length) return null;
-  const analyzed = impacts.map(analyzeListImpact);
-  const allDeactivated = analyzed.every((a) => a.isDeactivated);
-  const anyDeactivated = analyzed.some((a) => a.isDeactivated);
-  const anyCore = analyzed.some((a) => a.isCoreChange);
-  const requoteSent = impacts.some((it) => it.requoteSent);
-
-  if (allDeactivated) {
-    return (
-      <span
-        title={`现行清单 V${activeListVersionNo} 已取消此项，请点击展开查看报价时原清单要求`}
-        className="shrink-0 rounded border border-red-200 bg-red-50 px-1.5 py-0 text-xs font-medium text-red-700"
-      >
-        {requoteSent ? '清单已取消 · 等重报' : '清单已取消'}
-      </span>
-    );
-  }
-  if (anyDeactivated) {
-    return (
-      <span
-        title={`本合报行含现行清单 V${activeListVersionNo} 已取消与已变更设备，请点击展开逐项核对`}
-        className="shrink-0 rounded border border-red-200 bg-red-50 px-1.5 py-0 text-xs font-medium text-red-700"
-      >
-        含已取消/变更
-      </span>
-    );
-  }
-  if (anyCore) {
-    return (
-      <span
-        title={`现行清单 V${activeListVersionNo} 规格/数量/功率已修订，请点击展开查看新旧对照`}
-        className="shrink-0 rounded border border-amber-300 bg-amber-50 px-1.5 py-0 text-xs font-medium text-amber-900"
-      >
-        {requoteSent ? '清单已变更 · 等重报' : '清单已变更'}
-      </span>
-    );
-  }
+  const label = listChangeLabel(impacts);
   return (
     <span
-      title={`现行清单 V${activeListVersionNo} 工况或技术参数文字有修订，规格型号与数量未变`}
-      className="shrink-0 rounded border border-amber-200 bg-amber-50/70 px-1.5 py-0 text-xs font-normal text-amber-800"
-    >
-      {requoteSent ? '清单已变更 · 等重报' : '清单已变更 · 参数/工况'}
-    </span>
+      title={`清单 V${activeListVersionNo} · 展开查看新旧对照`}
+      className={`shrink-0 rounded border px-1.5 text-xs font-medium ${label === '清单有改'
+        ? 'border-amber-200 bg-amber-50 text-amber-900'
+        : 'border-slate-200 bg-slate-50 text-slate-600'}`}
+    >{label}</span>
   );
 }
 
@@ -128,100 +94,6 @@ export function ListImpactInlineDelta({
   );
 }
 
-export function ListChangeBanner({
-  impacts,
-  activeListVersionNo,
-  writable,
-  hasOpenRequoteTask,
-  onlyListChanged,
-  onToggleFilter,
-  onAcceptAll,
-  onRequestRequote,
-}: {
-  impacts: readonly ListChangeImpactItemDto[];
-  activeListVersionNo: number;
-  writable: boolean;
-  hasOpenRequoteTask: boolean;
-  onlyListChanged: boolean;
-  onToggleFilter: () => void;
-  onAcceptAll?: () => Promise<void>;
-  onRequestRequote?: () => Promise<void>;
-}) {
-  const [busy, setBusy] = useState<'accept' | 'requote' | null>(null);
-  if (!impacts.length) return null;
-  const deactivatedCount = impacts.filter((i) => i.changeType === 'deactivated').length;
-  const modifiedCount = impacts.length - deactivatedCount;
-  const requoteSent = impacts.every((i) => Boolean(i.requoteSent));
-  const parts = [
-    modifiedCount > 0 ? `${modifiedCount} 项变更` : null,
-    deactivatedCount > 0 ? `${deactivatedCount} 项已取消` : null,
-  ]
-    .filter(Boolean)
-    .join('、');
-
-  return (
-    <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/75 px-3 py-2 text-xs text-amber-950">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
-        <span className="font-medium">
-          {requoteSent
-            ? `已发清单 V${activeListVersionNo} 重报澄清（${parts}），待厂家回传新版报价后自动恢复正常`
-            : `现行清单 V${activeListVersionNo} 较本版报价有 ${parts}，点开下方标色设备可看新旧对照`}
-        </span>
-        <button
-          type="button"
-          onClick={onToggleFilter}
-          className="shrink-0 font-medium text-[var(--m-accent)] hover:underline"
-        >
-          {onlyListChanged ? '显示全部设备' : `只看受影响 (${impacts.length})`}
-        </button>
-      </div>
-      {writable && !requoteSent && (
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          {onAcceptAll && (
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={async () => {
-                setBusy('accept');
-                try {
-                  await onAcceptAll();
-                } finally {
-                  setBusy(null);
-                }
-              }}
-              className="rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
-            >
-              {busy === 'accept' ? '处理中…' : '整单保持现报'}
-            </button>
-          )}
-          {onRequestRequote && (
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={async () => {
-                setBusy('requote');
-                try {
-                  await onRequestRequote();
-                } finally {
-                  setBusy(null);
-                }
-              }}
-              className="rounded-md bg-[var(--m-graphite-dark)] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
-            >
-              {busy === 'requote'
-                ? '生成中…'
-                : hasOpenRequoteTask
-                  ? '查看重报澄清待办'
-                  : '并入澄清要求重报'}
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
 const shortenDiffLabel = (label: string): string => {
   const t = label.trim();
   if (t.includes('技术要求') || t.includes('选型数据')) return '技术要求';
@@ -232,14 +104,28 @@ const shortenDiffLabel = (label: string): string => {
 export function ListChangeDiffCard({
   impacts,
   activeListVersionNo,
-  onAcceptItem,
+  onHandle,
+  onRevoke,
+  busy,
 }: {
   impacts: readonly ListChangeImpactItemDto[];
   activeListVersionNo: number;
-  onAcceptItem?: (projectItemId: string) => Promise<void>;
+  onHandle?: (id: string) => void;
+  onRevoke?: (item: ListChangeImpactItemDto) => Promise<void>;
+  busy?: boolean;
 }) {
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [expandedAcceptedIds, setExpandedAcceptedIds] = React.useState<Set<string>>(() => new Set());
+
   if (!impacts.length) return null;
+
+  const toggleAcceptedExpanded = (projectItemId: string) => {
+    setExpandedAcceptedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(projectItemId)) next.delete(projectItemId);
+      else next.add(projectItemId);
+      return next;
+    });
+  };
 
   return (
     <div className="mb-2.5 space-y-2">
@@ -334,6 +220,15 @@ export function ListChangeDiffCard({
           a.oldConditions || a.changedSpecRows.length > 0,
         );
 
+        const isAccepted = Boolean(it.accepted);
+        const isCollapsed = isAccepted && !expandedAcceptedIds.has(it.projectItemId);
+        const acceptedMetaTitle = [
+          it.acceptedBy,
+          it.acceptedAt && new Date(it.acceptedAt).toLocaleString(),
+        ]
+          .filter(Boolean)
+          .join(' · ');
+
         return (
           <section
             key={it.projectItemId}
@@ -342,15 +237,38 @@ export function ListChangeDiffCard({
                 ? `清单已取消 ${it.itemCode}`
                 : `我方清单变更对照 ${it.itemCode}`
             }
-            className={`@container rounded-lg border px-3 py-2.5 text-xs leading-5 ${
-              a.isDeactivated
-                ? 'border-slate-300 bg-slate-100/80'
-                : 'border-amber-200 bg-amber-50/45'
+            data-accepted={isAccepted ? 'true' : undefined}
+            data-collapsed={isCollapsed ? 'true' : undefined}
+            className={`@container rounded-lg border px-3 text-xs leading-5 ${
+              isCollapsed ? 'py-1.5' : 'py-2.5'
+            } ${
+              isAccepted
+                ? 'border-slate-200 bg-slate-50/80'
+                : a.isDeactivated
+                  ? 'border-slate-300 bg-slate-100/80'
+                  : 'border-amber-200 bg-amber-50/45'
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+            <div className={`flex flex-wrap items-center justify-between gap-2 ${isCollapsed ? '' : 'pb-2'}`}>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {a.isDeactivated ? (
+                {isAccepted ? (
+                  <>
+                    <span
+                      className="inline-flex shrink-0 items-center text-emerald-700 font-semibold"
+                      title={acceptedMetaTitle || undefined}
+                    >
+                      ✓
+                    </span>
+                    <span
+                      className="font-medium text-slate-700"
+                      title={acceptedMetaTitle || undefined}
+                    >
+                      {a.isDeactivated
+                        ? `已确认停用（新版清单 V${activeListVersionNo} 已取消此项）`
+                        : `已认可原报价适用于 ${revTo}（旧版 ${revFrom} → 新版 V${activeListVersionNo} · ${revTo}）`}
+                    </span>
+                  </>
+                ) : a.isDeactivated ? (
                   <>
                     <span className="inline-flex shrink-0 items-center rounded bg-red-700 px-1.5 py-0.5 text-xs font-semibold text-white">
                       ✕ 已取消采购
@@ -372,37 +290,40 @@ export function ListChangeDiffCard({
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                {it.requoteSent && (
-                  <span className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-600">
-                    已发澄清等重报
-                  </span>
-                )}
-                {onAcceptItem && !it.requoteSent && (
-                  <button
-                    type="button"
-                    disabled={busyId === it.projectItemId}
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      setBusyId(it.projectItemId);
-                      try {
-                        await onAcceptItem(it.projectItemId);
-                      } finally {
-                        setBusyId(null);
-                      }
-                    }}
-                    className="rounded-md border border-emerald-300 bg-white px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
-                  >
-                    {busyId === it.projectItemId
-                      ? '处理中…'
-                      : a.isDeactivated
-                        ? '确认知悉 · 保持原单'
-                        : '此项保持现报'}
-                  </button>
-                )}
+                {isAccepted ? (
+                  <>
+                    <button
+                      type="button"
+                      className="min-h-7 rounded px-1.5 text-xs text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
+                      aria-expanded={!isCollapsed}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleAcceptedExpanded(it.projectItemId);
+                      }}
+                    >
+                      {isCollapsed ? '展开对照' : '收起对照'}
+                    </button>
+                    {onRevoke && (
+                      <button
+                        type="button"
+                        className="min-h-7 text-xs text-blue-700 hover:underline"
+                        disabled={busy}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onRevoke(it);
+                        }}
+                      >
+                        撤销
+                      </button>
+                    )}
+                  </>
+                ) : it.requoteSent ? <span className="text-xs text-slate-500">已让重报</span>
+                  : onHandle && <button type="button" className="min-h-8 rounded-md bg-blue-50 px-2 text-xs text-blue-700 hover:underline"
+                    onClick={(e) => { e.stopPropagation(); onHandle(it.projectItemId); }}>去右侧处理 →</button>}
               </div>
             </div>
 
-            {a.isDeactivated ? (
+            {!isCollapsed && (a.isDeactivated ? (
               <div className="space-y-2">
                 <div className="overflow-hidden rounded-md border border-slate-200 bg-white/80">
                   <div className="grid grid-cols-1 @md:grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 px-3 py-2.5">
@@ -549,7 +470,7 @@ export function ListChangeDiffCard({
                   </details>
                 )}
               </div>
-            )}
+            ))}
           </section>
         );
       })}

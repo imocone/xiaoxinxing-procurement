@@ -15,16 +15,16 @@ CREATE TABLE IF NOT EXISTS review_previews (
 );
 ALTER TABLE clarifications ADD COLUMN IF NOT EXISTS review_context jsonb;
 ALTER TABLE agreement_reviews ENABLE ROW LEVEL SECURITY;
-CREATE POLICY review_service ON agreement_reviews FOR ALL TO service_role_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY review_read ON agreement_reviews FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY review_service ON agreement_reviews FOR ALL TO service_role_workspace_your_app_schema USING (true);
+CREATE POLICY review_read ON agreement_reviews FOR SELECT TO authenticated_workspace_your_app_schema
  USING (EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=agreement_reviews.project_id
  AND m.user_id=current_setting('app.user_id',true) AND m.can_view_price));
 ALTER TABLE review_previews ENABLE ROW LEVEL SECURITY;
-CREATE POLICY review_service ON review_previews FOR ALL TO service_role_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY review_read ON review_previews FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY review_service ON review_previews FOR ALL TO service_role_workspace_your_app_schema USING (true);
+CREATE POLICY review_read ON review_previews FOR SELECT TO authenticated_workspace_your_app_schema
  USING (EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=review_previews.project_id
  AND m.user_id=current_setting('app.user_id',true) AND m.can_view_price));
-CREATE POLICY review_write ON agreement_reviews FOR ALL TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY review_write ON agreement_reviews FOR ALL TO authenticated_workspace_your_app_schema
  USING (EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=agreement_reviews.project_id
  AND m.user_id=current_setting('app.user_id',true) AND m.can_view_price AND m.role IN ('owner','editor')));
 

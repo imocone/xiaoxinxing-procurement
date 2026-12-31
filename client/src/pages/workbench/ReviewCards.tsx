@@ -1023,7 +1023,7 @@ export function ReviewCards(props: ReviewCardsProps) {
                     <div key={row.key} className="rc-field-row rc-fallback-row">
                       <span className="rc-field-label">
                         <span className="rc-field-label-name">{row.label}</span>
-                        <FieldMark change={props.diff?.commercialDiffs.find(f => f.key === row.key)} />
+                        <FieldMark change={props.diff?.commercialDiffs.find(f => f.legacyKey === row.key || f.key === row.key)} />
                       </span>
                       <div className="rc-field-main">
                         <div className="rc-field-value-line">

@@ -383,6 +383,11 @@ export const ReviewTasksInput = {
     .optional()
     .describe('按状态过滤；传 all_open 时返回全部未关闭待办（不含 resolved 与 accepted_deviation）'),
   itemCode: z.string().trim().max(64).optional().describe('按涉及设备位号筛选，例如 W3'),
+  includeHistorical: z
+    .boolean()
+    .default(false)
+    .optional()
+    .describe('传 invitationId 时可设为 true，以一并读取历史旧版本的人工已处理结论（如不是问题 mistake / 接受偏差 accepted_deviation），便于换版复审前先读旧结论'),
   limit: z.number().int().min(1).max(100).default(30).describe('每页返回待办条数'),
   cursor: z.string().optional().describe('翻页游标，首页省略'),
 };
@@ -424,7 +429,7 @@ export const ReviewTasksOutput = {
 };
 
 export interface ReviewTasksDeps {
-  reviewTasks(projectId: string, actor: RequestActor): Promise<ReviewTask[]>;
+  reviewTasks(projectId: string, actor: RequestActor, invitationId?: string | null): Promise<ReviewTask[]>;
 }
 
 export async function handleReviewTasks(
@@ -435,7 +440,11 @@ export async function handleReviewTasks(
   const caller = extractMcpCaller(ctx);
   const offset = decodeOffsetCursor(input.cursor);
   try {
-    const all = await deps.reviewTasks(input.projectId, caller.actor);
+    const all = await deps.reviewTasks(
+      input.projectId,
+      caller.actor,
+      input.includeHistorical && input.invitationId ? input.invitationId : null,
+    );
     const codeFilter = input.itemCode?.trim().toLowerCase() ?? '';
     const filtered = all.filter((t) => {
       if (input.invitationId && t.invitationId !== input.invitationId) return false;
@@ -446,7 +455,9 @@ export async function handleReviewTasks(
         return false;
       }
       if (codeFilter) {
-        const codes = (t.context?.itemCodes ?? []).map((c) => c.toLowerCase());
+        const codes = Array.from(
+          new Set([...(t.context?.itemCodes ?? []), ...(t.itemCodes ?? [])]),
+        ).map((c) => c.toLowerCase());
         const devHit = (t.device ?? '').toLowerCase().includes(codeFilter);
         if (!codes.includes(codeFilter) && !devHit) return false;
       }
@@ -509,7 +520,12 @@ export async function handleReviewTasks(
             guidance: t.context?.guidance ?? null,
             question: t.question,
             device: t.device ?? '',
-            itemCodes: Array.isArray(t.context?.itemCodes) ? t.context.itemCodes : [],
+            itemCodes: Array.from(
+              new Set([
+                ...(Array.isArray(t.context?.itemCodes) ? t.context.itemCodes : []),
+                ...(Array.isArray(t.itemCodes) ? t.itemCodes : []),
+              ]),
+            ),
             outboundSummary: t.outboundSummary ?? null,
             supplierReplySummary: t.supplierReplySummary ?? null,
             resolutionNote: t.resolutionNote ?? null,

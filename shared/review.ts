@@ -54,6 +54,17 @@ export type ReceiptIssue = {
   /** 仅当新版原件该条款发生实质恶化、确需推翻历史人工“误报取消/已接受差异”重开待办时显式填写原因 */
   reopenReason?: string;
 };
+export type ReviewContextHistoryEntry = Partial<Omit<ReceiptIssue, 'lineNos' | 'pins' | 'question'>> & {
+  lineIds?: string[];
+  itemCodes?: string[];
+  decision?: string;
+  versionId?: string;
+  lineId?: string;
+  fieldId?: string;
+  pins?: ReviewPin[];
+  question?: string;
+  status?: string;
+};
 export type ReviewContext = Partial<Omit<ReceiptIssue,'lineNos'|'pins'|'question'>> & {
   lineIds?: string[];
   itemCodes?: string[];
@@ -65,6 +76,7 @@ export type ReviewContext = Partial<Omit<ReceiptIssue,'lineNos'|'pins'|'question
   pins: ReviewPin[];
   suggestionId?: string;
   listChangeRequote?: boolean;
+  history?: ReviewContextHistoryEntry[];
 };
 export type QuoteOrigin = {
   groupCodes?: string[];
@@ -130,6 +142,7 @@ export type ReviewCreateOptions = {
   kind?: 'deviation' | 'clarify' | 'internal';
   blocking?: boolean;
   lineIds?: string[];
+  itemIds?: string[];
   wholeOffer?: boolean;
   listChangeRequote?: boolean;
 };

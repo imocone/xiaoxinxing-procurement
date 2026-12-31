@@ -11,6 +11,7 @@ import { requestAgain, testOriginal } from './request.mjs';
 import assert from 'node:assert/strict';
 import dotenv from 'dotenv';
 import postgres from 'postgres';
+import { exercisePostAwardRevision } from './post-award-revision.mjs';
 import { exerciseVersionLifecycle } from './version-lifecycle.mjs';
 import { checkHttpAccess } from './access-http.mjs';
 
@@ -551,12 +552,13 @@ try {
   assert.equal(atomicMembers[0].role, 'owner');
   await sql`SELECT v2_cmd_delete_project(${atomicProjId}::uuid)`;
 
-  // v2_cmd_register_document: 先登记无 link，再用同一 uploadRequestId 带 quote link 重试 -> 必须自动补齐 link 且强制 contains_price=true！
+  // v2_cmd_register_document:
+  // 1) 我方项目通用文件先登记无 link，再用同一 uploadRequestId 带 quote link 重试 -> 必须自动补齐 link 且强制 contains_price=true！
   const [regDoc1] = await sql`
     SELECT v2_cmd_register_document(${JSON.stringify({
       docScope: 'project',
       projectId,
-      supplierId: supA.id,
+      supplierId: null,
       fileName: '报价单_无标记测试.pdf',
       fileExt: 'pdf',
       containsPrice: false,
@@ -571,7 +573,7 @@ try {
     SELECT v2_cmd_register_document(${JSON.stringify({
       docScope: 'project',
       projectId,
-      supplierId: supA.id,
+      supplierId: null,
       fileName: '报价单_无标记测试.pdf',
       fileExt: 'pdf',
       containsPrice: false,
@@ -584,6 +586,23 @@ try {
   assert.equal(regDoc2.res.id, regDoc1.res.id, 'Same uploadRequestId must replay same document id');
   assert.equal(regDoc2.res.containsPrice, true, 'Quote-linked document MUST enforce containsPrice=true');
   assert.equal(regDoc2.res.links.length, 1, 'Retry with link MUST heal missing document_links');
+
+  // 2) 0065: 任何挂供应商名下的文件（如厂家技术协议）即使传 containsPrice=false 也强制落库为 contains_price=true
+  const [regSupDoc] = await sql`
+    SELECT v2_cmd_register_document(${JSON.stringify({
+      docScope: 'project',
+      projectId,
+      supplierId: supA.id,
+      fileName: '厂家技术协议_自动受保护.pdf',
+      fileExt: 'pdf',
+      containsPrice: false,
+      uploadRequestId: 'idem-sup-doc-0065',
+      uploadedBy: 'u_e2e',
+      uploadedByName: 'E2E',
+    })}::jsonb) AS res
+  `;
+  assert.equal(regSupDoc.res.containsPrice, true, '0065: Supplier-bound document MUST force containsPrice=true');
+  await sql`DELETE FROM documents WHERE id = ${regSupDoc.res.id}`;
 
   await checkHttpAccess(sql, projectId, supA.id, invA.id, regDoc2.res.id, supB.id);
 
@@ -753,6 +772,7 @@ try {
   assert.ok(Array.isArray(scnSummaryQry.res.scenarios), 'v2_qry_scenarios_summary must return lightweight scenario summaries');
 
   await exerciseVersionLifecycle(sql,projectId,supA.id,itemIds.slice(0,4));
+  await exercisePostAwardRevision(sql);
   console.log('ALL 10 AUDIT-HARDENED + ROUND-1 PERF/ATOMICITY E2E ASSERTIONS PASSED!');
 } finally {
   // 8. 场景 6：测试含 included_in_line 配套行的项目通过 v2_cmd_delete_project 干净删除！

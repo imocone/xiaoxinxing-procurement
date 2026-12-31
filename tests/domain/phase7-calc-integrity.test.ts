@@ -5577,11 +5577,8 @@ test('Round 12 闭环：Excel Sheet 1 顺序无关必配费去重（含旧快照
             project: { id: 'p1', name: '测试项目', code: 'P1' },
             activeDemandItemIds: ['item-a1'],
             validScenarioCount: validCount,
+            validScenarios,
           },
-          offers: [],
-          proofs: {},
-          internal: {},
-          valid_scenarios: validScenarios,
         },
       ],
       select: () => {
@@ -6132,11 +6129,13 @@ test('Round 12 闭环：Excel Sheet 1 顺序无关必配费去重（含旧快照
       {
         execute: async () => [
           {
-            result: { access: {}, project: { id: 'p1', name: '测试', code: 'P1' }, activeDemandItemIds: ['item-a1'], validScenarioCount: 1 },
-            offers: [],
-            proofs: {},
-            internal: {},
-            valid_scenarios: [{ frozenSnapshot: badV24Snap, exchangeRates: [] }],
+            result: {
+              access: {},
+              project: { id: 'p1', name: '测试', code: 'P1' },
+              activeDemandItemIds: ['item-a1'],
+              validScenarioCount: 1,
+              validScenarios: [{ frozenSnapshot: badV24Snap, exchangeRates: [] }],
+            },
           },
         ],
         select: () => {

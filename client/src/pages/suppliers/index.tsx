@@ -50,6 +50,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import {
 
   extractApiErrorMessage,
+  isApiConflictError,
   formatDateShort,
   formatFileSize,
 } from '@client/src/utils/format';
@@ -121,6 +122,7 @@ const SuppliersPage: React.FC = () => {
 
   const canMaintainSuppliers =
     me?.canMaintainSuppliers === true || (suppliers.length > 0 && suppliers[0].canMaintain === true);
+  const canViewSupplierDocs = me?.canViewSupplierDocs !== false;
 
   const { data: history = [] } = useQuery({
     queryKey: ['supplier-history', selectedId],
@@ -131,7 +133,7 @@ const SuppliersPage: React.FC = () => {
   const { data: qualifications = [] } = useQuery({
     queryKey: ['supplier-qualifications', selectedId],
     queryFn: () => api.documents.listSupplierQualifications(selectedId as string),
-    enabled: Boolean(selectedId),
+    enabled: Boolean(selectedId) && canViewSupplierDocs,
   });
 
   const resetForm = (): void => {
@@ -222,7 +224,16 @@ const SuppliersPage: React.FC = () => {
       setEditingSupplier(null);
       void queryClient.invalidateQueries({ queryKey: ['suppliers'] });
     },
-    onError: (err: unknown) => toast.error(extractApiErrorMessage(err, '更新供应商失败')),
+    onError: (err: unknown) => {
+      if (isApiConflictError(err)) {
+        void queryClient.invalidateQueries({ queryKey: ['suppliers'] });
+        setOpenModal(false);
+        setEditingSupplier(null);
+        toast.error(`${extractApiErrorMessage(err, '供应商档案已被他人修改')}（已自动刷新列表，请重新打开编辑）`);
+        return;
+      }
+      toast.error(extractApiErrorMessage(err, '更新供应商失败'));
+    },
   });
 
   const deleteMutation = useMutation({
@@ -280,7 +291,7 @@ const SuppliersPage: React.FC = () => {
           bucketId: up.bucketId,
           storagePath: up.filePath,
           fileUrl: up.url,
-          containsPrice: false,
+          containsPrice: true,
           notes: qualNotes.trim() || undefined,
           uploadRequestId: `qual-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         });
@@ -616,7 +627,8 @@ const SuppliersPage: React.FC = () => {
                   )}
                 </div>
 
-                {/* 企业资质证照档案（跨项目复用） */}
+                {/* 企业资质证照档案（跨项目复用，仅可看价成员及管理员可见） */}
+                {canViewSupplierDocs ? (
                 <div className="space-y-3 border-t border-slate-100 pt-5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
@@ -704,6 +716,7 @@ const SuppliersPage: React.FC = () => {
                     </div>
                   )}
                 </div>
+                ) : null}
 
                 {/* 跨项目询价往来 */}
                 <div className="space-y-2.5 border-t border-slate-100 pt-5">

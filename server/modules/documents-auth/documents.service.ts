@@ -2,6 +2,7 @@ import {
   BadGatewayException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -189,21 +190,33 @@ export class DocumentsService {
     }
 
     const previews = new Set(Array.isArray(firstRow.previews) ? firstRow.previews : []);
-    return rawDocs.filter((d) => access.canViewPrice || d.containsPrice === false).map((d) => {
-      const doc = mapRawDocument(access.canViewPrice ? d : { ...d, notes: null }, linksByDocId.get(String(d.id ?? '')) ?? []);
-      return previews.has(doc.id) ? { ...doc, hasPagePreview: true } : doc;
-    });
+    return rawDocs
+      .filter((d) => access.canViewPrice || (d.containsPrice === false && !d.supplierId))
+      .map((d) => {
+        const doc = mapRawDocument(
+          access.canViewPrice ? d : { ...d, notes: null },
+          linksByDocId.get(String(d.id ?? '')) ?? [],
+        );
+        return previews.has(doc.id) ? { ...doc, hasPagePreview: true } : doc;
+      });
   }
 
   async listSupplierQualifications(supplierId: string, actor: RequestActor): Promise<DocumentDto[]> {
-    const maintain = await this.accessGuard.assertSupplierAccess(actor);
+    const { maintain, member, canViewSupplierDocs } =
+      await this.accessGuard.getSupplierDocumentAccess(actor);
+    if (!member) {
+      throw new ForbiddenException('无企业供应商档案权限');
+    }
+    if (!canViewSupplierDocs) {
+      return [];
+    }
     const rows = await this.db
       .select()
       .from(documents)
       .where(and(eq(documents.supplierId, supplierId), eq(documents.docScope, 'supplier_qualification')))
       .orderBy(desc(documents.createdAt));
 
-    return rows.filter((r) => maintain || !r.containsPrice).map(
+    return rows.map(
       (r: typeof documents.$inferSelect): DocumentDto => {
         const storageType: 'dataloom' | 'external_url' | 'local_ref' =
           r.storageType === 'external_url' || r.storageType === 'local_ref'
@@ -243,11 +256,16 @@ export class DocumentsService {
     let showNotes: boolean;
     if (r.projectId) {
       const access = await this.accessGuard.assertProjectAccess(r.projectId, actor, {
-        requirePrice: r.containsPrice,
+        requirePrice: r.containsPrice || Boolean(r.supplierId),
       });
       showNotes = access.canViewPrice;
     } else {
-      showNotes = await this.accessGuard.assertSupplierAccess(actor, r.containsPrice);
+      const { maintain, canViewSupplierDocs } =
+        await this.accessGuard.getSupplierDocumentAccess(actor);
+      if (!canViewSupplierDocs) {
+        throw new ForbiddenException('当前账号无权查看供应商文件');
+      }
+      showNotes = maintain;
     }
 
     const linkRows = await this.db
@@ -313,6 +331,7 @@ export class DocumentsService {
       SELECT
         d.id,
         d.project_id AS "projectId",
+        d.supplier_id AS "supplierId",
         d.file_name AS "fileName",
         d.file_ext AS "fileExt",
         d.storage_type AS "storageType",
@@ -331,6 +350,7 @@ export class DocumentsService {
     const rows = res as unknown as Array<{
       id: string;
       projectId: string | null;
+      supplierId: string | null;
       fileName: string;
       fileExt: string | null;
       storageType: string;
@@ -346,10 +366,13 @@ export class DocumentsService {
     const r = rows[0];
     if (r.projectId) {
       this.accessGuard.assertResolvedAccess(r.projectAccess, {
-        requirePrice: r.containsPrice,
+        requirePrice: r.containsPrice || Boolean(r.supplierId),
       });
     } else {
-      await this.accessGuard.assertSupplierAccess(actor, r.containsPrice);
+      const { canViewSupplierDocs } = await this.accessGuard.getSupplierDocumentAccess(actor);
+      if (!canViewSupplierDocs) {
+        throw new ForbiddenException('当前账号无权查看供应商文件');
+      }
     }
     if (r.storageType !== 'dataloom' || !r.storagePath?.trim()) {
       throw new BadRequestException('该原件未保存在站内对象存储中，无法通过站内接口读取');
@@ -535,6 +558,53 @@ export class DocumentsService {
     return clean;
   }
 
+  /**
+   * 校验外部传入的 storagePath 归属权（防跨项目 IDOR 读取与 _staging 分片越权）：
+   * 1. 绝不允许外部直接登记或回读 _staging/ 暂存路径；
+   * 2. 若路径以 procurement/ 开头，第二段必须严格等于目标 projectId（项目文件）或 supplierId（资质文件）；
+   * 3. 通过 SECURITY DEFINER 函数核实该路径未被其他项目或对当前人不可见的含价文件占用。
+   */
+  private async assertStoragePathClaimable(
+    storagePath: string,
+    target: {
+      docScope: 'project' | 'supplier_qualification';
+      projectId?: string | null;
+      supplierId?: string | null;
+      containsPrice: boolean;
+    },
+    actor: RequestActor,
+  ): Promise<string> {
+    const clean = this.assertControlledStoragePath(storagePath);
+    const segments = clean.split('/');
+    const firstSeg = segments[0] ?? '';
+    if (firstSeg === '_staging') {
+      throw new ForbiddenException('不允许直接引用系统暂存区对象路径');
+    }
+    if (firstSeg === 'procurement') {
+      const ownerSeg = segments[1] ?? '';
+      const expectedOwner =
+        target.docScope === 'project' ? (target.projectId ?? '') : (target.supplierId ?? '');
+      if (!ownerSeg || !expectedOwner || ownerSeg !== expectedOwner) {
+        throw new ForbiddenException('不允许跨项目或越权引用其他归属目录的对象存储路径');
+      }
+    }
+    const res = await this.db.execute(
+      sql`SELECT v2_check_storage_path_claimable(
+        ${clean},
+        ${target.docScope},
+        ${target.projectId ?? null}::uuid,
+        ${target.supplierId ?? null}::uuid,
+        ${target.containsPrice},
+        ${actor.userId}
+      ) AS claimable`,
+    );
+    const ok = (res as unknown as Array<{ claimable?: boolean }>)[0]?.claimable === true;
+    if (!ok) {
+      throw new ForbiddenException('该对象存储路径已归属其他项目或受价格保密隔离，禁止越权引用');
+    }
+    return clean;
+  }
+
   private async downloadVerifiedStorageBytes(
     bucketId: string | null | undefined,
     storagePath: string,
@@ -651,6 +721,19 @@ export class DocumentsService {
     }
 
     let shaVerifiedByServer = Boolean(internalOpts?._shaVerifiedByServer);
+    if (!shaVerifiedByServer && clean.storageType === 'dataloom' && clean.storagePath) {
+      const verifiedPath = await this.assertStoragePathClaimable(
+        clean.storagePath,
+        {
+          docScope: clean.docScope,
+          projectId: clean.projectId,
+          supplierId: clean.supplierId,
+          containsPrice: clean.containsPrice,
+        },
+        actor,
+      );
+      clean = { ...clean, storagePath: verifiedPath };
+    }
     if (clean.contentSha256 && !shaVerifiedByServer) {
       if (clean.storageType !== 'dataloom' || !clean.storagePath) {
         throw new BadRequestException(
@@ -721,8 +804,13 @@ export class DocumentsService {
     }
 
     const docScope = dto.docScope === 'supplier_qualification' ? 'supplier_qualification' : 'project';
+    const hasSupplier = typeof dto.supplierId === 'string' && dto.supplierId.trim().length > 0;
     const defaultContainsPrice =
-      dto.containsPrice !== undefined ? dto.containsPrice : docScope === 'project';
+      docScope === 'supplier_qualification' || hasSupplier
+        ? true
+        : dto.containsPrice !== undefined
+          ? dto.containsPrice
+          : true;
 
     const preCheckDto: RegisterDocumentRequest = {
       projectId: dto.projectId,
@@ -838,7 +926,16 @@ export class DocumentsService {
       finalSha256 = verifiedSha256;
       finalSize = bytesToUpload.length;
     } else {
-      const cleanPath = this.assertControlledStoragePath(dto.storagePath!);
+      const cleanPath = await this.assertStoragePathClaimable(
+        dto.storagePath!,
+        {
+          docScope: preValidated.value.docScope,
+          projectId: preValidated.value.projectId,
+          supplierId: preValidated.value.supplierId,
+          containsPrice: preValidated.value.containsPrice,
+        },
+        actor,
+      );
       const verified = await this.downloadVerifiedStorageBytes(
         dto.bucketId?.trim() || null,
         cleanPath,
@@ -899,9 +996,19 @@ export class DocumentsService {
       pdfBase64 = pdfBytes.toString('base64');
       stagingCleanupPaths = assembled.cleanupPaths;
     } else if (validated.value.storagePath) {
+      const cleanPath = await this.assertStoragePathClaimable(
+        validated.value.storagePath,
+        {
+          docScope: 'project',
+          projectId,
+          supplierId: null,
+          containsPrice: true,
+        },
+        actor,
+      );
       const downloaded = await this.downloadVerifiedStorageBytes(
         validated.value.bucketId,
-        validated.value.storagePath,
+        cleanPath,
       );
       pdfBytes = downloaded.bytes;
       pdfBase64 = pdfBytes.toString('base64');
@@ -952,6 +1059,7 @@ export class DocumentsService {
         id: documents.id,
         docScope: documents.docScope,
         projectId: documents.projectId,
+        supplierId: documents.supplierId,
         containsPrice: documents.containsPrice,
       })
       .from(documents)
@@ -964,7 +1072,7 @@ export class DocumentsService {
       if (!doc.projectId) throw new BadRequestException('项目文件缺少所属项目信息');
       await this.accessGuard.assertProjectAccess(doc.projectId, actor, {
         requireWrite: true,
-        requirePrice: doc.containsPrice,
+        requirePrice: doc.containsPrice || Boolean(doc.supplierId),
       });
     } else {
       await this.accessGuard.assertSupplierAccess(actor, true);

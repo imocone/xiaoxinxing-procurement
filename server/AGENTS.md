@@ -17,5 +17,5 @@
 ## 3. Auth & Data Isolation
 - Every business controller MUST carry class-level `@NeedLogin()`.
 - Project-scoped endpoints MUST validate access via `AccessGuardService` (or `v2_resolve_project_access` + `assertResolvedAccess`), enforcing `requireWrite` / `requirePrice`.
-- Documents linked with purpose `'quote'` or `proposalVersionId` MUST enforce `contains_price = true`.
-- Completeness calculation MUST use actual linked document purposes, while returned `documentLinks` filter out `contains_price` rows for non-price users.
+- Any supplier-bound document (`supplier_id IS NOT NULL` or `doc_scope = 'supplier_qualification'`) as well as quote/proposal-linked documents MUST enforce `contains_price = true`; only our own project-level general documents (`doc_scope = 'project'` and `supplier_id IS NULL`) may be `contains_price = false`.
+- Completeness calculation MUST use actual linked document purposes, while returned `documentLinks` filter out `contains_price` / supplier-bound rows for non-price users.

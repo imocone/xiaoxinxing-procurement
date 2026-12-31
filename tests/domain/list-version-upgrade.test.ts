@@ -14,7 +14,7 @@ const REV2_ID = '44444444-4444-4444-8444-444444444444';
 const VER_ID = '55555555-5555-4555-8555-555555555555';
 const LINE_ID = '66666666-6666-4666-8666-666666666666';
 
-test('validateClarificationActionInput preserves syncActiveListScope=true for list-change re-quote send', () => {
+test('澄清外发只使用明确指定的设备修订，不从问题类型或开关扩围', () => {
   const out = validateClarificationActionInput({
     action: 'send',
     invitationId: INV_ID,
@@ -23,9 +23,14 @@ test('validateClarificationActionInput preserves syncActiveListScope=true for li
     channel: 'wechat',
     summary: '请按新版清单 V2 重新报价',
     issues: [{ id: ITEM_ID, lockVersion: 1 }],
-    syncActiveListScope: true,
+    scopeUpdates: [{ projectItemId: ITEM_ID, itemRequirementRevisionId: REV2_ID, inquiryQuantity: '3' }],
   });
-  assert.equal(out.syncActiveListScope, true);
+  assert.deepEqual(out.scopeUpdates, [{ projectItemId: ITEM_ID, itemRequirementRevisionId: REV2_ID, inquiryQuantity: '3' }]);
+  assert.throws(() => validateClarificationActionInput({ ...out, action: 'reply' }));
+  assert.throws(() => validateClarificationActionInput({ ...out, scopeUpdates: [...out.scopeUpdates!, ...out.scopeUpdates!] }));
+  assert.throws(() => validateClarificationActionInput({ ...out, scopeUpdates: [{ projectItemId: ITEM_ID, itemRequirementRevisionId: '' }] }));
+  const legacy = { ...out, scopeUpdates: undefined, syncActiveListScope: true };
+  assert.equal('syncActiveListScope' in validateClarificationActionInput(legacy), false);
 
   const withoutFlag = validateClarificationActionInput({
     action: 'send',
@@ -36,7 +41,7 @@ test('validateClarificationActionInput preserves syncActiveListScope=true for li
     summary: '普通电话澄清',
     issues: [{ id: ITEM_ID, lockVersion: 1 }],
   });
-  assert.equal(withoutFlag.syncActiveListScope, undefined);
+  assert.equal(withoutFlag.scopeUpdates, undefined);
 });
 
 test('evaluateComparisonMatrix flags stale V1 quote with REQUIREMENT_CHANGED and clears it when owner accepts V2 revision', () => {
@@ -63,7 +68,7 @@ test('evaluateComparisonMatrix flags stale V1 quote with REQUIREMENT_CHANGED and
     roundNo: 1,
     roundTitle: '第1轮',
     supplierId: '88888888-8888-4888-8888-888888888888',
-    supplierName: '华辰重工',
+    supplierName: '星河装备',
     proposalId: '99999999-9999-4999-8999-999999999999',
     proposalCode: 'S1',
     proposalTitle: '主方案',

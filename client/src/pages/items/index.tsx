@@ -1,7 +1,7 @@
 import { SearchMenuContent } from '@client/src/components/SearchMenuContent';
 import { matchesName } from '@client/src/utils/name-search';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -57,6 +57,7 @@ import { Skeleton } from '@client/src/components/ui/skeleton';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
   extractApiErrorMessage,
+  isApiConflictError,
   generateIdempotencyKey,
 } from '@client/src/utils/format';
 import {
@@ -112,6 +113,8 @@ function trackScreenPixel(table: HTMLTableElement | null) {
 
 const ItemsPage: React.FC = () => {
   const { projectId } = useParams<{ projectId: string }>();
+  const [searchParams] = useSearchParams();
+  const initialQueryKeyword = searchParams.get('q') ?? '';
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -122,7 +125,11 @@ const ItemsPage: React.FC = () => {
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [collapsedAssemblies, setCollapsedAssemblies] = useState<Record<string, boolean>>({});
   const [parentOpen, setParentOpen] = useState<Record<string, boolean>>({});
-  const [keyword, setKeyword] = useState<string>('');
+  const [keyword, setKeyword] = useState<string>(initialQueryKeyword);
+  useEffect(() => {
+    const q = searchParams.get('q');
+    if (q !== null) setKeyword(q);
+  }, [searchParams]);
   const [showInactive, setShowInactive] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
@@ -583,7 +590,15 @@ const ItemsPage: React.FC = () => {
       void queryClient.invalidateQueries({ queryKey: ['items', projectId] });
       void queryClient.invalidateQueries({ queryKey: ['overview', projectId] });
     },
-    onError: (err: unknown) => toast.error(extractApiErrorMessage(err, '更新条目状态失败')),
+    onError: (err: unknown) => {
+      if (isApiConflictError(err)) {
+        void queryClient.invalidateQueries({ queryKey: ['items', projectId] });
+        void queryClient.invalidateQueries({ queryKey: ['overview', projectId] });
+        toast.error(`${extractApiErrorMessage(err, '条目已被他人更新')}（已自动刷新最新清单，请核对后重试）`);
+        return;
+      }
+      toast.error(extractApiErrorMessage(err, '更新条目状态失败'));
+    },
   });
 
   const importPreviewMutation = useMutation({
@@ -643,7 +658,16 @@ const ItemsPage: React.FC = () => {
       void queryClient.invalidateQueries({ queryKey: ['workbench-tree', projectId] });
       void queryClient.invalidateQueries({ queryKey: ['overview', projectId] });
     },
-    onError: (err: unknown) => toast.error(extractApiErrorMessage(err, '整表升级失败')),
+    onError: (err: unknown) => {
+      if (isApiConflictError(err)) {
+        void queryClient.invalidateQueries({ queryKey: ['items', projectId] });
+        void queryClient.invalidateQueries({ queryKey: ['project', projectId] });
+        toast.error(`${extractApiErrorMessage(err, '清单已被他人修改，整批导入已安全回滚')}（已自动刷新最新清单，请重新预检提交）`);
+        setUpgradePreview(null);
+        return;
+      }
+      toast.error(extractApiErrorMessage(err, '整表升级失败'));
+    },
   });
 
   const createPlanMutation = useMutation({
@@ -1765,6 +1789,33 @@ const ItemsPage: React.FC = () => {
                   </div>
                 </div>
               </div>
+
+              {(upgradePreview.versionDiff.awardedImpactedItems?.length ?? 0) > 0 && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50/80 p-3 space-y-1.5"
+                >
+                  <div className="font-semibold text-red-800">
+                    重要提醒：本次变更涉及 {upgradePreview.versionDiff.awardedImpactedItems!.length} 项已锁定采购的设备
+                  </div>
+                  <div className="max-h-32 space-y-1 overflow-auto pt-0.5 text-red-900">
+                    {upgradePreview.versionDiff.awardedImpactedItems!.map((aw) => (
+                      <div key={aw.itemId} className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium">
+                          {aw.itemCode} {aw.name}（{aw.changeKind === 'deactivated' ? '拟停用' : '拟修订'}）
+                        </span>
+                        <span className="shrink-0 text-red-700 tabular-nums">
+                          已锁：{aw.awardedSuppliers.join('、')} · {aw.awardedTotalQty}
+                          {aw.unit ?? ''}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="text-red-700">
+                    请确认是否确需变更已定标设备；确认激活后请在定标与询价页同步核实原锁定结果。
+                  </div>
+                </div>
+              )}
 
               <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 space-y-1.5">
                 <div className="font-semibold text-zinc-800">

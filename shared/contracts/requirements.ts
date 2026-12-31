@@ -68,6 +68,16 @@ export interface ImportVersionDiffImpactedSupplier {
   affectedCodes: string[];
 }
 
+export interface ImportVersionDiffAwardedImpact {
+  itemId: string;
+  itemCode: string;
+  name: string;
+  changeKind: 'modified' | 'deactivated';
+  awardedSuppliers: string[];
+  awardedTotalQty: string;
+  unit: string | null;
+}
+
 export interface ImportVersionDiffSummaryDto {
   currentListVersionNo: number;
   nextListVersionNo: number;
@@ -87,6 +97,7 @@ export interface ImportVersionDiffSummaryDto {
   }>;
   impactedSuppliers: ImportVersionDiffImpactedSupplier[];
   unaffectedQuotedCount: number;
+  awardedImpactedItems?: ImportVersionDiffAwardedImpact[];
 }
 
 export interface CreateProjectRequest {

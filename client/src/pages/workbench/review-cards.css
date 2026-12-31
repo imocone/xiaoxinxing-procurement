@@ -655,6 +655,19 @@
   overflow-wrap: anywhere;
 }
 
+.rc-root .rc-dev-card-kv {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--m-body);
+  overflow-wrap: anywhere;
+}
+
+.rc-root .rc-dev-card-k {
+  font-weight: 600;
+  color: var(--m-muted);
+}
+
 .rc-root .rc-dev-card-guidance {
   margin: 0;
   font-size: 13px;

@@ -223,6 +223,14 @@ class SkillExamplesAndPackageIntegrityTests(unittest.TestCase):
                 hits.append(str(f.relative_to(PACKAGE_ROOT)))
         self.assertEqual(hits, [], f"Hardcoded local user paths found: {hits}")
 
+    def test_mcp_call_supplier_docs_always_price_restricted(self):
+        src = (TOOLS_ROOT / "lib" / "miaoda" / "mcp_call.py").read_text(encoding="utf-8")
+        self.assertEqual(
+            src.count('contains_price = True if args.supplier else (args.contains_price == "true")'),
+            2,
+            "Both upload-original and upload-word must force containsPrice=True when --supplier is set",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

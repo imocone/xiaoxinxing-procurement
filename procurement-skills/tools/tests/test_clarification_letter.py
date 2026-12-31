@@ -52,7 +52,7 @@ class ClarificationLetterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             res = generate_clarification_letter(
                 {
-                    "project": "清源多金属矿业",
+                    "project": "清源多金属选矿厂",
                     "supplier": "测试矿机厂",
                     "roundNo": 1,
                     "date": "2026-12-26",
@@ -68,10 +68,52 @@ class ClarificationLetterTests(unittest.TestCase):
             doc = Document(str(docx_path))
             full_text = "\n".join(p.text for p in doc.paragraphs)
             self.assertIn("请书面明确主电机防护等级是否为 IP55", full_text)
+            self.assertIn("已收到", full_text)
+            self.assertNotIn("已收悉", full_text)
             self.assertNotIn("不要先暴露我方预算", full_text)
             self.assertNotIn("内部高危风险评估", full_text)
             self.assertNotIn("已被人工取消的伪问题", full_text)
             self.assertNotIn("请设计院核实厂房净空", full_text)
+
+    def test_active_version_filter_and_forbidden_phrase_guard(self):
+        raw_tasks = [
+            {
+                "id": "v1-old",
+                "scopeKind": "supplier",
+                "status": "open",
+                "question": "旧版遗留问题，不应混入新版澄清函。",
+                "context": {"versionId": "ver-1", "title": "旧版项"},
+            },
+            {
+                "id": "v2-cur",
+                "scopeKind": "supplier",
+                "status": "open",
+                "question": "请确认本版设备电机防护等级。",
+                "context": {"versionId": "ver-2", "title": "新版项"},
+            },
+        ]
+        items = normalize_letter_items(raw_tasks, active_version_id="ver-2")
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["title"], "新版项")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(AssertionError):
+                generate_clarification_letter(
+                    {
+                        "project": "测试选厂",
+                        "supplier": "测试厂",
+                        "roundNo": 1,
+                        "date": "2026-12-30",
+                        "items": [
+                            {
+                                "title": "含内部词",
+                                "request": "请按妙搭系统清单 V2 核对。",
+                            }
+                        ],
+                    },
+                    Path(tmp),
+                    render_pdf=False,
+                )
 
 
 if __name__ == "__main__":

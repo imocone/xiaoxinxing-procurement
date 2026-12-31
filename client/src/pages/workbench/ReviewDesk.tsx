@@ -67,8 +67,133 @@ import {
 import {
   buildListChangeRequoteQuestion,
 } from './QuoteListChanges';
+import { groupListChanges, scopeOptions } from './list-change-actions';
 import './review-citation.css';
 import './review-desk.css';
+
+function ListChangeActions({
+  items, groups, disabled, busy, locate, jump, accept, merge, revoke, focusId,
+}: {
+  items: ListChangeImpactItemDto[];
+  groups: ReturnType<typeof groupListChanges>;
+  disabled: boolean;
+  busy: boolean;
+  locate: ReviewDeskProps['onLocateItemCode'];
+  jump: (task: ReviewTask) => void;
+  accept: ReviewDeskProps['onAcceptListChange'];
+  merge: (items: ListChangeImpactItemDto[]) => Promise<void>;
+  revoke: ReviewDeskProps['onRevokeListChange'];
+  focusId?: string;
+}) {
+  const { covered, pending, requoteSent, accepted, suggested } = groups;
+  const focusPending = Boolean(focusId && pending.some((it) => it.projectItemId === focusId));
+  const [picked, setPicked] = useState(() =>
+    focusId && focusPending && !suggested.includes(focusId)
+      ? [...suggested, focusId]
+      : suggested,
+  );
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    if (!focusId || !focusPending) return;
+    setPicked((prev) => (prev.includes(focusId) ? prev : [...prev, focusId]));
+    setConfirm(false);
+  }, [focusId, focusPending]);
+  const selected = pending.filter((it) => picked.includes(it.projectItemId));
+  const label = (it: ListChangeImpactItemDto) => it.changeType === 'deactivated'
+    ? '停用' : it.currentRevisionNo ? `R${it.currentRevisionNo}` : '新版';
+  const awarded = (it: ListChangeImpactItemDto) => it.awardedToThisSupplier &&
+    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">已选定</span>;
+  const rowClass = (id: string) => 'flex flex-wrap items-center gap-1.5 rounded-md px-1.5 py-1 ' +
+    (id === focusId ? 'bg-blue-50' : '');
+  if (!covered.size && !pending.length && !requoteSent.length && !accepted.length) return null;
+  return (
+    <section aria-label="清单变更" className="mb-3 space-y-1 border-b border-slate-200 pb-3 text-[13px] tabular-nums">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-semibold text-slate-800">
+          {pending.length > 0 || covered.size > 0
+            ? '清单有改'
+            : requoteSent.length > 0
+              ? '清单变更 · 已让重报'
+              : '清单变更已认可'}
+        </h3>
+        {!disabled && accept && pending.length > 1 && !confirm && (
+          <button
+            type="button"
+            className="rd-link-action text-xs"
+            disabled={busy}
+            onClick={() =>
+              setPicked(
+                selected.length === pending.length ? [] : pending.map((it) => it.projectItemId),
+              )
+            }
+          >
+            {selected.length === pending.length ? '取消全选' : '全选'}
+          </button>
+        )}
+      </div>
+      {items.map((it) => {
+        const task = covered.get(it.projectItemId);
+        return task && <div key={it.projectItemId} data-change-row={it.projectItemId} className={rowClass(it.projectItemId)}>
+          <span>{it.itemCode} · {label(it)}</span>{awarded(it)}
+          <button type="button" className="rd-link-action" onClick={() => jump(task)}>已在下方待办跟进</button>
+        </div>;
+      })}
+      {pending.map((it) => (
+        <div key={it.projectItemId} data-change-row={it.projectItemId} className={rowClass(it.projectItemId)}>
+          <label className="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2">
+            {!disabled && <input type="checkbox" className="size-4 shrink-0" disabled={busy || confirm}
+              checked={picked.includes(it.projectItemId)}
+              onChange={(e) => setPicked(e.target.checked ? [...picked, it.projectItemId] : picked.filter((id) => id !== it.projectItemId))} />}
+            <span className="min-w-0 break-words">{it.itemCode} · {it.name} · {label(it)}</span>
+          </label>
+          {awarded(it)}
+          {locate && <button type="button" className="rd-link-action" onClick={() => locate(it.itemCode)}>看对照</button>}
+        </div>
+      ))}
+      {!disabled && accept && pending.length > 0 && (confirm ?
+        <div className="space-y-2 rounded-md bg-slate-50 p-2">
+          <p>确认以下设备仍适用原报价？</p>
+          <p className="break-words text-xs text-slate-600">{selected.map((it) => it.itemCode + ' · ' + label(it)).join('、')}</p>
+          <div className="flex gap-2">
+            <button type="button" className="rd-btn-primary" disabled={busy || !selected.length}
+              onClick={async () => { await accept(selected); setConfirm(false); }}>确认认可</button>
+            <button type="button" className="rd-btn-subtle" disabled={busy} onClick={() => setConfirm(false)}>取消</button>
+          </div>
+        </div> :
+        <div className="space-y-1 px-1.5 pb-1">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="rd-btn-primary" disabled={busy || !selected.length}
+              onClick={() => setConfirm(true)}>认可原报价</button>
+            <button type="button" className="rd-btn-subtle" disabled={busy || !selected.length}
+              onClick={() => void merge(selected)}>并入澄清</button>
+          </div>
+          <p className="text-xs text-slate-500">
+            {selected.length > 0 ? '不影响下方已有待办' : '请先勾选上方设备（不影响下方已有待办）'}
+          </p>
+        </div>)}
+      {requoteSent.map((it) => (
+        <div key={it.projectItemId} data-change-row={it.projectItemId} className={rowClass(it.projectItemId)}>
+          <span className="min-w-0 flex-1 break-words text-slate-700">
+            {it.itemCode} · {it.name} · {label(it)}
+          </span>
+          <span className="rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-xs text-slate-700">
+            已让重报
+          </span>
+          {awarded(it)}
+          {locate && <button type="button" className="rd-link-action" onClick={() => locate(it.itemCode)}>看对照</button>}
+        </div>
+      ))}
+      {accepted.map((it) => (
+        <div key={it.projectItemId} className="flex flex-wrap items-center gap-2 px-1.5 text-xs text-slate-500">
+          <span title={[it.acceptedBy, it.acceptedAt && new Date(it.acceptedAt).toLocaleString()].filter(Boolean).join(' · ')}>
+            ✓ 已认可原报价（{it.itemCode} · {label(it)}）
+          </span>
+          {revoke && !disabled && <button type="button" className="rd-link-action" disabled={busy} onClick={() => void revoke(it)}>撤销</button>}
+        </div>
+      ))}
+    </section>
+  );
+}
 
 type DeskStage = 'open' | 'sent' | 'done';
 type DeskMode = 'list' | 'compose' | 'reply' | 'verify' | 'end';
@@ -92,7 +217,7 @@ export type ReviewDeskProps = ReviewDeskApi & {
   host?: HTMLElement | null;
   intent?: {
     id: string;
-    action: 'compose' | 'verify' | 'reply' | 'inspect' | 'list';
+    action: 'compose' | 'verify' | 'reply' | 'inspect' | 'list' | 'changes';
     ids?: string[];
     channel?: ClarifyChannel;
     stamp: number;
@@ -111,8 +236,11 @@ export type ReviewDeskProps = ReviewDeskApi & {
   projectInvitations?: Array<{ invitationId: string; label: string }>;
   activeListVersionNo?: number;
   listChangeImpacts?: ListChangeImpactItemDto[];
-  hasOpenListChangeRequoteTask?: boolean;
-  onAcceptListChange?: (itemIds?: string[]) => Promise<void>;
+  invitationLock?: number;
+  historyLocked?: boolean;
+  sentItemIds?: string[];
+  onAcceptListChange?: (items: ListChangeImpactItemDto[]) => Promise<void>;
+  onRevokeListChange?: (item: ListChangeImpactItemDto) => Promise<void>;
   onLocateItemCode?: (itemCode: string) => void;
   onOpenEpisode?: (requestId:string) => void;
   onCreateInternal?: (
@@ -508,7 +636,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
     projectInvitations = [],
     activeListVersionNo = 1,
     listChangeImpacts = [],
-    hasOpenListChangeRequoteTask = false,
+    onRevokeListChange,
     onAcceptListChange,
     onLocateItemCode,
     onOpenEpisode,
@@ -881,14 +1009,15 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
       .filter(
         (c: CorrespondenceDto) =>
           c.direction === 'outbound' &&
-          c.eventType === 'clarification_out' &&
+          (c.eventType === 'clarification_out' || (c.eventType === 'scope_change' &&
+            tasks.some((task) => getOutboundCorrId(task) === c.id))) &&
           c.deliveryStatus !== 'cancelled',
       )
       .sort(
         (a: CorrespondenceDto, b: CorrespondenceDto) =>
           corrTimestamp(a) - corrTimestamp(b),
       );
-  }, [exchanges]);
+  }, [exchanges, tasks]);
 
   const outboundNumMap = useMemo(() => {
     const map = new Map<string, number>();
@@ -967,6 +1096,17 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
       selectableOpenTasks.filter((t: ReviewTask) => desk.select.includes(t.id)),
     [selectableOpenTasks, desk.select],
   );
+
+  const groups = groupListChanges(listChangeImpacts, tasks, rawQuoteLines);
+  const options = scopeOptions(listChangeImpacts, props.sentItemIds ?? []);
+  const scopeSignature = JSON.stringify([scopeKey, props.invitationLock, options, desk.select]);
+  const [scopeChoice, setScopeChoice] = useState({ signature: '', ids: [] as string[] });
+  const scopeIds = scopeChoice.signature === scopeSignature ? scopeChoice.ids : [];
+  useEffect(() => {
+    if (!open || disabled || desk.mode !== 'compose' || scopeChoice.signature !== scopeSignature) {
+      setScopeChoice((prev) => prev.ids.length ? { signature: '', ids: [] } : prev);
+    }
+  }, [open, disabled, desk.mode, scopeChoice.signature, scopeSignature]);
 
   // Auto-select all open supplier tasks initially if the user hasn't customized selection.
   useEffect(() => {
@@ -1299,7 +1439,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
       project: resolvedProject,
       reference: `第 ${resolvedRound} 轮报价澄清`,
       date: today,
-      intro: `贵司就「${resolvedProject}」提交的第 ${resolvedRound} 轮报价及技术资料已收悉。经核查，现有以下 ${items.length} 项事宜请贵司书面澄清或确认：`,
+      intro: `贵司就「${resolvedProject}」提交的第 ${resolvedRound} 轮报价及技术资料已收到。经核查，现有以下 ${items.length} 项事宜请贵司书面澄清或确认：`,
       closing:
         '请贵司逐项书面回复并加盖公章（如涉及价格、供货范围或技术参数调整，请一并提供更新后的完整报价单或技术协议）。感谢支持！',
       issuer: '项目采购组',
@@ -1454,15 +1594,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
             .map((line: string, idx: number) => `${idx + 1}. ${line}`)
             .join('\n');
 
-    const shouldSyncScope =
-      listChangeImpacts.some((it) => !it.requoteSent) ||
-      chosenOpenTasks.some(
-        (t: ReviewTask) =>
-          Boolean(t.context?.listChangeRequote) ||
-          t.issueType === 'scope_gap' ||
-          t.question.includes('清单升级') ||
-          t.question.includes('要求重报'),
-      );
+    const scopeUpdates = options.filter(({ update }) => scopeIds.includes(update.projectItemId)).map(({ update }) => update);
 
     const payload: ActionPayload = {
       action: 'send',
@@ -1472,7 +1604,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
         id: t.id,
         lockVersion: t.lockVersion,
       })),
-      ...(shouldSyncScope ? { syncActiveListScope: true } : {}),
+      ...(scopeUpdates.length ? { scopeUpdates } : {}),
     };
 
     setFormError('');
@@ -1613,6 +1745,14 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
       submitting
     )
       return;
+    if (intent.action === 'changes') {
+      appliedIntent.current = intent.stamp;
+      setAllView(false);
+      setFormError('');
+      setDesk((prev) => ({ ...prev, mode: 'list', phase: 'open' }));
+      requestAnimationFrame(() => deskRef.current?.querySelector(`[data-change-row="${intent.id}"]`)?.scrollIntoView({ block: 'center' }));
+      return;
+    }
     const task = tasks.find((t) => t.id === intent.id);
     appliedIntent.current = intent.stamp;
     setAllView(false);
@@ -1633,6 +1773,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
         mode: compose ? 'compose' : 'list',
         phase: task
           ? taskStage(task)
+          : listChangeImpacts.length && intent.action === 'list' ? 'open'
           : !available.length && tasks.some((t) => t.status === 'sent')
             ? 'sent'
             : 'open',
@@ -1836,7 +1977,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
   };
 
   const handleUndoOutbound = async (corrId: string): Promise<void> => {
-    if (isLocked) return;
+    if (isLocked || props.historyLocked) return;
     const payload: ActionPayload = {
       action: 'undo',
       requestId: corrId,
@@ -1861,7 +2002,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
   };
 
   const handleUndoReceipt = async (): Promise<void> => {
-    if (isLocked || !lastUndoableReceipt) return;
+    if (isLocked || props.historyLocked || !lastUndoableReceipt) return;
     const payload: ActionPayload = {
       action: 'undo',
       requestId: lastUndoableReceipt.id,
@@ -2311,7 +2452,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
   };
 
   const renderStandaloneQuickForm = (): React.ReactNode => {
-    if (!onCreateStandalone || globalPhase !== 'open') return null;
+    if (disabled || !onCreateStandalone || globalPhase !== 'open') return null;
     const kw = lineSearch.trim().toLowerCase();
     const filteredItems = projectItems.filter(
       (i) =>
@@ -2812,115 +2953,43 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
           </form>
         ) : null}
 
-        {!allView && desk.phase === 'open' && listChangeImpacts.some((it) => !it.requoteSent) ? (() => {
-          const pendingImpacts = listChangeImpacts.filter((it) => !it.requoteSent);
-          return (
-          <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50/75 p-3 text-xs space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 font-semibold text-amber-950">
-                <span className="h-2 w-2 rounded-full bg-amber-500" />
-                <span>
-                  清单变更待处理（已激活清单 V{activeListVersionNo} · 影响 {pendingImpacts.length} 项已报设备）
-                </span>
-              </div>
-              {!disabled ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {onAcceptListChange ? (
-                    <button
-                      type="button"
-                      disabled={isLocked || submitting}
-                      onClick={async () => {
-                        setSubmitting(true);
-                        try {
-                          await onAcceptListChange();
-                        } finally {
-                          setSubmitting(false);
-                        }
-                      }}
-                      className="rounded-md border border-emerald-300 bg-white px-2 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
-                    >
-                      不是问题 · 保持现报
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    disabled={isLocked || submitting || hasOpenListChangeRequoteTask}
-                    onClick={async () => {
-                      const qText = buildListChangeRequoteQuestion(
-                        pendingImpacts,
-                        activeListVersionNo,
-                      );
-                      setSubmitting(true);
-                      try {
-                        await onCreate(qText, [], undefined, undefined, {
-                          scopeKind: 'supplier',
-                          wholeOffer: true,
-                          listChangeRequote: true,
-                        });
-                        toast.success('已并入下方待澄清列表，可勾选与其他问题一并发出');
-                      } finally {
-                        setSubmitting(false);
-                      }
-                    }}
-                    className="rounded-md bg-amber-700 px-2 py-1 text-xs font-semibold text-white hover:bg-amber-800 disabled:opacity-50"
-                  >
-                    {hasOpenListChangeRequoteTask ? '已并入待澄清（请在下方发出）' : '并入澄清要求重报'}
-                  </button>
-                </div>
-              ) : null}
-            </div>
-            <div className="max-h-40 space-y-1.5 overflow-auto pr-1">
-              {pendingImpacts.map((it) => (
-                <button
-                  key={it.projectItemId}
-                  type="button"
-                  onClick={() => onLocateItemCode?.(it.itemCode)}
-                  title="点击定位到报价单对应设备行并展开新旧对照"
-                  className="flex w-full flex-wrap items-baseline justify-between gap-2 rounded-md border border-amber-200/80 bg-white/90 px-2.5 py-1.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40"
-                >
-                  <div className="min-w-0 flex-1">
-                    <span className="font-mono font-semibold text-slate-700 mr-1.5">
-                      {shortItemCode(it.itemCode)}
-                    </span>
-                    <span className="font-medium text-slate-900">
-                      {it.name.replace(/\n/g, ' ')}
-                    </span>
-                    <div className="mt-0.5 text-xs text-slate-600">
-                      {it.changeType === 'deactivated'
-                        ? '新版清单已取消/停用此项'
-                        : [
-                            it.oldModelSpec !== it.newModelSpec
-                              ? `型号：${(it.oldModelSpec || '—').replace(/\n/g, ' ')} → ${(it.newModelSpec || '—').replace(/\n/g, ' ')}`
-                              : null,
-                            it.oldQuantity !== it.newQuantity
-                              ? `数量：${it.oldQuantity || '—'} → ${it.newQuantity || '—'}`
-                              : null,
-                            it.oldModelSpec === it.newModelSpec && it.oldQuantity === it.newQuantity
-                              ? it.changeSummary
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                    </div>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold ${
-                      it.changeType === 'deactivated'
-                        ? 'bg-red-100 text-red-800'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {it.changeType === 'deactivated' ? '已取消' : '已变更'}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-          );
-        })() : null}
+        {!allView && desk.phase === 'open' && listChangeImpacts.length > 0 && (
+          <ListChangeActions
+            key={JSON.stringify([scopeKey, props.invitationLock, listChangeImpacts.map((it) =>
+              [it.projectItemId, it.currentRevisionId, it.accepted, it.requoteSent, it.changeType]), groups.suggested])}
+            items={listChangeImpacts} groups={groups} disabled={disabled} busy={isLocked}
+            accept={onAcceptListChange} revoke={onRevokeListChange} locate={onLocateItemCode}
+            focusId={props.intent?.action === 'changes' ? props.intent.id : undefined}
+            jump={(task) => {
+              setDesk((prev) => ({ ...prev, phase: taskStage(task) }));
+              setExpandedIds((prev) => ({ ...prev, [task.id]: true }));
+              setLitTaskId(task.id);
+              requestAnimationFrame(() => deskRef.current?.querySelector(`[data-task-row="${task.id}"]`)?.scrollIntoView({ block: 'center' }));
+            }}
+            merge={async (selected) => {
+              if (isLocked || !selected.length) return;
+              // 0056 对同次询价只允许一条未发的重报待办，不能将其他方案的设备并到旧问题上。
+              if (tasks.some((t) => t.status === 'open' && t.context?.listChangeRequote)) {
+                toast.info('本轮还有一条未发的清单重报待办，请先处理，再并入其他设备。');
+                return;
+              }
+              setSubmitting(true);
+              try {
+                await onCreate(buildListChangeRequoteQuestion(selected, activeListVersionNo), [], undefined, undefined, {
+                  scopeKind: 'supplier', itemIds: selected.map((it) => it.projectItemId), listChangeRequote: true,
+                });
+                toast.success('已并入下方待澄清列表');
+              } catch {
+                // 保存错误已由工作区提示，保留当前选择。
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+          />
+        )}
 
         {stageTasks.length === 0 ? (
-          <p className="rd-muted">{stageMeta?.emptyText ?? '暂无事项'}</p>
+          !(desk.phase === 'open' && (groups.covered.size || groups.accepted.length || groups.pending.length)) && <p className="rd-muted">{stageMeta?.emptyText ?? '暂无事项'}</p>
         ) : desk.phase === 'open' ? (
           <>
             {supplierPendingVerify.length > 0 ? (
@@ -2997,7 +3066,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
                   c.deliveryStatus === 'received',
               );
               const canUndoGroup =
-                !disabled &&
+                !disabled && !props.historyLocked &&
                 !hasInboundReply &&
                 group.tasks.length > 0 &&
                 group.tasks.every((t: ReviewTask) => t.status === 'sent');
@@ -3104,6 +3173,21 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
             );
           })}
         </div>
+
+        {!disabled && options.length > 0 && (
+          <fieldset className="rounded-md border border-slate-200 p-2 text-[13px]">
+            <legend className="px-1 font-medium text-slate-700">本次同时向厂家发出更新后的设备要求</legend>
+            {options.map(({ code, revisionNo, update }) => (
+              <label key={update.projectItemId} className="flex min-h-8 cursor-pointer items-center gap-2 tabular-nums">
+                <input type="checkbox" disabled={isLocked} checked={scopeIds.includes(update.projectItemId)}
+                  onChange={(e) => setScopeChoice({ signature: scopeSignature, ids: e.target.checked
+                    ? [...scopeIds, update.projectItemId] : scopeIds.filter((id) => id !== update.projectItemId) })} />
+                {code} · R{revisionNo}
+              </label>
+            ))}
+            <p className="text-xs text-slate-500">只勾选本次实际发出的设备。不勾选则保留原询价范围。</p>
+          </fieldset>
+        )}
 
         {/* Context-aware helper actions */}
         <div className="rd-compose-tools">
@@ -3627,7 +3711,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
           </footer>
         );
       }
-      if (desk.phase === 'done' && lastUndoableReceipt && !disabled) {
+      if (desk.phase === 'done' && lastUndoableReceipt && !disabled && !props.historyLocked) {
         return (
           <footer className="rd-footer">
             <button
@@ -3776,7 +3860,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
 
   if (typeof document === 'undefined' || !open) return null;
 
-  const isListMode = allView || desk.mode === 'list';
+  const isListMode = disabled || allView || desk.mode === 'list';
 
   const floatingStyle: React.CSSProperties | undefined =
     open && isFloating
@@ -3800,7 +3884,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
       {open && (
         <div
           className="rd-floater"
-          data-mode={allView ? 'list' : desk.mode}
+          data-mode={isListMode ? 'list' : desk.mode}
           role="region"
           aria-label="待办"
         >
@@ -3942,7 +4026,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
           <div ref={contentRef} className="rd-content">
             {allView
               ? renderAllList()
-              : desk.mode === 'list'
+              : isListMode
                 ? renderCurrentList()
                 : desk.mode === 'compose'
                   ? renderComposeView()
@@ -3953,7 +4037,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
                       : renderEndView()}
           </div>
 
-          {renderFooter()}
+          {!disabled && renderFooter()}
 
           {isFloating ? (
             <div

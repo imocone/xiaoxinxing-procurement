@@ -47,9 +47,9 @@ CREATE TABLE project_suppliers (
 CREATE INDEX idx_proj_sup_proj ON project_suppliers(project_id, participation_status, sort_order);
 
 ALTER TABLE project_suppliers ENABLE ROW LEVEL SECURITY;
-CREATE POLICY service_role_bypass_policy ON project_suppliers FOR ALL TO service_role_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY authenticated_select_policy ON project_suppliers FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY authenticated_all_policy ON project_suppliers FOR ALL TO authenticated_workspace_aadlb6nxfoaaw USING (true) WITH CHECK (true);
+CREATE POLICY service_role_bypass_policy ON project_suppliers FOR ALL TO service_role_workspace_your_app_schema USING (true);
+CREATE POLICY authenticated_select_policy ON project_suppliers FOR SELECT TO authenticated_workspace_your_app_schema USING (true);
+CREATE POLICY authenticated_all_policy ON project_suppliers FOR ALL TO authenticated_workspace_your_app_schema USING (true) WITH CHECK (true);
 CREATE TRIGGER trg_project_suppliers_updated_at BEFORE UPDATE ON project_suppliers FOR EACH ROW EXECUTE FUNCTION v2_touch_updated_at();
 
 -- Backfill existing invitations cleanly (never turn old per-invitation 'declined' into whole-project 'excluded')
@@ -92,9 +92,9 @@ CREATE TABLE rfq_event_suppliers (
 CREATE INDEX idx_event_sup_proj ON rfq_event_suppliers(project_id, event_key, stage);
 
 ALTER TABLE rfq_event_suppliers ENABLE ROW LEVEL SECURITY;
-CREATE POLICY service_role_bypass_policy ON rfq_event_suppliers FOR ALL TO service_role_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY authenticated_select_policy ON rfq_event_suppliers FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY authenticated_all_policy ON rfq_event_suppliers FOR ALL TO authenticated_workspace_aadlb6nxfoaaw USING (true) WITH CHECK (true);
+CREATE POLICY service_role_bypass_policy ON rfq_event_suppliers FOR ALL TO service_role_workspace_your_app_schema USING (true);
+CREATE POLICY authenticated_select_policy ON rfq_event_suppliers FOR SELECT TO authenticated_workspace_your_app_schema USING (true);
+CREATE POLICY authenticated_all_policy ON rfq_event_suppliers FOR ALL TO authenticated_workspace_your_app_schema USING (true) WITH CHECK (true);
 CREATE TRIGGER trg_rfq_event_suppliers_updated_at BEFORE UPDATE ON rfq_event_suppliers FOR EACH ROW EXECUTE FUNCTION v2_touch_updated_at();
 
 INSERT INTO rfq_event_suppliers (project_id, event_key, supplier_id)
@@ -127,9 +127,9 @@ CREATE TABLE command_receipts (
 );
 
 ALTER TABLE command_receipts ENABLE ROW LEVEL SECURITY;
-CREATE POLICY service_role_bypass_policy ON command_receipts FOR ALL TO service_role_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY authenticated_select_policy ON command_receipts FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY authenticated_all_policy ON command_receipts FOR ALL TO authenticated_workspace_aadlb6nxfoaaw USING (true) WITH CHECK (true);
+CREATE POLICY service_role_bypass_policy ON command_receipts FOR ALL TO service_role_workspace_your_app_schema USING (true);
+CREATE POLICY authenticated_select_policy ON command_receipts FOR SELECT TO authenticated_workspace_your_app_schema USING (true);
+CREATE POLICY authenticated_all_policy ON command_receipts FOR ALL TO authenticated_workspace_your_app_schema USING (true) WITH CHECK (true);
 CREATE TRIGGER trg_command_receipts_updated_at BEFORE UPDATE ON command_receipts FOR EACH ROW EXECUTE FUNCTION v2_touch_updated_at();
 
 -- ============================================================================

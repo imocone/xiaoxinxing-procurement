@@ -1,5 +1,11 @@
 # 小星星采购过程管理平台 V2 架构与数据契约（算账口径 v2.5 · 原生 App MCP）
 
+## 0059~0066 单厂范围、选定后换版、逐项认可、补协议不升版与无价权限收口
+
+- 编译报价、登记来件不写范围。澄清实发可带 `scopeUpdates: [{projectItemId, itemRequirementRevisionId, inquiryQuantity?}]`，仅接收原单厂已询设备及当前修订。省略数量沿用前次约定。合并发函产生一条带澄清引用的实发 `scope_change`。未锁定、仍为最新且无后续引用时可撤回，范围回到前一封。
+- `POST /api/sourcing/projects/:projectId/invitations/:invitationId/accept-list-change` 与同目录 `revoke-list-change` 共用看价写权限、幂等键、`proposalVersionId` 及非空 `items: [{ projectItemId, expectedRevisionId? }]`，兼容非空 `itemIds`，两种输入互斥。认可比当前需求，停用用 `inactive_acknowledged`；撤销比已认可值，活跃定标已引用该版本该项该修订时拒绝。
+- 激活版本待办隔离（`0060`）、存储路径与无价 RLS 堵漏（`0061`）、后补技术协议直接补进本版不升版与版本独立只读历史（`0062`）、整表导入单事务原子化 `v2_cmd_commit_import_items`（`0063`）、所有挂供应商名下文件统一按看价权隔离（`0065`）及 `v2_qry_version_evidence` 无价快照商业条款过滤加固（`0066`）。
+
 ## 0042 报价来源及前版（含 0043，dev 已迁移）
 
 - `POST /api/sourcing/projects/:projectId/invitations/:invitationId/correspondence` 接收 `supplier_update`，基于当前邀请锁、目标方案和已发范围登记，并要求摘要、幂等键和受保护原件。追加同批资料传 `inbound_files` 和 `supplementTo`，继承主件方案与范围。两者均不传 `requestId`。撤销向同一路径追加 `/:correspondenceId/undo`，提交 `expectedLockVersion`、`idempotencyKey`、`undoReason`。仅原登记人或项目负责人可办理，均需写入和看价权限。

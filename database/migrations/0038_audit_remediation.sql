@@ -20,8 +20,8 @@ STABLE
 SECURITY INVOKER
 AS $$
   SELECT CASE
-    WHEN current_setting('role', true) IN ('anon', 'anon_workspace_aadlb6nxfoaaw')
-      OR session_user IN ('anon', 'anon_workspace_aadlb6nxfoaaw')
+    WHEN current_setting('role', true) IN ('anon', 'anon_workspace_your_app_schema')
+      OR session_user IN ('anon', 'anon_workspace_your_app_schema')
     THEN NULL
     WHEN NULLIF(BTRIM(COALESCE(current_setting('app.user_id', true), '')), '') IN ('anonymous') THEN NULL
     ELSE NULLIF(BTRIM(COALESCE(current_setting('app.user_id', true), '')), '')
@@ -33,7 +33,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT
     CASE
@@ -42,13 +42,13 @@ AS $$
       THEN current_setting('role', true) IN (
         'dataloom_user',
         'service_role',
-        'service_role_workspace_aadlb6nxfoaaw',
+        'service_role_workspace_your_app_schema',
         'postgres'
       )
       ELSE session_user IN (
         'dataloom_user',
         'service_role',
-        'service_role_workspace_aadlb6nxfoaaw',
+        'service_role_workspace_your_app_schema',
         'postgres'
       ) OR session_user LIKE 'miaoda_cli_%'
     END
@@ -59,7 +59,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT COALESCE((
     SELECT d.contains_price FROM documents d
@@ -77,7 +77,7 @@ RETURNS numeric
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT sum((e->>'qty')::numeric)
   FROM purchase_awards aw
@@ -93,7 +93,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT EXISTS (
     SELECT 1
@@ -114,7 +114,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT COALESCE(
     jsonb_agg(jsonb_build_object('documentId', dl.document_id, 'purposes', dl.link_purposes_json)),
@@ -131,7 +131,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT COALESCE(jsonb_agg(dl.link_purposes_json), '[]'::jsonb)
   FROM document_links dl
@@ -145,7 +145,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT CASE
     WHEN NOT v2_rls_is_trusted_service_caller() AND NOT v2_rls_is_member(p_project_id) THEN '[]'::jsonb
@@ -170,7 +170,7 @@ RETURNS jsonb
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT CASE
     WHEN NOT v2_rls_is_trusted_service_caller() AND NOT v2_rls_is_member(p_project_id) THEN '[]'::jsonb
@@ -204,7 +204,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
   SELECT (v2_rls_is_trusted_service_caller() OR v2_rls_is_member(p_project_id))
     AND EXISTS (
@@ -217,7 +217,7 @@ CREATE OR REPLACE FUNCTION v2_cmd_create_project(p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
 DECLARE
   v_code varchar(64) := TRIM(COALESCE(p_payload->>'code', ''));
@@ -275,7 +275,7 @@ CREATE OR REPLACE FUNCTION v2_guard_last_project_owner()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog
+SET search_path = workspace_your_app_schema, pg_catalog
 AS $$
 DECLARE
   v_other_owners int;
@@ -1025,7 +1025,7 @@ CREATE TRIGGER trg_guard_command_receipts_immutability
 
 DROP POLICY IF EXISTS rls_auth_select ON command_receipts;
 DROP POLICY IF EXISTS rls_auth_update ON command_receipts;
-CREATE POLICY rls_auth_select ON command_receipts FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_select ON command_receipts FOR SELECT TO authenticated_workspace_your_app_schema
   USING (
     v2_rls_is_member(project_id) AND (
       CASE
@@ -1038,7 +1038,7 @@ CREATE POLICY rls_auth_select ON command_receipts FOR SELECT TO authenticated_wo
       END
     )
   );
-CREATE POLICY rls_auth_update ON command_receipts FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY rls_auth_update ON command_receipts FOR UPDATE TO authenticated_workspace_your_app_schema
   USING (
     command_type = 'operation_preview'
     AND v2_rls_can_write_price(project_id)
@@ -1252,5 +1252,5 @@ BEGIN
 END $$;
 
 -- 注：妙搭平台禁止迁移中执行 GRANT/REVOKE（平台统一管理数据库角色权限）；
--- 上述全部 SECURITY DEFINER 函数均已显式锁定 search_path = workspace_aadlb6nxfoaaw, pg_catalog，
--- 并通过 v2_rls_uid() 拦截 anon/anon_workspace_aadlb6nxfoaaw 及 v2_rls_is_trusted_service_caller() 严格白名单实现 fail-closed 隔离。
+-- 上述全部 SECURITY DEFINER 函数均已显式锁定 search_path = workspace_your_app_schema, pg_catalog，
+-- 并通过 v2_rls_uid() 拦截 anon/anon_workspace_your_app_schema 及 v2_rls_is_trusted_service_caller() 严格白名单实现 fail-closed 隔离。

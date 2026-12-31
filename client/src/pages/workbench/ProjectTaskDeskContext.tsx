@@ -348,11 +348,11 @@ export const ProjectTaskDeskProvider: React.FC<{ children: React.ReactNode }> = 
       if (narrow) setOpen(false);
 
       if (!task.invitationId) {
-        // Project-level standalone task: jump to items list if linked to an item.
+        // Project-level standalone task: jump to items list (or update ?q= when already on /items).
         const itemCode = opts?.focusItemCode ?? task.context?.itemCodes?.[0] ?? task.itemCodes?.[0];
-        if (itemCode && !location.pathname.includes('/items')) {
+        if (itemCode) {
           navigate(`/projects/${projectId}/items?q=${encodeURIComponent(itemCode)}`);
-        } else if (!itemCode) {
+        } else {
           toast.info('该待办为项目独立事项，未关联具体报价单或设备');
         }
         return;
@@ -471,10 +471,21 @@ const ProjectTaskDock: React.FC<{ projectId: string }> = ({ projectId }) => {
 
   const projectCached = useCachedQueryData<{ canWrite?: boolean }>(['project', projectId]);
   const overviewCached = useCachedQueryData<{ canWrite?: boolean }>(['overview', projectId]);
-  const canWrite =
-    projectCached?.canWrite !== undefined
-      ? projectCached.canWrite
-      : overviewCached?.canWrite !== false;
+  const projectAccessFallback = useQuery({
+    queryKey: ['project', projectId],
+    enabled:
+      isFallbackOpen &&
+      projectCached?.canWrite === undefined &&
+      overviewCached?.canWrite === undefined,
+    queryFn: () => api.requirements.getProject(projectId),
+  });
+  // Fail-closed until project access resolves so read-only viewers never see write forms flash
+  const canWrite = Boolean(
+    projectCached?.canWrite ??
+      projectAccessFallback.data?.canWrite ??
+      overviewCached?.canWrite ??
+      false,
+  );
 
   // Lazy load full project tasks only when the fallback desk opens (0 extra SQL on page load).
   const allTasksQuery = useQuery({

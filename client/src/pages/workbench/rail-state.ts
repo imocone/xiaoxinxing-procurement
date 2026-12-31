@@ -1,9 +1,11 @@
 import type {
   InvitationWorkspaceResponse,
   WorkbenchRoundNodeDto,
+  WorkbenchSupplierNodeDto,
   WorkbenchVersionLeafDto,
 } from '@shared/api.interface';
 import {
+  defaultRound,
   exchangeGroups,
   externalVersions,
   isSystemNoticeFollowUp,
@@ -81,7 +83,7 @@ export function getExchangeItemKey(item: Pick<ExchangeRowItem, 'version' | 'reco
   return item.version?.versionId ?? item.record?.id ?? null;
 }
 
-/** 按同一 eventKey 找出最新实际已发轮次（currentScopeCorrespondenceId 非空），草稿不顶掉前轮，锁定/淘汰轮次不视为激活 */
+/** 按同一 eventKey 找出最新实际已发轮次（currentScopeCorrespondenceId 非空），草稿不顶掉前轮，淘汰轮次不视为激活 */
 export function getActiveSentRoundId(
   rounds: readonly WorkbenchRoundNodeDto[],
   eventKey: string,
@@ -99,20 +101,20 @@ export function getActiveSentRoundId(
       latestSent = rd;
     }
   }
-  if (!latestSent || latestSent.eventStage === 'eliminated' || Boolean(latestSent.locked)) {
+  if (!latestSent || latestSent.eventStage === 'eliminated') {
     return null;
   }
   return latestSent.invitation.id;
 }
 
-/** 计算某轮次中属于「当前轮有效回件」的记录键集合；旧轮、同轮旧版、锁定/淘汰轮均返回空集 */
+/** 计算某轮次中属于「当前轮有效回件」的记录键集合；旧轮、同轮旧版、淘汰轮均返回空集 */
 export function getEffectiveExchangeItemKeys(
   rounds: readonly WorkbenchRoundNodeDto[],
   round: WorkbenchRoundNodeDto,
   isSupplierExcluded: boolean = false,
 ): Set<string> {
   const effectiveKeys: Set<string> = new Set<string>();
-  if (isSupplierExcluded || round.eventStage === 'eliminated' || Boolean(round.locked)) {
+  if (isSupplierExcluded || round.eventStage === 'eliminated') {
     return effectiveKeys;
   }
   const activeRoundId: string | null = getActiveSentRoundId(rounds, round.invitation.eventKey);
@@ -286,6 +288,9 @@ export function buildRoundRailEntries(params: {
     );
 
   const hasVersions = versions.length > 0;
+  const supplementedReceiptIds = new Set(
+    round.versions.flatMap((v) => v.supplementReceiptIds ?? []),
+  );
   const pending: RoundVersionRailEntry[] = [];
   const groups = exchangeGroups(round);
 
@@ -295,6 +300,7 @@ export function buildRoundRailEntries(params: {
       (item) => item.isOurs && !item.record?.supplementTo && item.record?.direction !== 'internal_note',
     );
     const latestInbound = [...group.items].reverse().find((item) => !item.isOurs);
+    if (latestInbound?.record && supplementedReceiptIds.has(latestInbound.record.id)) continue;
     const hasReply = Boolean(latestInbound);
     const primary = latestInbound ?? outbound ?? group.items[0];
     const primaryId = primary?.record?.id;
@@ -331,6 +337,19 @@ export function buildRoundRailEntries(params: {
         outbound?.record?.direction === 'outbound' &&
         !isSystemNoticeRecord(outbound.record, workspace));
     if (isClarification && outbound?.record) {
+      if (outbound.record.historical) {
+        if (!isGroupSelected) continue;
+        pending.push({
+          kind: 'pending',
+          key: primaryId,
+          eventId: primaryId,
+          date: primary.date,
+          label: hasReply ? '历史澄清回复' : '历史澄清',
+          status: '',
+          tone: 'history',
+        });
+        continue;
+      }
       if (!hasReply) {
         if (!isActiveSentRound && !isGroupSelected) continue;
         pending.push({
@@ -440,4 +459,274 @@ export function buildRoundRailEntries(params: {
     ...versions.map(({ sortCreated: _sortCreated, ...entry }) => entry),
     ...pending,
   ];
+}
+
+export type SupplierCardStatusTone =
+  | 'danger'
+  | 'action'
+  | 'waiting'
+  | 'pending_review'
+  | 'locked'
+  | 'ready'
+  | 'muted';
+
+export interface SupplierCardStatus {
+  /** 左栏卡片第二行展示的唯一当前询价状态短文案 */
+  label: string;
+  /** 语义色档（严格守住全站风险优先中性灰度规范） */
+  tone: SupplierCardStatusTone;
+  /** 悬停详细说明 */
+  title: string;
+  /** 点击状态是否优先打开待办/澄清面板 */
+  opensTasks?: boolean;
+}
+
+/**
+ * 推导左侧供应商卡片的唯一当前询价状态（供折叠态一眼识别卡在谁手里）。
+ * 直接复用 `buildRoundRailEntries` 与活跃轮判定，确保卡片摘要与展开后的二级树状态同源、不自相矛盾，
+ * 且不依赖当前选中 `workspace`，避免切换选中时文案跳变。
+ */
+export function deriveSupplierCardStatus(params: {
+  node: WorkbenchSupplierNodeDto;
+  isGreyed: boolean;
+  showPrice: boolean;
+  canWrite: boolean;
+  primaryNote?: string;
+}): SupplierCardStatus {
+  const { node, isGreyed, showPrice, canWrite, primaryNote = '' } = params;
+  if (isGreyed || node.projectSupplier.participationStatus === 'excluded' || node.allEventsEliminated) {
+    return {
+      label: '已淘汰',
+      tone: 'muted',
+      title: '该供应商已淘汰，保留历史档案',
+    };
+  }
+
+  // 按每个未淘汰的 eventKey 收集当前最新活跃轮次（已发优先，尚无已发轮则取最新草稿轮）
+  const activeRounds: WorkbenchRoundNodeDto[] = [];
+  const eligibleRounds = node.rounds.filter((r) => r.eventStage !== 'eliminated');
+  const eventKeys = Array.from(new Set(eligibleRounds.map((r) => r.invitation.eventKey)));
+  for (const ek of eventKeys) {
+    const activeSentId = getActiveSentRoundId(node.rounds, ek);
+    const activeSent = activeSentId
+      ? eligibleRounds.find((r) => r.invitation.id === activeSentId)
+      : undefined;
+    if (activeSent) {
+      activeRounds.push(activeSent);
+    } else {
+      const latestDraft = eligibleRounds
+        .filter((r) => r.invitation.eventKey === ek)
+        .sort(
+          (a, b) =>
+            b.invitation.roundNo - a.invitation.roundNo ||
+            Date.parse(b.invitation.createdAt) - Date.parse(a.invitation.createdAt),
+        )[0];
+      if (latestDraft) activeRounds.push(latestDraft);
+    }
+  }
+  if (activeRounds.length === 0) {
+    const fallback = defaultRound(node.rounds);
+    if (fallback) activeRounds.push(fallback);
+  }
+
+  const allVersions = node.rounds.flatMap((r) => r.versions);
+  const hasAnyVersion = allVersions.length > 0;
+  const listChangePending = node.listChangeImpactCount ?? 0;
+  const listChangeSent = node.listChangeSentCount ?? 0;
+  const openTodos = node.openClarificationCount ?? 0;
+
+  // 聚合各活跃轮的未闭环过程条目
+  const pendingEntries: Array<Extract<RoundVersionRailEntry, { kind: 'pending' }>> = [];
+  for (const rd of activeRounds) {
+    const isActiveSentRound =
+      Boolean(rd.invitation.currentScopeCorrespondenceId) &&
+      getActiveSentRoundId(node.rounds, rd.invitation.eventKey) === rd.invitation.id;
+    const effectiveKeys = getEffectiveExchangeItemKeys(node.rounds, rd, false);
+    const entries = buildRoundRailEntries({
+      round: rd,
+      effectiveKeys,
+      isActiveSentRound,
+      showPrice,
+    });
+    for (const e of entries) {
+      if (e.kind === 'pending' && e.tone === 'pending') {
+        pendingEntries.push(e);
+      }
+    }
+  }
+
+  const hasQuoteDraft = showPrice && activeRounds.some((r) => r.hasDraft);
+  const hasPendingNewVersion =
+    pendingEntries.some((e) => e.status === '待录新版') ||
+    (hasAnyVersion && pendingEntries.some((e) => e.status === '待录首报'));
+  const hasPendingFirstEntry =
+    !hasAnyVersion &&
+    (pendingEntries.some((e) => e.status === '待录首报') || node.totalDocCount > 0);
+  const hasPendingVerify = pendingEntries.some((e) => e.status === '待核');
+  const hasClarWaiting = pendingEntries.some((e) => e.label === '澄清' && e.status === '待收件');
+  const hasScopeWaiting = pendingEntries.some((e) => e.label === '范围修正' && e.status === '待回');
+  const hasRfqWaiting =
+    pendingEntries.some((e) => e.label === '已发询价' && e.status === '待回函') ||
+    activeRounds.some(
+      (r) =>
+        !r.hasNextRound &&
+        r.invitation.status === 'sent_waiting' &&
+        r.versions.length === 0 &&
+        r.docCount === 0,
+    );
+  const hasPendingScopeDraft = activeRounds.some(
+    (r) => Boolean(r.invitation.currentScopeCorrespondenceId) && r.invitation.pendingDraftCount > 0,
+  );
+  const hasOnlyDraftInv =
+    activeRounds.length > 0 &&
+    activeRounds.every(
+      (r) => !r.invitation.currentScopeCorrespondenceId && r.invitation.status === 'draft',
+    );
+  const allClosedOrDeclined =
+    activeRounds.length > 0 &&
+    activeRounds.every(
+      (r) => r.invitation.status === 'declined' || r.invitation.status === 'closed',
+    );
+  const isLocked = activeRounds.length > 0 && activeRounds.every((r) => Boolean(r.locked));
+  const isIntercepted = showPrice && !hasAnyVersion && /拦截/.test(primaryNote);
+
+  // 1. 最高优：卡在我方的硬阻断 / 必办项
+  if (node.latestIntegrityHold) {
+    return {
+      label: '原表待核',
+      tone: 'danger',
+      title: node.latestIntegrityHold,
+    };
+  }
+  if (listChangePending > 0) {
+    return {
+      label: `清单有改 · ${listChangePending}项`,
+      tone: 'action',
+      title: `设备清单已更新，该厂家有 ${listChangePending} 项待核对变化（认可原报或发重报），点击查看`,
+      opensTasks: true,
+    };
+  }
+  if (hasQuoteDraft) {
+    return {
+      label: '草稿待发',
+      tone: 'action',
+      title: '有暂存报价草稿，待核对并发布正式版',
+    };
+  }
+  if (hasPendingNewVersion) {
+    return {
+      label: '新件待录',
+      tone: 'action',
+      title: '厂家已提交新来件或更新报价，待录入新版本',
+    };
+  }
+  if (hasPendingFirstEntry) {
+    const cnt = node.totalDocCount;
+    return {
+      label: cnt > 0 && canWrite && showPrice ? `收${cnt}件 · 待录` : '来件待录',
+      tone: 'action',
+      title:
+        cnt > 0
+          ? `已收到 ${cnt} 份原件，尚未录入首版报价`
+          : '已收到厂家来件，待录入首版报价',
+    };
+  }
+  if (hasPendingVerify) {
+    return {
+      label: '已回待核',
+      tone: 'action',
+      title: '厂家已回复澄清，待我方核实并闭环',
+      opensTasks: true,
+    };
+  }
+  if (hasPendingScopeDraft) {
+    return {
+      label: '变更待发',
+      tone: 'action',
+      title: '有已草拟的范围变更或追加草稿尚未告知厂家',
+    };
+  }
+  if (isIntercepted) {
+    return {
+      label: '已拦截',
+      tone: 'action',
+      title: primaryNote,
+    };
+  }
+
+  // 2. 次优：已发出正式要求，正在等厂家回函
+  if (listChangeSent > 0) {
+    return {
+      label: '已让重报 · 待回',
+      tone: 'waiting',
+      title: hasClarWaiting
+        ? `已发 ${listChangeSent} 项清单变更重报与澄清函，等待厂家回函`
+        : `已向厂家发出 ${listChangeSent} 项清单变更重报要求，等待厂家回函`,
+    };
+  }
+  if (hasClarWaiting) {
+    return {
+      label: '澄清待回函',
+      tone: 'waiting',
+      title: '已发出澄清要求，等待厂家回函',
+    };
+  }
+  if (hasScopeWaiting) {
+    return {
+      label: '修正待回函',
+      tone: 'waiting',
+      title: '已发出范围修正函，等待厂家回函重报',
+    };
+  }
+  if (hasRfqWaiting) {
+    return {
+      label: '询价待回函',
+      tone: 'waiting',
+      title: '已发询价函，等待厂家首次回函报价',
+    };
+  }
+
+  // 3. 已闭环 / 常规待办推进态
+  if (allClosedOrDeclined) {
+    const declined = activeRounds.every((r) => r.invitation.status === 'declined');
+    return {
+      label: declined ? '未参与' : '已结束',
+      tone: 'muted',
+      title: declined ? '厂家未参与本次询价' : '本次询价已结束',
+    };
+  }
+  if (hasOnlyDraftInv) {
+    return {
+      label: '待发询',
+      tone: 'muted',
+      title: '询价草稿已建，尚未向厂家发出',
+    };
+  }
+  if (isLocked && openTodos === 0) {
+    return {
+      label: '已选定',
+      tone: 'locked',
+      title: '已完成采购定标锁定',
+    };
+  }
+  if (openTodos > 0) {
+    return {
+      label: isLocked ? '已选定 · 待办' : '待澄清',
+      tone: 'pending_review',
+      title: `当前有 ${openTodos} 项未完待办尚未发函或闭环，点击查看`,
+      opensTasks: true,
+    };
+  }
+  if (hasAnyVersion) {
+    return {
+      label: '已核清',
+      tone: 'ready',
+      title: '报价已核清，无未完待办，可进入比价定标',
+    };
+  }
+  return {
+    label: '暂无报价',
+    tone: 'muted',
+    title: '尚无报价记录',
+  };
 }

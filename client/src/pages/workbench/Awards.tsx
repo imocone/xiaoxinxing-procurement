@@ -61,6 +61,7 @@ export function Awards({
   projectId,
   columns,
   items,
+  allItems,
   rows,
   close,
 }: {
@@ -69,9 +70,11 @@ export function Awards({
   projectId: string;
   columns: ComparisonColumnView[];
   items: ProjectItemDto[];
+  allItems?: ProjectItemDto[];
   rows: ComparisonMatrixRow[];
   close: () => void;
 }) {
+  const fullItems = allItems ?? items;
   const cache = useQueryClient();
   const query = useQuery({ queryKey: ['awards', projectId], queryFn: () => awards(projectId), staleTime: 0 });
   const saved = query.data ?? [];
@@ -85,7 +88,19 @@ export function Awards({
       .map((c) => c.invitationId)
       .sort()
       .join(',');
-  const [picks, set] = useState<Picked[]>(() => JSON.parse(sessionStorage.getItem(key) || '[]'));
+  const [picks, set] = useState<Picked[]>(() => {
+    try {
+      const parsed: unknown = JSON.parse(sessionStorage.getItem(key) || '[]');
+      return Array.isArray(parsed) ? (parsed as Picked[]) : [];
+    } catch {
+      try {
+        sessionStorage.removeItem(key);
+      } catch {
+        // ignore
+      }
+      return [];
+    }
+  });
   const [preview, setPreview] = useState<AwardChange[] | null>(null);
   const [previous, setPrevious] = useState<Award>();
   const [note, setNote] = useState('');
@@ -107,6 +122,7 @@ export function Awards({
     onError: (err) => {
       toast.error(extractApiErrorMessage(err, '操作失败'));
       void query.refetch();
+      void invalidateProjectQueries(cache, projectId);
       setPreview(null);
     },
   });
@@ -115,6 +131,10 @@ export function Awards({
     .map((column) => ({ column, hold: readIntegrityHold(column) }))
     .filter((entry): entry is { column: ComparisonColumnView; hold: string } => Boolean(entry.hold));
   const choices: Choice[] = [];
+  const blockedBundleNotes: string[] = [];
+  const blockedBundleSeen = new Set<string>();
+  const itemById = new Map(fullItems.map((it) => [it.id, it]));
+  const itemByCode = new Map(fullItems.map((it) => [it.itemCode.trim(), it]));
   const byId = new Map(rows.map(row => [row.projectItemId, row]));
   const graphByVersionId = new Map(
     columns.map((column) => [column.proposalVersionId, buildVersionLineGraph(column.lines)]),
@@ -163,6 +183,56 @@ export function Awards({
           !['single_item', 'free_of_charge', 'bundle_total', 'included_in_line'].includes(line.pricingRole)
         )
           continue;
+        if (line.pricingRole === 'bundle_total') {
+          const peerIds = new Set<string>([
+            ...(line.groupItemIds ?? []),
+            ...((line.groupItemIds?.length ?? 0) === 0
+              ? (line.groupCodes ?? []).flatMap((code) => {
+                  const found = itemByCode.get(code.trim());
+                  return found ? [found.id] : [];
+                })
+              : []),
+            ...line.itemLinks
+              .filter((lk) => lk.coverageRole !== 'info_reference')
+              .map((lk) => lk.projectItemId),
+          ]);
+          const blockedPeers: string[] = [];
+          for (const peerId of peerIds) {
+            const peer = itemById.get(peerId);
+            if (!peer) continue;
+            if (peer.status !== 'active') {
+              blockedPeers.push(`${peer.itemCode}（已停用）`);
+              continue;
+            }
+            const peerCell = byId.get(peerId)?.cellsByVersionId[column.proposalVersionId];
+            const peerRisks = new Set((peerCell?.riskFlags ?? []).map((f) => f.code));
+            if (
+              peerRisks.has('REQUIREMENT_CHANGED') ||
+              peerRisks.has('OUT_OF_CURRENT_SCOPE') ||
+              peerRisks.has('SCOPE_UNVERIFIED') ||
+              Boolean(peerCell?.requirementChangedSinceScope)
+            ) {
+              blockedPeers.push(`${peer.itemCode}（清单有改待核）`);
+            }
+          }
+          const cellBundleBlocker = (cell?.awardBlockers ?? []).find((b) =>
+            b.startsWith('合报关联设备'),
+          );
+          if (blockedPeers.length > 0 || cellBundleBlocker) {
+            const noteKey = `${column.proposalVersionId}:${line.id}`;
+            if (!blockedBundleSeen.has(noteKey)) {
+              blockedBundleSeen.add(noteKey);
+              const detail =
+                blockedPeers.length > 0
+                  ? blockedPeers.join('、')
+                  : (cellBundleBlocker ?? '关联设备有变更');
+              blockedBundleNotes.push(
+                `${brief(column)}「${line.supplierItemName}」：${detail}`,
+              );
+            }
+            continue;
+          }
+        }
         const offered = link.offeredQtyNum ?? line.quantityNum;
         if (!offered || !/^\d+(\.\d+)?$/.test(offered) || rev.unit !== (line.confirmedUnit || link.offeredUnit || line.unit))
           continue;
@@ -252,7 +322,7 @@ export function Awards({
   const sharedAccessoryReminders = React.useMemo(() => {
     if (!picks.length) return [] as string[];
     const pickedItemIds = new Set(picks.map((p) => p.itemId));
-    const itemMap = new Map(items.map((it) => [it.id, it]));
+    const itemMap = new Map(fullItems.map((it) => [it.id, it]));
     const pickedGroups = new Set<string>();
     for (const p of picks) {
       const ag = (itemMap.get(p.itemId)?.assemblyGroup ?? '').trim();
@@ -261,7 +331,7 @@ export function Awards({
     if (!pickedGroups.size) return [] as string[];
     const warnings: string[] = [];
     for (const ag of pickedGroups) {
-      const missingShared = items.filter((it) => {
+      const missingShared = fullItems.filter((it) => {
         if (it.status !== 'active' || it.parentId || it.itemRole !== 'accessory') return false;
         if ((it.assemblyGroup ?? '').trim() !== ag) return false;
         if (pickedItemIds.has(it.id)) return false;
@@ -280,7 +350,7 @@ export function Awards({
       }
     }
     return warnings;
-  }, [picks, items, active]);
+  }, [picks, fullItems, active]);
 
   // 按所属机组整理整组一键锁定入口（避免人工逐条勾选 15+ 项浮选机组明细）
   const assemblyGroupLockOptions = React.useMemo(() => {
@@ -410,6 +480,17 @@ export function Awards({
           ))}
         </div>
       )}
+      {blockedBundleNotes.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 space-y-1"
+        >
+          <div className="font-semibold">以下整套/合报行因关联设备清单变动或已停用，暂禁止锁定：</div>
+          {blockedBundleNotes.map((msg) => (
+            <div key={msg}>{msg}</div>
+          ))}
+        </div>
+      )}
       {saved.map((a) => (
         <details key={a.id} className="border-b pb-2">
           <summary className="cursor-pointer py-2">
@@ -470,33 +551,117 @@ export function Awards({
               >
                 撤回锁定
               </Button>
-              {columns.some((c) => c.proposalVersionId === a.versionId) && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setPrevious(a);
-                    change(a.entries.map((e) => ({ ...e, versionId: a.versionId })));
-                  }}
-                >
-                  调整锁定
-                </Button>
-              )}
+              {(() => {
+                const isEligibleCol = (c: ComparisonColumnView) =>
+                  Boolean(
+                    c.currentResponse &&
+                      !c.hasNewerVersion &&
+                      !c.isExpired &&
+                      !readIntegrityHold(c),
+                  );
+                const sameVersionCol = columns.find(
+                  (c) => c.proposalVersionId === a.versionId && isEligibleCol(c),
+                );
+                const postAwardNewerCol =
+                  sameVersionCol ??
+                  columns.find(
+                    (c) =>
+                      (a.proposalId
+                        ? c.proposalId === a.proposalId
+                        : c.invitationId === a.invitationId) && isEligibleCol(c),
+                  );
+                if (!postAwardNewerCol) return null;
+                const isNewerVersion = postAwardNewerCol.proposalVersionId !== a.versionId;
+                return (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setPrevious(a);
+                      if (!isNewerVersion) {
+                        change(a.entries.map((e) => ({ ...e, versionId: a.versionId })));
+                        return;
+                      }
+                      const nextPicks: Picked[] = [];
+                      for (const entry of a.entries) {
+                        const hit = choices.find(
+                          (c) =>
+                            c.column.proposalVersionId === postAwardNewerCol.proposalVersionId &&
+                            c.item.id === entry.itemId,
+                        );
+                        if (!hit) continue;
+                        // 扣除同项已生效的其他锁定余量（排除正在被替换的当前锁定 a 本身）
+                        const otherLockedQtys = saved
+                          .filter((s) => !s.withdrawn && s.id !== a.id)
+                          .flatMap((s) =>
+                            s.entries.filter((e) => e.itemId === entry.itemId).map((e) => e.qty),
+                          );
+                        const availBal = hit.item.currentRevision?.quantityNum
+                          ? remaining(hit.item.currentRevision.quantityNum, otherLockedQtys)
+                          : hit.balance;
+                        if (availBal === '0') continue;
+                        const maxAllowed =
+                          remaining(hit.offered, [availBal]) === '0' ? hit.offered : availBal;
+                        const pickQty =
+                          remaining(entry.qty, [maxAllowed]) === '0' ? entry.qty : maxAllowed;
+                        nextPicks.push({
+                          itemId: hit.item.id,
+                          versionId: postAwardNewerCol.proposalVersionId,
+                          lineId: hit.line.id,
+                          revisionId: hit.item.currentRevisionId!,
+                          qty: pickQty,
+                          ...(entry.independentBasis
+                            ? { independentBasis: entry.independentBasis }
+                            : {}),
+                        });
+                      }
+                      change(nextPicks);
+                    }}
+                  >
+                    {isNewerVersion
+                      ? `调整锁定（改用 ${formatRoundVersion(postAwardNewerCol.roundNo ?? a.round, postAwardNewerCol)}）`
+                      : '调整锁定'}
+                  </Button>
+                );
+              })()}
             </div>
           )}
         </details>
       ))}
       {previous && (
-        <p>
-          正在调整 {previous.supplier}，提交后覆盖整份锁定。
-          <button
-            onClick={() => {
-              change([]);
-              setPrevious(undefined);
-            }}
-          >
-            取消调整
-          </button>
-        </p>
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 space-y-2 text-xs text-amber-900">
+          <div className="flex flex-wrap items-center gap-2">
+            <span>
+              正在调整 <b>{previous.supplier}</b>，提交后覆盖整份锁定。
+            </span>
+            <button
+              type="button"
+              className="underline text-slate-700 hover:text-slate-950"
+              onClick={() => {
+                change([]);
+                setPrevious(undefined);
+              }}
+            >
+              取消调整
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              placeholder="调整说明或订单编号"
+              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            {previous.commitment && (
+              <input
+                placeholder="原锁定已对外确认，须填写实际解除或更正结果"
+                aria-label="原锁定已对外确认的实际解除或更正结果"
+                className="min-w-[260px] flex-1 rounded-md border border-amber-400 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+                value={released}
+                onChange={(e) => setReleased(e.target.value)}
+              />
+            )}
+          </div>
+        </div>
       )}
       {!preview && (
         <p className="text-xs text-zinc-600">
@@ -686,12 +851,27 @@ export function Awards({
         </p>
       ))}
       {invalid && <p className="text-red-700">草稿中的版本、范围或数量已变化，请重新核对。</p>}
+      {previous?.commitment && !released.trim() && (
+        <p className="text-amber-800 text-xs">
+          原锁定已登记对外确认，请在上方填写“实际解除或更正结果”后再核对锁定。
+        </p>
+      )}
       {!preview ? (
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => change([])}>
             清空试算
           </Button>
-          <Button disabled={invalid || conditions.size > 0 || needsBasis || !picks.length || query.isFetching} onClick={prepareLock}>
+          <Button
+            disabled={
+              invalid ||
+              conditions.size > 0 ||
+              needsBasis ||
+              !picks.length ||
+              Boolean(previous?.commitment && !released.trim()) ||
+              query.isFetching
+            }
+            onClick={prepareLock}
+          >
             核对锁定
           </Button>
         </div>

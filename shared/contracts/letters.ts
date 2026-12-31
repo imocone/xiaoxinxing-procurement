@@ -27,8 +27,13 @@ export interface ClarificationAction {
   channel?: 'phone' | 'wechat' | 'letter';
   summary: string;
   requestId?: string;
+  versionId?: string;
   documentIds?: string[];
   issues: { id: string; lockVersion: number }[];
   newQuestions?: string[];
-  syncActiveListScope?: boolean;
+  scopeUpdates?: Array<{
+    projectItemId: string;
+    itemRequirementRevisionId: string;
+    inquiryQuantity?: string;
+  }>;
 }

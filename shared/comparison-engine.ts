@@ -115,6 +115,10 @@ export interface TargetItemEvalInput {
 export interface ColumnScopeMeta {
   inactive?: boolean;
   scopeRevisionByItemId: Record<string, string>;
+  currentScopeRevisions?: Record<string, string>;
+  quotedInquiryQuantities?: Record<string, string | null>;
+  currentInquiryQuantities?: Record<string, string | null>;
+  listChanges?: Record<string, { accepted?: boolean; suppressed?: boolean; requoteSent?: boolean }>;
   currentScopeItemIds: string[];
   appendedItemIds: string[];
   commercialConditions: CommercialConditionRule[];
@@ -392,39 +396,79 @@ const objectiveQuantityUnitProblem = (
   item: TargetItemEvalInput,
   line: QuoteLineDto,
   link: QuoteLineDto['itemLinks'][number],
-): string | null => {
-  if (item.inactive) return '历史设备';
+  meta?: ColumnScopeMeta,
+): { reason: string; isPartialInquiryOnly?: boolean } | null => {
+  if (item.inactive) return { reason: '历史设备' };
   if (link.coverageRole !== 'supply_primary' && link.coverageRole !== 'supply_included') {
-    return '供货范围不完整';
+    return { reason: '供货范围不完整' };
   }
   const required = parseQuantityScaledBigInt(item.quantityNum);
+  const inquiryRequired = parseInquiryQuantityScaledBigInt(
+    meta?.quotedInquiryQuantities?.[item.projectItemId],
+  );
   const supplyLinkCount = line.itemLinks.filter((lk) => lk.coverageRole !== 'info_reference').length;
   const single = supplyLinkCount === 1 && line.pricingRole !== 'bundle_total';
   const offered = parseQuantityScaledBigInt(link.offeredQtyNum ?? (single ? line.quantityNum : null));
-  if (
-    required === null ||
-    required <= 0n ||
-    offered !== required ||
-    (single && line.quantityNum != null && parseQuantityScaledBigInt(line.quantityNum) !== required)
-  ) {
-    return '数量缺失或不符';
-  }
+  const singleLineQty =
+    single && line.quantityNum != null ? parseQuantityScaledBigInt(line.quantityNum) : null;
   const unit = item.unit?.trim();
   const confirmed = single ? line.confirmedUnit?.trim() : undefined;
-  if (!unit) return '单位缺失或不符';
-  if (confirmed) {
-    if (confirmed !== unit) return '单位缺失或不符';
-  } else if (
-    (link.offeredUnit ?? (single ? line.unit : null))?.trim() !== unit ||
-    (single && line.unit != null && line.unit.trim() !== unit)
-  ) {
-    return '单位缺失或不符';
+  const unitMismatch =
+    !unit ||
+    (confirmed
+      ? confirmed !== unit
+      : (link.offeredUnit ?? (single ? line.unit : null))?.trim() !== unit ||
+        (single && line.unit != null && line.unit.trim() !== unit));
+
+  const matchesPlantQty =
+    required !== null &&
+    required > 0n &&
+    offered === required &&
+    (singleLineQty === null || singleLineQty === required);
+
+  if (!matchesPlantQty) {
+    // 供应商精准满足单厂拆分询价数量时：仅不参与全厂同量单项总价排名，绝不误贴“数量缺失或不符”定标/组合阻断
+    const matchesPartialInquiryQty =
+      inquiryRequired !== null &&
+      inquiryRequired > 0n &&
+      offered === inquiryRequired &&
+      (singleLineQty === null || singleLineQty === inquiryRequired);
+    if (matchesPartialInquiryQty) {
+      if (unitMismatch) return { reason: '单位缺失或不符' };
+      return { reason: '按单厂拆量询价，暂不参整量单项排名', isPartialInquiryOnly: true };
+    }
+    return { reason: '数量缺失或不符' };
   }
+  if (unitMismatch) return { reason: '单位缺失或不符' };
   return null;
 };
 
 const hasDeviation = (line: QuoteLineDto): boolean =>
   line.deviationLevel != null && !['normal', 'conforming'].includes(line.deviationLevel);
+
+/** 认可和选满后的提醒屏蔽仅作用于本列该项，不改变原报和已发快照。 */
+function itemChangeLabel(meta: ColumnScopeMeta, id: string, revision: string | null) {
+  const quoted = meta.scopeRevisionByItemId[id];
+  const state = meta.listChanges?.[id];
+  if (!quoted || !revision || state?.accepted || state?.suppressed) return null;
+  const current = meta.currentScopeRevisions?.[id];
+  const quantityChanged = (meta.quotedInquiryQuantities?.[id] ?? null) !==
+    (meta.currentInquiryQuantities?.[id] ?? null);
+  if (quoted === revision && (!current || current === revision) && !quantityChanged) return null;
+  return state?.requoteSent ? '已让重报' : '清单有改';
+}
+
+/** 从单厂询价数量文本（如 "2台" / "2.5 套"）提取明确正数；复合写法（如 "2用1备" / "2-3台"）返回 null 并回退总需求量 */
+export function parseInquiryQuantityScaledBigInt(raw: string | null | undefined): bigint | null {
+  const clean = (raw ?? '').trim();
+  if (!clean) return null;
+  const m = /^([0-9]+(?:\.[0-9]+)?)(?:\s*[^0-9\s./+×*xX~～-].*)?$/.exec(clean);
+  if (!m) return null;
+  const tail = clean.slice(m[1].length);
+  if (/[0-9]/.test(tail)) return null;
+  const parsed = parseQuantityScaledBigInt(m[1]);
+  return parsed !== null && parsed > 0n ? parsed : null;
+}
 
 // A coverage link can refine the quantity of a bundle. For an individual item,
 // a conflicting value on the supplier's original line must not be hidden by a link.
@@ -439,7 +483,7 @@ const coverageProblem = (
   if (!meta.currentScopeItemIds.includes(item.projectItemId)) return '不在当前询价范围';
   const revision = meta.scopeRevisionByItemId[item.projectItemId];
   if (!revision || !item.currentRevisionId) return '询价范围未核实';
-  if (revision !== item.currentRevisionId) return '需求已修订';
+  if (itemChangeLabel(meta, item.projectItemId, item.currentRevisionId)) return '需求已修订';
   if (link.coverageRole !== 'supply_primary' && link.coverageRole !== 'supply_included') return '供货范围不完整';
   if (hasDeviation(line)) {
     const ownLevel = effectiveLineDisplayDeviation(line, wholeLevel);
@@ -448,7 +492,9 @@ const coverageProblem = (
     }
     return line.deviationLevel === 'pending_clarify' ? '待澄清' : '已记录偏差';
   }
-  const required = parseQuantityScaledBigInt(item.quantityNum);
+  const required =
+    parseInquiryQuantityScaledBigInt(meta.quotedInquiryQuantities?.[item.projectItemId]) ??
+    parseQuantityScaledBigInt(item.quantityNum);
   const supplyLinkCount = line.itemLinks.filter((lk) => lk.coverageRole !== 'info_reference').length;
   const single = supplyLinkCount === 1 && line.pricingRole !== 'bundle_total';
   const offered = parseQuantityScaledBigInt(link.offeredQtyNum ?? (single ? line.quantityNum : null));
@@ -877,6 +923,16 @@ export const resolveQuoteLineScope = (
 export const evaluateComparisonMatrix = (
   input: EvaluateComparisonInput,
 ): ComparisonEvaluationResponse => {
+  // 冻结旧版只消费当时的修订、范围和商务字段，绝不套用后来的逐项决策。
+  if (input.frozenSnapshotContext && input.frozenSnapshotContext.originalCalcRuleVersion !== 'v2.5') {
+    input = { ...input, columnMetaByVersionId: Object.fromEntries(
+      Object.entries(input.columnMetaByVersionId).map(([id, meta]) => [id, {
+        inactive: meta.inactive, scopeRevisionByItemId: meta.scopeRevisionByItemId,
+        currentScopeItemIds: meta.currentScopeItemIds, appendedItemIds: meta.appendedItemIds,
+        commercialConditions: meta.commercialConditions, commercialTerms: meta.commercialTerms,
+      }]),
+    ) };
+  }
   const warnings: ComparisonWarningItem[] = [];
   const targetItemMap: Map<string, TargetItemEvalInput> = new Map<string, TargetItemEvalInput>();
   const referenceItemMap: Map<string, TargetItemEvalInput> = new Map<string, TargetItemEvalInput>();
@@ -893,8 +949,12 @@ export const evaluateComparisonMatrix = (
     if (item.itemCode?.trim()) {
       targetItemByCode.set(item.itemCode.trim(), item);
     }
-    // 仅为树形定位补进来的祖先节点（contextOnly=true）绝不计入组合采购分母！
-    if (item.itemKind === 'demand' && !item.contextOnly) {
+    // 仅为树形定位补进来的祖先节点（contextOnly=true）及实时比价中的已停用设备，绝不计入组合采购分母！
+    if (
+      item.itemKind === 'demand' &&
+      !item.contextOnly &&
+      (!item.inactive || Boolean(input.frozenSnapshotContext))
+    ) {
       demandItemIds.push(item.projectItemId);
       if (item.itemCode?.trim()) {
         demandCodeSet.add(item.itemCode.trim());
@@ -1370,16 +1430,42 @@ export const evaluateComparisonMatrix = (
       addAwardBlocker('不在当前询价范围');
     }
     const scopeRev = meta.scopeRevisionByItemId[item.projectItemId];
+    const changeLabel = itemChangeLabel(meta, item.projectItemId, item.currentRevisionId);
     if (!scopeRev || !item.currentRevisionId) {
       addRiskFlag({ code: 'SCOPE_UNVERIFIED', severity: 'yellow', label: '询价范围未核实' });
       addCombinationBlocker('询价范围未核实');
       addAwardBlocker('询价范围未核实');
-    } else if (scopeRev !== item.currentRevisionId) {
-      addRiskFlag({ code: 'REQUIREMENT_CHANGED', severity: 'yellow', label: '需求已修订' });
+    } else if (changeLabel) {
+      addRiskFlag({ code: 'REQUIREMENT_CHANGED', severity: 'yellow', label: changeLabel });
       addCombinationBlocker('需求已修订');
       addAwardBlocker('需求已修订');
     }
 
+    // 合报不可拆，关联工位变化只阻断本组，独立行仍可选。
+    for (const line of lines) {
+      if (line.responseType !== 'offered' || !isSupplyCoverageRole(line.pricingRole)) continue;
+      const related = new Set([
+        ...getLineGroupItemIds(line),
+        ...(getLineGroupItemIds(line).length ? [] : getLineGroupCodes(line).flatMap((code) => {
+          const peer = targetItemByCode.get(code);
+          return peer ? [peer.projectItemId] : [];
+        })),
+        ...line.itemLinks.filter((lk) => lk.coverageRole !== 'info_reference').map((lk) => lk.projectItemId),
+      ]);
+      for (const id of related) {
+        if (id === item.projectItemId) continue;
+        const peer = referenceItemMap.get(id);
+        if (peer && peer.inactive) {
+          const reason = '合报关联设备已停用 ' + peer.itemCode;
+          addCombinationBlocker(reason);
+          addAwardBlocker(reason);
+        } else if (peer && itemChangeLabel(meta, id, peer.currentRevisionId)) {
+          const reason = '合报关联设备清单有改 ' + peer.itemCode;
+          addCombinationBlocker(reason);
+          addAwardBlocker(reason);
+        }
+      }
+    }
     const extras = () => ({ riskFlags, combinationBlockers, awardBlockers, missingRequiredChildNote });
     const graph = graphByVersionId.get(col.proposalVersionId);
     const offeredLines = lines.filter((l) => l.responseType === 'offered');
@@ -1549,11 +1635,13 @@ export const evaluateComparisonMatrix = (
       return excluded('多项共价未拆分', extras());
     }
 
-    const qtyUnitIssue = objectiveQuantityUnitProblem(item, host, supplyLinks[0]);
+    const qtyUnitIssue = objectiveQuantityUnitProblem(item, host, supplyLinks[0], meta);
     if (qtyUnitIssue) {
-      addCombinationBlocker(qtyUnitIssue);
-      addAwardBlocker(qtyUnitIssue);
-      return excluded(qtyUnitIssue, extras());
+      if (!qtyUnitIssue.isPartialInquiryOnly) {
+        addCombinationBlocker(qtyUnitIssue.reason);
+        addAwardBlocker(qtyUnitIssue.reason);
+      }
+      return excluded(qtyUnitIssue.reason, extras());
     }
     if (getUnresolvedMandatoryFees(col.lines, graph).length > 0) {
       addCombinationBlocker('存在未能归属有效主机的必配费用待核');
@@ -1706,7 +1794,7 @@ export const evaluateComparisonMatrix = (
           meta.appendedItemIds.includes(item.projectItemId) ||
           Boolean(origFrozenCellForScope?.isAppended);
         const requirementChangedSinceScope: boolean =
-          Boolean(scopeRevAtQuote && item.currentRevisionId && scopeRevAtQuote !== item.currentRevisionId) ||
+          Boolean(itemChangeLabel(meta, item.projectItemId, item.currentRevisionId)) ||
           Boolean(origFrozenCellForScope?.requirementChangedSinceScope);
 
         const colGraph = graphByVersionId.get(col.proposalVersionId)!;
@@ -2157,6 +2245,8 @@ export const evaluateComparisonMatrix = (
       projectItemId: ref.projectItemId,
       itemCode: ref.itemCode,
       itemKind: ref.itemKind,
+      ...(ref.itemRole ? { itemRole: ref.itemRole } : {}),
+      ...(ref.assemblyGroup ? { assemblyGroup: ref.assemblyGroup } : {}),
       name: ref.name,
       quantityRaw: ref.quantityRaw,
       quantityNum: ref.quantityNum,
@@ -2168,14 +2258,25 @@ export const evaluateComparisonMatrix = (
   }
   const referenceRevisionChangedByVer: Record<string, string[]> = {};
   const inactiveVersionIds: string[] = [];
+  const quotedInquiryQuantitiesByVer: Record<string, Record<string, string | null>> = {};
   for (const col of input.columns) {
     const meta = input.columnMetaByVersionId[col.proposalVersionId];
     if (meta?.inactive) inactiveVersionIds.push(col.proposalVersionId);
+    if (meta?.quotedInquiryQuantities) {
+      const nonEmptyQtyEntries: Record<string, string | null> = {};
+      for (const [itemId, qtyVal] of Object.entries(meta.quotedInquiryQuantities)) {
+        if (typeof qtyVal === 'string' && qtyVal.trim().length > 0) {
+          nonEmptyQtyEntries[itemId] = qtyVal;
+        }
+      }
+      if (Object.keys(nonEmptyQtyEntries).length > 0) {
+        quotedInquiryQuantitiesByVer[col.proposalVersionId] = nonEmptyQtyEntries;
+      }
+    }
     if (meta && referenceItems.length > 0) {
       const changedIds: string[] = [];
       for (const ref of referenceItems) {
-        const scopeRev = meta.scopeRevisionByItemId[ref.projectItemId];
-        if (scopeRev && ref.currentRevisionId && scopeRev !== ref.currentRevisionId) {
+        if (itemChangeLabel(meta, ref.projectItemId, ref.currentRevisionId)) {
           changedIds.push(ref.projectItemId);
         }
       }
@@ -2189,6 +2290,7 @@ export const evaluateComparisonMatrix = (
     ...(referenceItems.length > 0 ? { referenceItems } : {}),
     ...(Object.keys(referenceRevisionChangedByVer).length > 0 ? { referenceRevisionChangedByVer } : {}),
     ...(inactiveVersionIds.length > 0 ? { inactiveVersionIds } : {}),
+    ...(Object.keys(quotedInquiryQuantitiesByVer).length > 0 ? { quotedInquiryQuantitiesByVer } : {}),
   };
 
   // 2) Evaluate selected procurement combination (pure display mode skips combination errors!)
@@ -2519,8 +2621,7 @@ export const evaluateComparisonMatrix = (
 
     for (const lk of line.itemLinks) {
       const tItem = targetItemMap.get(lk.projectItemId);
-      const scopeRev: string | undefined = meta.scopeRevisionByItemId[lk.projectItemId];
-      if (tItem && scopeRev && tItem.currentRevisionId && scopeRev !== tItem.currentRevisionId) {
+      if (tItem && itemChangeLabel(meta, lk.projectItemId, tItem.currentRevisionId)) {
         warnings.push({
           code: 'REQUIREMENT_CHANGED',
           severity: 'warning',

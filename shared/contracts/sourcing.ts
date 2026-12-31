@@ -187,12 +187,14 @@ export interface WorkbenchVersionLeafDto {
   deltaMinorFromPrev: string | null;
   deltaPercentFromPrev: number | null;
   docCount: number;
+  supplementReceiptIds?: string[];
   quoteDate: string | null;
   createdAt: string;
 }
 
 export type ExchangeIndex = Pick<CorrespondenceDto, 'id'|'eventType'|'channel'|'deliveryStatus'|'direction'|'occurredAt'|'createdAt'|'supplementTo'|'requestId'|'targetProposalId'|'basedOnScopeId'> & {
   summary?: string | null;
+  historical?: boolean;
 };
 
 export interface WorkbenchRoundNodeDto {
@@ -207,6 +209,7 @@ export interface WorkbenchRoundNodeDto {
   openClarificationCount: number;
   totalClarificationCount: number;
   listChangeImpactCount?: number;
+  listChangeSentCount?: number;
   hasDraft: boolean;
   versions: WorkbenchVersionLeafDto[];
   latestIntegrityHold?: string;
@@ -228,6 +231,7 @@ export interface WorkbenchSupplierNodeDto {
   totalDocCount: number;
   openClarificationCount: number;
   listChangeImpactCount?: number;
+  listChangeSentCount?: number;
   allEventsEliminated: boolean;
 }
 
@@ -251,21 +255,38 @@ export interface ListChangeImpactItemDto {
   oldSpecs?: ItemSpecParam[];
   newSpecs?: ItemSpecParam[];
   changeSummary: string;
+  proposalVersionId?: string | null;
+  accepted?: boolean;
+  acceptedRevisionId?: string | null;
+  acceptedAt?: string | null;
+  acceptedBy?: string | null;
+  awardedToThisSupplier?: boolean;
+  oldInquiryQuantity?: string | null;
+  newInquiryQuantity?: string | null;
   requoteSent?: boolean;
 }
 
 export interface AcceptListChangeRequest {
   proposalVersionId: string;
+  items?: Array<{ projectItemId: string; expectedRevisionId?: string }>;
   itemIds?: string[];
+  expectedLockVersion?: number;
   note?: string;
   idempotencyKey: string;
 }
+
+export type ExplicitListChangeRequest = Omit<AcceptListChangeRequest, 'items' | 'itemIds'> & {
+  items: Array<{ projectItemId: string; expectedRevisionId: string }>;
+};
+
+export type RevokeListChangeRequest = ExplicitListChangeRequest;
 
 export interface AcceptListChangeResponse {
   ok: true;
   replayed?: boolean;
   proposalVersionId: string;
   acceptedCount: number;
+  revokedCount?: number;
   acceptedItemRevisions: Record<string, string>;
 }
 
@@ -405,7 +426,9 @@ export interface ScopeDiffResponse {
 }
 
 export interface Follow {
+  listChanges?: { pending?: number; sent?: number };
   roundId:string;recent?:{date:string|null;text:string}|null;
+  hasInboundAttachments?:boolean;
   invitationId:string;projectId:string;project:string;supplierId:string;supplier:string;
   eliminated?:boolean;
   scopeId:string|null;eventKey:string;round:number;title:string;status:InvitationStatus;
@@ -413,7 +436,7 @@ export interface Follow {
   drafts:{id:string;note?:string;label:string;payload:PendingScopeDraftPayload}[];
   quantities:Record<string,string>;quoteDraft:boolean;
   open:{id:string;scope:string;status:string;title?:string|null;guidance?:string|null;question:string;lock:number;due:string|null;blocking?:boolean}[];
-  versions:{id:string;scopeId:string;version:number;files:boolean;items:string[]}[];
+  versions:{id:string;scopeId:string;version:number;files:boolean;items:string[];integrityHold?:boolean}[];
 }
 export interface Notice {
   invitationId:string;expectedLockVersion:number;idempotencyKey:string;

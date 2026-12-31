@@ -60,66 +60,11 @@ export class ReportingService {
     actor: RequestActor,
   ): Promise<ProjectOverviewResponse> {
     const res = await this.db.execute(
-      sql`SELECT v2_qry_overview_bundle(${projectId}::uuid, ${actor.userId}) AS result,
-          (SELECT jsonb_object_agg(a.version_id, CASE WHEN r.id IS NOT NULL THEN 'verified' ELSE 'held' END)
-             FROM agreement_reviews a JOIN supplier_proposals sp ON sp.latest_version_id=a.version_id
-             LEFT JOIN command_receipts r ON r.project_id=a.project_id AND r.command_type='quote_verified' AND r.idempotency_key=a.version_id::text
-             WHERE a.project_id=${projectId}::uuid AND a.sheet ? 'origins') AS proofs,
-          (SELECT jsonb_object_agg(iid,n) FROM (SELECT invitation_id iid,count(*)::int n FROM clarifications
-             WHERE project_id=${projectId}::uuid AND scope_kind<>'supplier' AND invitation_id IS NOT NULL
-               AND status NOT IN ('resolved','accepted_deviation') GROUP BY invitation_id) own) AS internal,
-          COALESCE((SELECT jsonb_object_agg(i.id, true)
-           FROM rfq_invitations i
-           WHERE i.project_id=${projectId}::uuid
-             AND v2_is_inquiry_locked(i.id)), '{}'::jsonb) AS locks,
-          COALESCE((SELECT jsonb_object_agg(i.id, true)
-           FROM rfq_invitations i
-           WHERE i.project_id=${projectId}::uuid
-             AND v2_has_newer_issued_round(i.id)), '{}'::jsonb) AS superseded,
-          COALESCE((SELECT jsonb_object_agg(iid, n)
-           FROM (
-             SELECT invitation_id iid, count(*)::int n
-             FROM clarifications
-             WHERE project_id=${projectId}::uuid
-               AND invitation_id IS NOT NULL
-               AND status NOT IN ('resolved', 'accepted_deviation')
-               AND COALESCE((review_context->>'blocking')::boolean, false)
-             GROUP BY invitation_id
-           ) blk), '{}'::jsonb) AS blocking,
-          (SELECT jsonb_agg(DISTINCT jsonb_build_array(l.proposal_version_id, pi.package_id))
-           FROM package_items pi
-           JOIN quote_line_items li ON li.project_id=pi.project_id AND li.project_item_id=pi.project_item_id
-           JOIN quote_lines l ON l.project_id=li.project_id AND l.id=li.quote_line_id
-             AND l.proposal_version_id=li.proposal_version_id
-           JOIN supplier_proposals sp ON sp.project_id=l.project_id AND sp.latest_version_id=l.proposal_version_id
-           WHERE pi.project_id=${projectId}::uuid AND sp.status='active'
-             AND li.coverage_role IN ('supply_primary','supply_included') AND l.response_type='offered'
-             AND (l.pricing_role IN ('included_in_line','free_of_charge') OR
-               (l.pricing_role IN ('single_item','bundle_total') AND
-                (l.unit_price_decimal IS NOT NULL OR l.supplier_line_total_minor IS NOT NULL)))) AS offers,
-          (SELECT coalesce(jsonb_agg(jsonb_build_object(
-              'calcRuleVersion', cs.calc_rule_version,
-              'frozenSnapshot', cs.frozen_snapshot_json,
-              'exchangeRates', cs.exchange_rates_json
-            )), '[]'::jsonb)
-           FROM comparison_scenarios cs
-           WHERE cs.project_id=${projectId}::uuid
-             AND cs.is_combination_valid=true) AS valid_scenarios`,
+      sql`SELECT v2_qry_overview_bundle(${projectId}::uuid, ${actor.userId}) AS result`,
     );
     const firstRow = (
       res as unknown as Array<{
         result: Record<string, unknown>;
-        offers: [string, string][] | null;
-        proofs?: Record<string, 'verified' | 'held'>;
-        internal?: Record<string, number>;
-        locks?: Record<string, boolean> | null;
-        superseded?: Record<string, boolean> | null;
-        blocking?: Record<string, number> | null;
-        valid_scenarios?: Array<{
-          calcRuleVersion?: string | null;
-          frozenSnapshot: unknown;
-          exchangeRates: unknown;
-        }> | null;
       }>
     )[0];
     const bundle = firstRow?.result;
@@ -127,6 +72,22 @@ export class ReportingService {
       throw new NotFoundException('项目不存在');
     }
     const access = this.accessGuard.assertResolvedAccess(bundle.access as RawResolvedAccess);
+    const listChanges = (bundle.listChanges as Record<string, { pending?: number; sent?: number }> | undefined) ?? {};
+    const proofs = (bundle.proofs as Record<string, 'verified' | 'held'> | undefined) ?? {};
+    const internalByInv = (bundle.internalOpenByInv as Record<string, number> | undefined) ?? {};
+    const lockedByInv = (bundle.lockedByInv as Record<string, boolean> | undefined) ?? {};
+    const supersededByInv = (bundle.supersededByInv as Record<string, boolean> | undefined) ?? {};
+    const blockingByInv = (bundle.blockingByInv as Record<string, number> | undefined) ?? {};
+    const packageOffers = Array.isArray(bundle.packageOffers)
+      ? (bundle.packageOffers as [string, string][])
+      : [];
+    const validScenarios = Array.isArray(bundle.validScenarios)
+      ? (bundle.validScenarios as Array<{
+          calcRuleVersion?: string | null;
+          frozenSnapshot: unknown;
+          exchangeRates: unknown;
+        }>)
+      : [];
 
     const proj = (bundle.project as Record<string, unknown>) ?? {};
     const demandItemIds: string[] = Array.isArray(bundle.activeDemandItemIds)
@@ -161,10 +122,7 @@ export class ReportingService {
       : [];
     const projectLevelOpenClars: number = Number(bundle.projectLevelOpenClars ?? 0);
     let validScenarioCount: number = Number(bundle.validScenarioCount ?? 0);
-    const validRowsToVerify = Array.isArray(firstRow?.valid_scenarios)
-      ? firstRow.valid_scenarios
-      : [];
-    for (const vr of validRowsToVerify) {
+    for (const vr of validScenarios) {
       if (
         !safeReplayLegacyScenarioValid(
           vr.frozenSnapshot,
@@ -275,7 +233,7 @@ export class ReportingService {
     // The invitation can cover the whole plant. Attribute a response only to
     // packages containing equipment on that specific version.
     const packagesByVersion = new Map<string, Set<string>>();
-    for (const [version, pkg] of firstRow.offers ?? []) {
+    for (const [version, pkg] of packageOffers) {
       const ids = packagesByVersion.get(version) ?? new Set<string>();
       ids.add(pkg);
       packagesByVersion.set(version, ids);
@@ -312,13 +270,13 @@ export class ReportingService {
       }
       proposalHeads.sort((a, b) => b.ver.createdAt.localeCompare(a.ver.createdAt));
 
-      const currentScopeHeads = proposalHeads.filter(
-        ({ ver }) =>
-          currentScopeCorrId === null || ver.basedOnScopeCorrespondenceId === currentScopeCorrId,
+      const currentScopeHeads = proposalHeads.filter(({ prop, ver }) =>
+        prop.status === 'active' && prop.latestVersionId === ver.id,
       );
 
-      versionsByInvitation.set(invId, currentScopeHeads.map(({ ver }) => ver.id));
-      const hasStructuredQuoteForCurrentScope: boolean = currentScopeHeads.length > 0;
+      const usableHeads = currentScopeHeads.filter(({ ver }) => proofs[ver.id] !== 'held');
+      versionsByInvitation.set(invId, usableHeads.map(({ ver }) => ver.id));
+      const hasStructuredQuoteForCurrentScope: boolean = usableHeads.length > 0;
       const primaryHead = currentScopeHeads[0] ?? proposalHeads[0];
       const latestVer = primaryHead?.ver;
       const primaryProp = primaryHead?.prop;
@@ -332,16 +290,15 @@ export class ReportingService {
       const approvedProposalLabel: string | null = null;
 
       const openClarificationCount: number = openClarByInv.get(invId) ?? 0;
-      const internalOpen = firstRow.internal?.[invId] ?? 0;
-      const openBlockingCount: number | undefined =
-        firstRow.blocking !== undefined ? (firstRow.blocking?.[invId] ?? 0) : undefined;
-      const originalStatus = currentScopeHeads.some(h=>firstRow.proofs?.[h.ver.id]==='held') ? 'held' as const
-        : currentScopeHeads.length && currentScopeHeads.every(h=>firstRow.proofs?.[h.ver.id]==='verified') ? 'verified' as const : undefined;
+      const internalOpen = internalByInv[invId] ?? 0;
+      const openBlockingCount: number = blockingByInv[invId] ?? 0;
+      const originalStatus = currentScopeHeads.some(h => proofs[h.ver.id] === 'held') ? 'held' as const
+        : currentScopeHeads.length && currentScopeHeads.every(h => proofs[h.ver.id] === 'verified') ? 'verified' as const : undefined;
       const isEliminated: boolean =
         psStatusBySup.get(supplierId) === 'excluded' ||
         esStageByKey.get(`${eventKey}::${supplierId}`) === 'eliminated';
-      const isLocked: boolean = Boolean(firstRow.locks?.[invId]);
-      const isSupersededRound: boolean = Boolean(firstRow.superseded?.[invId]);
+      const isLocked: boolean = Boolean(lockedByInv[invId]);
+      const isSupersededRound: boolean = Boolean(supersededByInv[invId]);
       const isOverdue: boolean =
         !isEliminated &&
         !isLocked &&
@@ -354,6 +311,7 @@ export class ReportingService {
       const unifiedState = deriveInquiryState({
         isEliminated,
         isLocked,
+        listChanges: listChanges[invId],
         isSupersededRound,
         status,
         hasIssuedScope: currentScopeCorrId !== null,

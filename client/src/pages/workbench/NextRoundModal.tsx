@@ -162,11 +162,25 @@ export const NextRoundModal: React.FC<NextRoundModalProps> = ({
     return selectedItemIds.some((id) => !defaultIdSet.has(id));
   }, [selectedItemIds, defaultItemIds, defaultIdSet]);
 
-  // Visible rows on the main tree: all default items (stay visible when unchecked for easy re-check) + newly added items
+  // Visible rows on the main tree: active default items (stay visible when unchecked for easy re-check) + newly added active items
   const treeItemIds = useMemo(() => {
-    const extras = selectedItemIds.filter((id) => !defaultIdSet.has(id));
-    return [...defaultItemIds, ...extras];
-  }, [defaultItemIds, selectedItemIds, defaultIdSet]);
+    const isActiveDemand = (id: string) => {
+      const it = itemById.get(id);
+      return !it || (it.status === 'active' && it.itemKind === 'demand');
+    };
+    const activeDefaults = defaultItemIds.filter(isActiveDemand);
+    const activeExtras = selectedItemIds.filter((id) => !defaultIdSet.has(id) && isActiveDemand(id));
+    return [...activeDefaults, ...activeExtras];
+  }, [defaultItemIds, selectedItemIds, defaultIdSet, itemById]);
+
+  const skippedInactiveCount = useMemo(
+    () =>
+      scopeSnapshotItems.filter((si) => {
+        const it = itemById.get(si.projectItemId);
+        return it?.status === 'inactive';
+      }).length,
+    [scopeSnapshotItems, itemById],
+  );
 
   const visibleIdSet = useMemo(() => new Set(treeItemIds), [treeItemIds]);
 
@@ -304,6 +318,11 @@ export const NextRoundModal: React.FC<NextRoundModalProps> = ({
 
             {scopeOpen && (
               <div className={treeItemIds.length > 8 ? 'max-h-[260px] overflow-y-auto pr-1' : ''}>
+                {skippedInactiveCount > 0 && (
+                  <div className="mb-1.5 rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
+                    已自动排除 {skippedInactiveCount} 项新版清单已停用的设备（不再带入新一轮）
+                  </div>
+                )}
                 <ul className="cm-tree">
                   {error ? (
                     <li className="cm-tree-item">

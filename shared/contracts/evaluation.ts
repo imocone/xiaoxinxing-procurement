@@ -432,6 +432,8 @@ export interface ComparisonEvaluationResponse {
   referenceRevisionChangedByVer?: Record<string, string[]>;
   /** 计算时已被判定为非当前有效报价的版本 ID 列表（仅非空时写入） */
   inactiveVersionIds?: string[];
+  /** 各版本发询时记录的单厂拆量询价数量（仅非空时写入，支撑冻结快照完整重演） */
+  quotedInquiryQuantitiesByVer?: Record<string, Record<string, string | null>>;
   extraRows: ComparisonExtraLineRow[];
   columns: ComparisonColumnView[];
   combination: CombinationEvaluationResult;
@@ -498,7 +500,7 @@ export interface AwardChange {
   released?:string;
 }
 export interface Award {
-  id:string; invitationId:string; versionId:string; eventKey:string; supplierId:string; supplier:string;
+  id:string; invitationId:string; proposalId?:string; versionId:string; eventKey:string; supplierId:string; supplier:string;
   lockVersion:number; commitment:string|null; released:string|null; reason:string|null;
   actor:string; date:string; withdrawn:string|null; withdrawnBy:string|null; round:number; version:number;
   entries:Array<AwardEntry & {code:string;unit:string;amount:string;minorUnit:number;currency:string}>;

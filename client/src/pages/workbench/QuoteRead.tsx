@@ -1,7 +1,21 @@
-import { withChangeAnchors, type VersionDiff } from '@shared/version-diff';
-import { ChangeSummary, LineMark, OldPrice, RemovedLines, TermChanges, FieldMark } from './QuoteChanges';
+import { withChangeAnchors, type LineDiff, type VersionDiff } from '@shared/version-diff';
+import { formatVersionTag } from '@shared/version-format';
 import {
-  ListChangeBanner,
+  ChangeSummary,
+  CompareLineHint,
+  ComparePriceDelta,
+  FieldMark,
+  FileDiffPanel,
+  LineDetailDiffPanel,
+  QuietLineBadge,
+  RemovedLines,
+  TermDiffPanel,
+  UnmentionedTermsFooter,
+  VersionCompareBar,
+  type CompareDeviceFilter,
+  type CompareTab,
+} from './QuoteChanges';
+import {
   ListChangeDiffCard,
   ListImpactInlineBadge,
   ListImpactInlineDelta,
@@ -24,6 +38,8 @@ import {
   detectWholeOfferIssueLevel,
   docAttachmentStatus,
   formatTaxLabel,
+  isRemarksCoveredByCommercialFields,
+  listChangeLabel,
   notePresentation,
 } from './quote-presentation';
 import { ChevronDown, ListFilter, Search } from 'lucide-react';
@@ -108,6 +124,9 @@ export function QuoteTab({
 export function QuoteRead({
   canViewPrice = true,
   diff,
+  previousVersionForDiff,
+  previousOriginsForDiff,
+  onChangeBaseVersion,
   viewingVersion,
   scopeItems,
   projectItems,
@@ -118,6 +137,9 @@ export function QuoteRead({
 }: {
   canViewPrice?: boolean;
   diff?: VersionDiff | null;
+  previousVersionForDiff?: ProposalVersionDto | null;
+  previousOriginsForDiff?: Record<string, import('@shared/review').QuoteOrigin>;
+  onChangeBaseVersion?: (baseVersionId: string | null) => void;
   viewingVersion: ProposalVersionDto;
   scopeItems?: import('@shared/api.interface').ScopeItemSnapshotDto[];
   projectItems: ProjectItemDto[];
@@ -128,6 +150,9 @@ export function QuoteRead({
 }) {
   const uid = React.useId();
   const [termsOpen, setTermsOpen] = useState<boolean>(false);
+  const [reviewMode, setReviewMode] = useState<'normal' | 'listChanges' | 'quoteChanges'>('normal');
+  const [compareTab, setCompareTab] = useState<CompareTab>('devices');
+  const [compareDeviceFilter, setCompareDeviceFilter] = useState<CompareDeviceFilter>('all');
   const hasData = (ln: ProposalVersionDto['lines'][number]) =>
     Boolean(
       agreement?.active ||
@@ -149,23 +174,85 @@ export function QuoteRead({
     () => [...viewingVersion.lines].sort((a, b) => a.lineNo - b.lineNo),
     [viewingVersion.lines],
   );
+  const previousLinesById = useMemo(
+    () => new Map((previousVersionForDiff?.lines ?? []).map((l) => [l.id, l])),
+    [previousVersionForDiff],
+  );
   const [showMissing, setShowMissing] = useState(false);
   const [find, setFind] = useState('');
-  const [changesSelected, setOnlyChanged] = useState(false);
-  const onlyChanged = !!diff?.totalChangeCount && changesSelected;
-  const changed = new Set(diff?.changedLineIds);
+  const onlyChanged = Boolean(diff && reviewMode === 'quoteChanges');
+  const onlyDevicesCompare = onlyChanged && compareTab === 'devices';
+  const changed = useMemo(() => {
+    if (!diff) return new Set<string>();
+    const matchFilter = (ld?: LineDiff) => {
+      if (!ld || ld.status === 'unchanged') return false;
+      if (compareDeviceFilter === 'all') return true;
+      if (compareDeviceFilter === 'price') return ld.dimensions.price || ld.dimensions.pricingStatus;
+      if (compareDeviceFilter === 'spec_params') return ld.dimensions.spec || ld.dimensions.params;
+      if (compareDeviceFilter === 'supply_structure')
+        return ld.dimensions.supply || ld.dimensions.structure;
+      if (compareDeviceFilter === 'added_removed') return ld.dimensions.added;
+      return true;
+    };
+    return new Set(diff.changedLineIds.filter((id) => matchFilter(diff.lineDiffsById[id])));
+  }, [diff, compareDeviceFilter]);
   const [onlyIssues, setOnlyIssues] = useState(false);
   const activeListImpacts = useMemo(
-    () => (agreement?.active && !agreement.historical ? (agreement.listChangeImpacts ?? []) : []),
-    [agreement?.active, agreement?.historical, agreement?.listChangeImpacts],
+    () => (agreement && !agreement.historical ? agreement.listChangeImpacts.filter((it) => it.proposalVersionId === viewingVersion.id) : []),
+    [agreement?.historical, agreement?.listChangeImpacts, viewingVersion.id],
   );
   const activeListVersionNo = agreement?.activeListVersionNo ?? 1;
   const impactByItemId = useMemo(
     () => new Map(activeListImpacts.map((it) => [it.projectItemId, it])),
     [activeListImpacts],
   );
-  const [listChangedSelected, setOnlyListChanged] = useState(false);
-  const onlyListChanged = activeListImpacts.length > 0 && listChangedSelected;
+  const onlyListChanged = activeListImpacts.length > 0 && reviewMode === 'listChanges';
+  const enterQuoteCompare = (preferredTab?: CompareTab) => {
+    if (!diff) return;
+    const defaultTab: CompareTab =
+      preferredTab ??
+      (diff.deviceChangedCount > 0
+        ? 'devices'
+        : diff.termChangedCount > 0
+          ? 'terms'
+          : diff.fileChangedCount > 0
+            ? 'files'
+            : 'devices');
+    setReviewMode('quoteChanges');
+    setCompareTab(defaultTab);
+    setCompareDeviceFilter('all');
+  };
+  const exitQuoteCompare = () => {
+    setReviewMode('normal');
+    setCompareDeviceFilter('all');
+    onChangeBaseVersion?.(null);
+  };
+  const toggleQuoteCompare = () => {
+    if (onlyChanged) exitQuoteCompare();
+    else enterQuoteCompare();
+  };
+  const jumpToCompareLine = (lineId: string) => {
+    if (!lineId) return;
+    setFind('');
+    setCompareTab('devices');
+    setCompareDeviceFilter('all');
+    activeTree.open([...(hierarchy.ancestorsByLineId.get(lineId) ?? []), lineId], false);
+    setLitJumpLineId(lineId);
+    requestAnimationFrame(() => {
+      const rowEl = document.querySelector<HTMLElement>(`[data-quote-line-row="${lineId}"]`);
+      rowEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    window.setTimeout(() => {
+      setLitJumpLineId((cur) => (cur === lineId ? null : cur));
+    }, 2300);
+  };
+  const jumpToRemoved = () => {
+    setCompareTab('devices');
+    requestAnimationFrame(() => {
+      const el = document.getElementById(uid + 'removed-lines');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  };
   const scopeById = useMemo(
     () => new Map(scopeItems?.map((s) => [s.projectItemId, s])),
     [scopeItems],
@@ -225,8 +312,8 @@ export function QuoteRead({
     lastFocus.current = token;
     setFind('');
     setOnlyIssues(false);
-    setOnlyChanged(false);
-    setOnlyListChanged(false);
+    setReviewMode('normal');
+    onChangeBaseVersion?.(null);
     tree.open(hierarchy.ancestorsByLineId.get(targetId) ?? [], false);
     tree.open([targetId]);
     tree.text(targetId, true);
@@ -294,9 +381,10 @@ export function QuoteRead({
     />
   );
   const originalEvidence = (line: QuoteLineDto) => {
-    if (onlyChanged && !changed.has(line.id)) return null;
+    if (onlyDevicesCompare && !changed.has(line.id)) return null;
     const origin = hierarchy.meta[line.id];
     const tasks = issueIndex.get(line.id) ?? [];
+    const evDiff = diff?.lineDiffsById[line.id];
     return (
       <div key={line.id} data-original={line.lineNo} id={uid + line.id}>
         <aside className="quote-annotation">
@@ -305,7 +393,9 @@ export function QuoteRead({
             {formatOfferTitle(line.supplierItemName, line.supplierSpecText)} ·{' '}
             {formatQtyWithUnit(line.quantityRaw, line.unit)}
             {canViewPrice ? <> · {money(line.supplierLineTotalMinor)}</> : null} {originLink(line)}
-            {canViewPrice && diff && <OldPrice line={diff.lineDiffsById[line.id]} diff={diff} />}
+            {canViewPrice && onlyDevicesCompare && diff && (
+              <ComparePriceDelta line={evDiff} diff={diff} />
+            )}
           </span>
           {origin?.note && (
             <>
@@ -314,7 +404,14 @@ export function QuoteRead({
             </>
           )}
         </aside>
-        <LineMark snapshot={diff?.currentSnapshot} line={diff?.lineDiffsById[line.id]} />
+        {onlyDevicesCompare && diff && evDiff && (
+          <LineDetailDiffPanel
+            line={evDiff}
+            diff={diff}
+            docs={sources}
+            onPreviewDoc={setFilePreview}
+          />
+        )}
         {agreement?.active && (() => {
           const renderedFieldIds = agreement.boundFieldIds(line);
           const unlinkedTasks = tasks.filter(
@@ -386,8 +483,8 @@ export function QuoteRead({
     if (!ln) return [];
     const seen = new Set<string>();
     const out: typeof activeListImpacts = [];
-    for (const lk of ln.itemLinks) {
-      const hit = impactByItemId.get(lk.projectItemId);
+    for (const id of [...ln.itemLinks.map((link) => link.projectItemId), ...(ln.groupItemIds ?? [])]) {
+      const hit = impactByItemId.get(id);
       if (hit && !seen.has(hit.projectItemId)) {
         seen.add(hit.projectItemId);
         out.push(hit);
@@ -397,11 +494,12 @@ export function QuoteRead({
   };
   const changedNode = (node: QuoteGroup) =>
     changed.has(node.line?.id ?? node.sharedLine?.id ?? node.id) || node.evidence?.some(l => changed.has(l.id));
-  const filtering = !!term || onlyIssues || onlyChanged || onlyListChanged;
+  const filtering = !!term || onlyIssues || onlyDevicesCompare || onlyListChanged;
   const activeTree = filtering ? matches : tree;
   const isExpanded = (id: string) => activeTree.expanded.has(id);
   const inspect = (node: QuoteGroup, parentMatch = false) => {
     const row = node.line ?? node.sharedLine;
+    const rowDiff = row ? diff?.lineDiffsById[row.id] : undefined;
     const nodeImpacts = impactsForNode(node);
     const impactIds = new Set(nodeImpacts.map((it) => it.projectItemId));
     const tasks = [
@@ -418,8 +516,12 @@ export function QuoteRead({
         row?.supplierItemName,
         row?.supplierSpecText,
         row?.itemLinks.map((i) => i.itemCode).join(' '),
+        rowDiff?.previousSearchText,
         ...(node.related ?? []),
-        ...(node.evidence ?? []).map((l) => l.supplierItemName),
+        ...(node.evidence ?? []).flatMap((l) => [
+          l.supplierItemName,
+          diff?.lineDiffsById[l.id]?.previousSearchText,
+        ]),
         hierarchy.meta[row?.id ?? node.id]?.code,
         hierarchy.meta[row?.id ?? node.id]?.note,
         ...tasks.map((t) => taskTitleText(t)),
@@ -438,11 +540,11 @@ export function QuoteRead({
     if (
       (!onlyIssues || ids.size) &&
       matched &&
-      (!onlyChanged || changedNode(node)) &&
+      (!onlyDevicesCompare || changedNode(node)) &&
       (!onlyListChanged || nodeImpacts.length > 0)
     ) {
       directMatches.add(node.id);
-      if (onlyChanged && node.evidence?.some(l => changed.has(l.id))) evidenceParents.add(node.id);
+      if (onlyDevicesCompare && node.evidence?.some(l => changed.has(l.id))) evidenceParents.add(node.id);
     }
   };
   hierarchy.roots.forEach((node) => inspect(node));
@@ -479,7 +581,7 @@ export function QuoteRead({
           .some((f) => term && f.label.toLowerCase().includes(term)),
       ),
     );
-  }, [term, onlyIssues, onlyChanged, onlyListChanged, showMissing, diff]);
+  }, [term, onlyIssues, onlyDevicesCompare, onlyListChanged, showMissing, diff, compareDeviceFilter]);
   const toggleTreeParent = (id: string) => activeTree.toggle(id);
   // Counts take the reader to the first issue, including issues on a child node.
   const showIssue = (node: QuoteGroup) => {
@@ -656,6 +758,27 @@ export function QuoteRead({
 
     const partsContent =
       parts.length > 0 && agreement ? agreement.cards(ln, true) : undefined;
+    const isAnchorDimmed = (onlyDevicesCompare || onlyListChanged) && !directMatches.has(node.id);
+    const prevLineForPricing =
+      onlyDevicesCompare && lineDiff?.previousLineId
+        ? previousLinesById.get(lineDiff.previousLineId)
+        : undefined;
+    const previousPricing =
+      prevLineForPricing && previousVersionForDiff
+        ? summarizeLinePricing(
+            prevLineForPricing,
+            previousVersionForDiff.lines,
+            previousOriginsForDiff,
+            undefined,
+            node.item?.itemCode,
+          )
+        : undefined;
+    const prevSpecOnly = lineDiff?.previousLineSummary?.supplierSpecText;
+    const showCompareSpec = Boolean(
+      onlyDevicesCompare &&
+        lineDiff?.spec &&
+        (prevSpecOnly ?? '').trim() !== (ln.supplierSpecText ?? '').trim(),
+    );
 
     return (
       <EquipmentTreeRow
@@ -670,17 +793,17 @@ export function QuoteRead({
         toggle={toggle}
         controls={uid + node.id}
         ref={node.id === focusLineId ? focusRow : undefined}
-        className={`${(onlyChanged || onlyListChanged) && !directMatches.has(node.id) ? 'opacity-60 ' : ''}${depth >= 2 ? 'bg-slate-100/75' : depth === 1 ? 'bg-slate-50/80' : ''}${litJumpLineId === ln.id ? ' is-task-jump-lit' : ''}`.trim()}
+        className={`${depth >= 2 ? 'bg-slate-100/75' : depth === 1 ? 'bg-slate-50/80' : ''}${litJumpLineId === ln.id ? ' is-task-jump-lit' : ''}`.trim()}
         data-outside={originMeta.isOutside || undefined}
         data-focused={node.id === focusLineId || litJumpLineId === ln.id}
       >
-        <td className={`quote-key ${isRowDeactivated ? 'text-slate-400 line-through' : ''}`}>
+        <td className={`quote-key ${isRowDeactivated ? 'text-slate-400 line-through' : isAnchorDimmed ? 'text-slate-400' : ''}`}>
           {short || (originMeta.isOutside ? '—' : depth ? '↳' : '')}
         </td>
-        <td className={`eq-number ${isRowDeactivated ? 'text-slate-400 line-through' : ''}`}>
+        <td className={`eq-number ${isRowDeactivated ? 'text-slate-400 line-through' : isAnchorDimmed ? 'text-slate-400' : ''}`}>
           {codes || (originMeta.isOutside || depth ? '原行 ' + (origin?.order ?? ln.lineNo) : '—')}
         </td>
-        <td className="eq-identity">
+        <td className={`eq-identity ${isAnchorDimmed ? 'text-slate-400' : ''}`}>
           <div className="min-w-0">
             {codes && (
               <div className={`eq-code-inline ${isRowDeactivated ? 'text-slate-400 line-through' : ''}`}>
@@ -689,9 +812,15 @@ export function QuoteRead({
             )}
             <div className="flex flex-wrap items-center gap-1.5">
               <EquipmentTitle>
-                <span className={`eq-name ${isRowDeactivated ? 'text-slate-400 line-through' : ''}`}>
+                <span className={`eq-name ${isRowDeactivated ? 'text-slate-400 line-through' : isAnchorDimmed ? 'text-slate-500' : ''}`}>
                   {displayName}
                 </span>
+                {!onlyDevicesCompare && diff && <QuietLineBadge line={lineDiff} />}
+                {onlyDevicesCompare && lineDiff?.status === 'added' && (
+                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0 text-xs font-normal text-slate-600">
+                    本版新增
+                  </span>
+                )}
                 <ListImpactInlineBadge
                   impacts={rowImpacts}
                   activeListVersionNo={activeListVersionNo}
@@ -731,7 +860,9 @@ export function QuoteRead({
               impacts={rowImpacts}
               activeListVersionNo={activeListVersionNo}
             />
-            <LineMark snapshot={diff?.currentSnapshot} line={lineDiff} />
+            {onlyDevicesCompare && diff && (
+              <CompareLineHint line={lineDiff} diff={diff} expanded={treeExpanded} />
+            )}
             {!!node.related?.length && (
               <div className="text-xs text-zinc-600">
                 合报 {node.related.map(shortItemCode).join('、')}
@@ -739,14 +870,38 @@ export function QuoteRead({
             )}
           </div>
         </td>
-        <td className={`eq-model ${isRowDeactivated ? 'text-slate-400' : ''}`}>
-          <OneLine text={ln.supplierSpecText || '—'} />
+        <td className={`eq-model ${isRowDeactivated || isAnchorDimmed ? 'text-slate-400' : ''}`}>
+          {showCompareSpec ? (
+            <div className="text-xs leading-5">
+              <div className="text-slate-400 line-through decoration-slate-300">
+                {prevSpecOnly || '未写明'}
+              </div>
+              <div className="font-medium text-slate-900">
+                {ln.supplierSpecText || '未写明'}
+              </div>
+            </div>
+          ) : (
+            <OneLine text={ln.supplierSpecText || '—'} />
+          )}
         </td>
-        <td className={`eq-amount ${isRowDeactivated ? 'text-slate-400' : ''}`}>
-          <strong>
-            {shared ? '共 ' : ''}
-            {qtyStr || '—'}
-          </strong>
+        <td className={`eq-amount ${isRowDeactivated || isAnchorDimmed ? 'text-slate-400' : ''}`}>
+          {onlyDevicesCompare && lineDiff?.quantity ? (
+            <div className="text-xs leading-5 tabular-nums">
+              <span className="text-slate-400 line-through decoration-slate-300">
+                {lineDiff.quantity.previous || '—'}
+              </span>
+              <span className="mx-0.5 text-slate-400">→</span>
+              <strong className="text-slate-900">
+                {shared ? '共 ' : ''}
+                {qtyStr || '—'}
+              </strong>
+            </div>
+          ) : (
+            <strong>
+              {shared ? '共 ' : ''}
+              {qtyStr || '—'}
+            </strong>
+          )}
         </td>
         {canViewPrice && <td className="quote-price-cell text-right font-mono text-xs">
           <div className="quote-price">
@@ -852,7 +1007,14 @@ export function QuoteRead({
             {isRowDeactivated && (
               <div className="quote-unit font-sans font-medium text-red-700">待核减</div>
             )}
-            {diff && !node.sharedLine && <OldPrice line={lineDiff} diff={diff} />}
+            {onlyDevicesCompare && diff && !node.sharedLine && (
+              <ComparePriceDelta
+                line={lineDiff}
+                diff={diff}
+                currentPricing={pricing}
+                previousPricing={previousPricing}
+              />
+            )}
           </div>
         </td>}
         <td
@@ -934,14 +1096,34 @@ export function QuoteRead({
               <ListChangeDiffCard
                 impacts={rowImpacts}
                 activeListVersionNo={activeListVersionNo}
-                onAcceptItem={
-                  !agreement?.disabled && agreement?.acceptListChange
-                    ? (itemId) => agreement.acceptListChange!([itemId])
-                    : undefined
-                }
+                onHandle={canViewPrice ? agreement?.openListChange : undefined}
+                onRevoke={canViewPrice ? agreement?.revokeListChange : undefined}
+                busy={agreement?.busy}
+              />
+            )}
+            {onlyDevicesCompare && diff && lineDiff && lineDiff.status === 'added' && (
+              <div className="mb-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+                本版新增设备（{formatVersionTag(diff.previousVersionNo)} 无此项），以下为本版完整参数与待办
+              </div>
+            )}
+            {onlyDevicesCompare && diff && lineDiff && (
+              <LineDetailDiffPanel
+                line={lineDiff}
+                diff={diff}
+                docs={sources}
+                onPreviewDoc={setFilePreview}
               />
             )}
             {(() => {
+              const hasCompareDetailTable = Boolean(
+                onlyDevicesCompare &&
+                  diff &&
+                  lineDiff &&
+                  lineDiff.status !== 'added' &&
+                  (lineDiff.fields.length > 0 ||
+                    lineDiff.supplyCondition ||
+                    lineDiff.coverageQty),
+              );
               const supplierDetailBody = (
                 <>
                   {node.evidence?.map(originalEvidence)}
@@ -1017,6 +1199,16 @@ export function QuoteRead({
                   </details>
                 );
               }
+              if (hasCompareDetailTable) {
+                return (
+                  <details className="mt-1.5 rounded-md border border-slate-200/80 bg-slate-50/60 px-3 py-1.5 text-xs text-slate-600">
+                    <summary className="cursor-pointer select-none hover:text-slate-900">
+                      查看本版完整技术参数与待办编辑
+                    </summary>
+                    <div className="mt-2">{supplierDetailBody}</div>
+                  </details>
+                );
+              }
               return supplierDetailBody;
             })()}
           </EquipmentDetails>
@@ -1038,6 +1230,7 @@ export function QuoteRead({
       : (sent?.snapshotName ?? node.item?.currentRevision?.name);
     const code = sent?.itemCode ?? node.item?.itemCode ?? '';
     const line = node.line ?? node.sharedLine;
+    const isParentAnchorDimmed = (onlyDevicesCompare || onlyListChanged) && !directMatches.has(node.id);
     return line ? (
       renderLineRow(node, line, count, node.children.length, expanded)
     ) : (
@@ -1054,14 +1247,12 @@ export function QuoteRead({
         }
         className={
           isAgNode
-            ? `${(onlyChanged || onlyListChanged) && !directMatches.has(node.id) ? 'opacity-60 ' : ''}bg-white border-y border-slate-200`
-            : (onlyChanged || onlyListChanged) && !directMatches.has(node.id)
-              ? 'eq-parent-context opacity-60'
-              : 'eq-parent-context'
+            ? 'bg-white border-y border-slate-200'
+            : 'eq-parent-context'
         }
         data-context-id={node.item?.id}
       >
-          <td className="quote-key">
+          <td className={`quote-key ${isParentAnchorDimmed ? 'text-slate-400' : ''}`}>
             {isAgNode ? (
               <span className="rounded border border-slate-300 bg-slate-100 px-1 py-0 text-xs font-semibold text-slate-800">
                 机组
@@ -1070,8 +1261,8 @@ export function QuoteRead({
               shortItemCode(code)
             )}
           </td>
-          <td className={isAgNode ? 'eq-number font-semibold text-slate-900' : 'eq-number'}>{code || '—'}</td>
-          <td className="eq-identity">
+          <td className={isAgNode ? `eq-number font-semibold ${isParentAnchorDimmed ? 'text-slate-500' : 'text-slate-900'}` : `eq-number ${isParentAnchorDimmed ? 'text-slate-400' : ''}`}>{code || '—'}</td>
+          <td className={`eq-identity ${isParentAnchorDimmed ? 'text-slate-500' : ''}`}>
             <div>
               {code && (
                 <div className="eq-code-inline">
@@ -1196,7 +1387,7 @@ export function QuoteRead({
                   {docStatus.complete ? '资料已附' : docStatus.label}
                 </span>
               </span>
-              {diff && <ChangeSummary diff={diff} />}
+              {diff && <ChangeSummary diff={diff} onClick={toggleQuoteCompare} />}
             </>
           ) : (
             <>
@@ -1231,16 +1422,73 @@ export function QuoteRead({
                     className="quote-options"
                     aria-label="筛选和展开报价"
                     title="筛选和展开报价"
-                    data-filtered={onlyIssues || showMissing || onlyChanged || onlyListChanged}
+                    data-filtered={
+                      showMissing || (onlyDevicesCompare && compareDeviceFilter !== 'all')
+                    }
                   >
                     <ListFilter size={14} />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
+                  {onlyDevicesCompare && (
+                    <>
+                      <DropdownMenuCheckboxItem
+                        checked={compareDeviceFilter === 'all'}
+                        onCheckedChange={() => setCompareDeviceFilter('all')}
+                      >
+                        全部变化设备
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem
+                        checked={compareDeviceFilter === 'price'}
+                        onCheckedChange={() =>
+                          setCompareDeviceFilter(compareDeviceFilter === 'price' ? 'all' : 'price')
+                        }
+                      >
+                        仅看金额或计价变化
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem
+                        checked={compareDeviceFilter === 'spec_params'}
+                        onCheckedChange={() =>
+                          setCompareDeviceFilter(
+                            compareDeviceFilter === 'spec_params' ? 'all' : 'spec_params',
+                          )
+                        }
+                      >
+                        仅看改型或参数变化
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem
+                        checked={compareDeviceFilter === 'supply_structure'}
+                        onCheckedChange={() =>
+                          setCompareDeviceFilter(
+                            compareDeviceFilter === 'supply_structure' ? 'all' : 'supply_structure',
+                          )
+                        }
+                      >
+                        仅看供货或构成变化
+                      </DropdownMenuCheckboxItem>
+                      <DropdownMenuCheckboxItem
+                        checked={compareDeviceFilter === 'added_removed'}
+                        onCheckedChange={() =>
+                          setCompareDeviceFilter(
+                            compareDeviceFilter === 'added_removed' ? 'all' : 'added_removed',
+                          )
+                        }
+                      >
+                        仅看新增与未再列出
+                      </DropdownMenuCheckboxItem>
+                    </>
+                  )}
                   {activeListImpacts.length > 0 && (
                     <DropdownMenuCheckboxItem
                       checked={onlyListChanged}
-                      onCheckedChange={setOnlyListChanged}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setReviewMode('listChanges');
+                          onChangeBaseVersion?.(null);
+                        } else if (reviewMode === 'listChanges') {
+                          setReviewMode('normal');
+                        }
+                      }}
                     >
                       只看清单变更设备 ({activeListImpacts.length})
                     </DropdownMenuCheckboxItem>
@@ -1276,8 +1524,9 @@ export function QuoteRead({
                     <DropdownMenuItem
                       onSelect={() => {
                         setShowMissing(false);
-                        setOnlyChanged(false);
-                        setOnlyListChanged(false);
+                        setReviewMode('normal');
+                        setCompareDeviceFilter('all');
+                        onChangeBaseVersion?.(null);
                         setOnlyIssues(false);
                         setFind('');
                       }}
@@ -1289,33 +1538,48 @@ export function QuoteRead({
               </DropdownMenu>
             )}
           </div>
-          {activeListImpacts.length > 0 && (
+          {activeListImpacts.length > 0 && (() => {
+            const topLabel = listChangeLabel(activeListImpacts);
+            const pendingImpacts = activeListImpacts.filter((it) => !it.accepted && !it.requoteSent);
+            const displayCount = topLabel === '清单有改' ? pendingImpacts.length : activeListImpacts.length;
+            const isAmber = topLabel === '清单有改';
+            return (
+              <button
+                type="button"
+                className={`h-7 rounded-md border px-2 text-xs font-medium tabular-nums transition-colors ${
+                  isAmber
+                    ? onlyListChanged
+                      ? 'border-amber-400 bg-amber-100 text-amber-950'
+                      : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100/80'
+                    : onlyListChanged
+                      ? 'border-slate-400 bg-slate-100 text-slate-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                }`}
+                aria-pressed={onlyListChanged}
+                title={`筛选受现行清单 V${activeListVersionNo} 影响的 ${activeListImpacts.length} 项设备`}
+                onClick={() => {
+                  const next = !onlyListChanged;
+                  if (next) {
+                    setReviewMode('listChanges');
+                    onChangeBaseVersion?.(null);
+                  } else {
+                    setReviewMode('normal');
+                  }
+                }}
+              >
+                {topLabel} ({displayCount})
+              </button>
+            );
+          })()}
+          {Boolean(diff) && (
             <button
               type="button"
-              className={`h-7 rounded-md border px-2 text-xs font-medium tabular-nums transition-colors ${
-                onlyListChanged
-                  ? 'border-amber-400 bg-amber-100 text-amber-950'
-                  : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100/80'
-              }`}
-              aria-pressed={onlyListChanged}
-              title={`筛选受现行清单 V${activeListVersionNo} 影响的 ${activeListImpacts.length} 项设备`}
-              onClick={() => setOnlyListChanged((v) => !v)}
-            >
-              清单变更 ({activeListImpacts.length})
-            </button>
-          )}
-          {!!diff?.totalChangeCount && (
-            <button
-              type="button"
-              className="quote-todo-filter quote-change-filter"
+              className={`quote-todo-filter ${diff && diff.totalChangeCount > 0 ? 'quote-change-filter' : ''}`}
               aria-pressed={onlyChanged}
-              title="保留上级设备作为定位，报价总额不随筛选改变"
-              onClick={() => {
-                setOnlyChanged(!onlyChanged);
-                if (!onlyChanged && diff.commercialChangedCount) setTermsOpen(true);
-              }}
+              title="切换厂家报价版本对照模式（保留上级定位，不重算整单总价）"
+              onClick={toggleQuoteCompare}
             >
-              本版变化 ({diff.totalChangeCount})
+              {onlyChanged ? '本版变化 ✓' : '本版变化'}
             </button>
           )}
           {agreement && (
@@ -1333,9 +1597,21 @@ export function QuoteRead({
             <button
               type="button"
               className="h-7 border border-slate-200 bg-white"
-              aria-expanded={termsOpen}
-              title={canViewPrice ? '展开或收起商务与技术条款' : '展开或收起技术协议通用条款'}
-              onClick={() => setTermsOpen((v) => !v)}
+              aria-expanded={onlyChanged ? compareTab === 'terms' : termsOpen}
+              title={
+                onlyChanged
+                  ? '切换到条款变化对照'
+                  : canViewPrice
+                    ? '展开或收起商务与技术条款'
+                    : '展开或收起技术协议通用条款'
+              }
+              onClick={() => {
+                if (onlyChanged) {
+                  setCompareTab(compareTab === 'terms' ? 'devices' : 'terms');
+                } else {
+                  setTermsOpen((v) => !v);
+                }
+              }}
             >
               {canViewPrice ? '条款' : '技术条款'}
               {termsTaskCount > 0 && <span className="font-medium text-amber-700">{termsTaskCount}</span>}
@@ -1344,6 +1620,18 @@ export function QuoteRead({
           )}
         </div>
       </div>
+      {canViewPrice && onlyChanged && diff && (
+        <VersionCompareBar
+          currentVersionNo={viewingVersion.supplierVersionNo}
+          diff={diff}
+          activeTab={compareTab}
+          onTabChange={setCompareTab}
+          onChangeBaseVersion={(id) => onChangeBaseVersion?.(id)}
+          onExit={exitQuoteCompare}
+          onJumpToLine={jumpToCompareLine}
+          onJumpToRemoved={jumpToRemoved}
+        />
+      )}
       {canViewPrice && integrityHold && (
         <div
           role="alert"
@@ -1354,7 +1642,7 @@ export function QuoteRead({
         </div>
       )}
 
-      {termsOpen && (
+      {!onlyChanged && termsOpen && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
           {canViewPrice && quoteAddons.hasAddons && quoteAddons.hostMinor && quoteAddons.addonMinor && (() => {
             const sumMinor = (BigInt(quoteAddons.hostMinor) + BigInt(quoteAddons.addonMinor)).toString();
@@ -1388,8 +1676,7 @@ export function QuoteRead({
           ) : null}
         </div>
       )}
-      {canViewPrice && termsOpen && !!diff?.commercialChangedCount && <TermChanges diff={diff} />}
-      {termsOpen && (() => {
+      {!onlyChanged && termsOpen && (() => {
         const commercialHeader = {
           taxLabel: tax,
           paymentTerms: terms?.paymentTerms,
@@ -1404,8 +1691,21 @@ export function QuoteRead({
         const unlinkedTechnical = technical.filter(
           (t) => !t.context?.fieldId || !renderedTechIds.has(t.context.fieldId),
         );
+        const removedCommercialTerms =
+          diff?.commercialDiffs.filter((t) => t.status === 'removed') ?? [];
+        const removedTechnicalTerms =
+          diff?.technicalTermDiffs.filter((t) => t.status === 'removed') ?? [];
         const hasTechBlock = Boolean(
-          agreement?.active && (techFields || unlinkedTechnical.length > 0),
+          (agreement?.active && (techFields || unlinkedTechnical.length > 0)) ||
+            (canViewPrice && removedTechnicalTerms.length > 0),
+        );
+        const liveCommercialFields =
+          agreement?.commercialFields ??
+          (viewingVersion.snapshotFields ?? []).filter(
+            (f) => !f.lineId && f.quoteSection === 'commercial',
+          );
+        const showRemarks = Boolean(
+          terms?.remarks && !isRemarksCoveredByCommercialFields(terms.remarks, liveCommercialFields),
         );
 
         if (!canViewPrice) {
@@ -1435,10 +1735,16 @@ export function QuoteRead({
               {unlinkedCommercial.length > 0 && (
                 <EquipmentIssues tasks={unlinkedCommercial} desk={agreement} />
               )}
-              {terms?.remarks && (
+              {showRemarks && (
                 <div className="quote-remarks">
-                  <OneLine text={terms.remarks} />
+                  <OneLine text={terms!.remarks!} />
                 </div>
+              )}
+              {diff && (
+                <UnmentionedTermsFooter
+                  items={removedCommercialTerms}
+                  previousVersionNo={diff.previousVersionNo}
+                />
               )}
               {hasTechBlock && (
                 <div className="quote-tech-general" data-section="technical">
@@ -1446,6 +1752,12 @@ export function QuoteRead({
                   {techFields}
                   {unlinkedTechnical.length > 0 && (
                     <EquipmentIssues tasks={unlinkedTechnical} desk={agreement} />
+                  )}
+                  {diff && (
+                    <UnmentionedTermsFooter
+                      items={removedTechnicalTerms}
+                      previousVersionNo={diff.previousVersionNo}
+                    />
                   )}
                 </div>
               )}
@@ -1465,7 +1777,14 @@ export function QuoteRead({
                   <dl>
                     {col.fallbackRows.map((row) => (
                       <div key={row.key}>
-                        <dt>{row.label}<FieldMark change={diff?.commercialDiffs.find(f => f.key === row.key)} /></dt>
+                        <dt>
+                          {row.label}
+                          <FieldMark
+                            change={diff?.commercialDiffs.find(
+                              (f) => f.legacyKey === row.key || f.key === row.key,
+                            )}
+                          />
+                        </dt>
                         <dd>{row.value || <span className="quote-blank">未注明</span>}</dd>
                       </div>
                     ))}
@@ -1473,10 +1792,16 @@ export function QuoteRead({
                 </section>
               ))}
             </div>
-            {terms?.remarks && (
+            {showRemarks && (
               <div className="quote-remarks">
-                <OneLine text={terms.remarks} />
+                <OneLine text={terms!.remarks!} />
               </div>
+            )}
+            {diff && (
+              <UnmentionedTermsFooter
+                items={removedCommercialTerms}
+                previousVersionNo={diff.previousVersionNo}
+              />
             )}
           </div>
         );
@@ -1507,73 +1832,73 @@ export function QuoteRead({
           <EquipmentIssues tasks={other} desk={agreement} />
         </details>
       )}
-      {activeListImpacts.length > 0 && (
-        <ListChangeBanner
-          impacts={activeListImpacts}
-          activeListVersionNo={activeListVersionNo}
-          writable={Boolean(agreement?.active && !agreement.disabled)}
-          hasOpenRequoteTask={Boolean(agreement?.hasOpenListChangeRequoteTask)}
-          onlyListChanged={onlyListChanged}
-          onToggleFilter={() => setOnlyListChanged((v) => !v)}
-          onAcceptAll={
-            agreement?.acceptListChange ? () => agreement.acceptListChange!() : undefined
-          }
-          onRequestRequote={agreement?.requestListChangeRequote}
+      {onlyChanged && diff && compareTab === 'terms' ? (
+        <TermDiffPanel
+          currentVersionNo={viewingVersion.supplierVersionNo}
+          diff={diff}
+          docs={sources}
+          onPreviewDoc={setFilePreview}
         />
-      )}
-      {/* 与设备清单共用一台一行，资料格在同一行内跨列。 */}
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table
-          className="supplier-quote-table offer-tree"
-          aria-label="报价设备与技术资料"
-        >
-          <thead>
-            <tr>
-              <th>编号</th>
-              <th className="eq-number">采购编号</th>
-              <th>设备名称</th>
-              <th>厂家型号</th>
-              <th>数量</th>
-              {canViewPrice && (
-                <th className="text-right">
-                  <span className="quote-price">
-                    <span>
-                      {quoteAddons.hasAddons ? '主项' : '合价'}
+      ) : onlyChanged && diff && compareTab === 'files' ? (
+        <FileDiffPanel diff={diff} onPreviewDoc={setFilePreview} />
+      ) : (
+        /* 与设备清单共用一台一行，资料格在同一行内跨列。 */
+        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <table
+            className="supplier-quote-table offer-tree"
+            aria-label="报价设备与技术资料"
+          >
+            <thead>
+              <tr>
+                <th>编号</th>
+                <th className="eq-number">采购编号</th>
+                <th>设备名称</th>
+                <th>厂家型号</th>
+                <th>数量</th>
+                {canViewPrice && (
+                  <th className="text-right">
+                    <span className="quote-price">
+                      <span>{quoteAddons.hasAddons ? '主项' : '合价'}</span>
+                      <span>
+                        <span className="eq-code-inline"> / </span>
+                        {onlyDevicesCompare && diff
+                          ? `较 ${formatVersionTag(diff.previousVersionNo)}`
+                          : quoteAddons.hasAddons
+                            ? '含配合计'
+                            : '单价'}
+                      </span>
                     </span>
-                    <span>
-                      <span className="eq-code-inline"> / </span>
-                      {quoteAddons.hasAddons ? '含配合计' : '单价'}
-                    </span>
-                  </span>
-                </th>
-              )}
-              <th className="text-center">{agreement ? '待办' : '偏差'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleMainNodes.map(renderNode)}
-            {!visibleMainNodes.length && (
-              <tr className="eq-included-parts">
-                <td colSpan={canViewPrice ? 7 : 6}>{onlyChanged && !changed.size ? '本版没有新增或修改的设备行' : '没有匹配的设备'}</td>
+                  </th>
+                )}
+                <th className="text-center">{agreement ? '待办' : '偏差'}</th>
               </tr>
-            )}
-          </tbody>
-        </table>
-        {onlyChanged && diff && (diff.documentDiff.received.length > 0 || diff.documentDiff.removed.length > 0) && (
-          <div className="border-t border-slate-200 px-3 py-2 text-xs text-slate-600">
-            {diff.documentDiff.received.length > 0 && (
-              <div>本版新交 · {diff.documentDiff.received.map(doc => (
-                <button key={doc.documentId} type="button" onClick={() => setFilePreview(doc.documentId)}
-                  className="mr-2 break-all text-blue-700 hover:underline">{doc.fileName}</button>
-              ))}</div>
-            )}
-            {diff.documentDiff.removed.length > 0 && (
-              <div className="break-all">本版未沿用 · {diff.documentDiff.removed.map(doc => doc.fileName).join('、')}</div>
-            )}
-          </div>
-        )}
-        {diff && <RemovedLines diff={diff} onlyChanged={onlyChanged} key={String(onlyChanged)} />}
-      </div>
+            </thead>
+            <tbody>
+              {visibleMainNodes.map(renderNode)}
+              {!visibleMainNodes.length && (
+                <tr className="eq-included-parts">
+                  <td colSpan={canViewPrice ? 7 : 6}>
+                    {onlyDevicesCompare && !changed.size
+                      ? compareDeviceFilter !== 'all'
+                        ? '当前子筛选下没有变化的设备行'
+                        : '较该基准版本没有新增或修改的设备行'
+                      : '没有匹配的设备'}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          {diff && (
+            <RemovedLines
+              diff={diff}
+              onlyChanged={onlyDevicesCompare}
+              searchTerm={find}
+              sectionId={uid + 'removed-lines'}
+              key={`${diff.previousVersionId}:${String(onlyDevicesCompare)}`}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -32,6 +32,7 @@ import { Label } from '@client/src/components/ui/label';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import {
   extractApiErrorMessage,
+  isApiConflictError,
   formatQtyWithUnit,
   generateIdempotencyKey,
 } from '@client/src/utils/format';
@@ -47,6 +48,7 @@ import type {
 import { NextRoundModal } from './NextRoundModal';
 import { useProjectTaskDesk } from './ProjectTaskDeskContext';
 import { QuoteSheetWorkspace } from './QuoteSheetWorkspace';
+import { taskBelongsToVersion } from './review-tasks';
 import { SupplierTreeRail, type SelectedTreeFocus } from './SupplierTreeRail';
 
 const WorkbenchPage: React.FC = () => {
@@ -79,6 +81,10 @@ const ProjectWorkbench: React.FC = () => {
       ? 'comparison'
       : 'sourcing';
   const linkedIds=(searchParams.get('items')||'').split(',').filter(Boolean);
+  const correctInvIds = useMemo(
+    () => (searchParams.get('correct') || '').split(',').map((s) => s.trim()).filter(Boolean),
+    [searchParams],
+  );
   const initialInvId: string = searchParams.get('invitationId') ?? '';
   const urlPackageId: string = searchParams.get('packageId') ?? '';
 
@@ -173,8 +179,8 @@ const ProjectWorkbench: React.FC = () => {
     queryFn: () => api.requirements.getProject(projectId as string),
     enabled: Boolean(projectId),
   });
-  const canWrite = project?.canWrite !== false;
-  const canViewPrice = project?.canViewPrice !== false;
+  const canViewPrice = project?.canViewPrice === true;
+  const canWrite = project?.canWrite === true && canViewPrice;
 
   const {
     data: rawTreeNodes,
@@ -258,19 +264,84 @@ const ProjectWorkbench: React.FC = () => {
     enabled: Boolean(projectId && nextRoundTarget),
     staleTime: 0,
   });
-  const pendingQs=(roundSource.data?.clarifications??[]).filter(q=>q.scopeKind==='supplier'&&q.status==='open');
+  const pendingQs = useMemo(() => {
+    const activeVersionIds = new Set(
+      (roundSource.data?.proposals ?? [])
+        .filter((p) => p.status === 'active' && Boolean(p.latestVersionId))
+        .map((p) => p.latestVersionId as string),
+    );
+    const taskById = new Map(
+      (roundSource.data?.agreement?.tasks ?? []).map((t) => [t.id, t] as const),
+    );
+    const selectedSet = new Set(selectedNextItemIds);
+    const activeDemandIds = new Set(
+      items.filter((it) => it.status === 'active' && it.itemKind === 'demand').map((it) => it.id),
+    );
+    return (roundSource.data?.clarifications ?? []).filter((q) => {
+      if (q.scopeKind !== 'supplier' || q.status !== 'open') return false;
+      const task = taskById.get(q.id);
+      if (task?.context?.listChangeRequote === true) return false;
+      if (
+        !taskBelongsToVersion(task ?? { refs: q.refs }, '', {
+          historical: false,
+          activeVersionIds,
+        })
+      ) {
+        return false;
+      }
+      // 仅关联已停用或本轮未勾选设备的旧待办，不列入“一并带入第 N 轮”选项，避免误升级为整单阻断
+      if (task?.context?.wholeOffer !== true) {
+        const boundIds = new Set<string>([
+          ...(task?.context?.itemIds ?? []),
+          ...q.refs
+            .filter((r) => r.refRole === 'target_item' && Boolean(r.projectItemId))
+            .map((r) => r.projectItemId as string),
+        ]);
+        if (boundIds.size > 0) {
+          const checkPool = selectedSet.size > 0 ? selectedSet : activeDemandIds;
+          const hasOverlap = Array.from(boundIds).some((id) => checkPool.has(id));
+          if (!hasOverlap) return false;
+        }
+      }
+      return true;
+    });
+  }, [roundSource.data, selectedNextItemIds, items]);
+
+  useEffect(() => {
+    const validIds = new Set(pendingQs.map((q) => q.id));
+    setCarryQs((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [pendingQs]);
   const nextRoundScopeSnap = roundSource.data?.scopeSnapshot;
-  const nextScope = useMemo(() => latestScope(roundSource.data?.proposals ?? []), [roundSource.data]);
+  const nextScope = useMemo(() => {
+    const byCode = new Map<string, string>();
+    for (const it of items) {
+      if (it.itemCode.trim()) byCode.set(it.itemCode.trim(), it.id);
+    }
+    for (const si of nextRoundScopeSnap?.items ?? []) {
+      const snapCode = si.itemCode?.trim();
+      if (snapCode) byCode.set(snapCode, si.projectItemId);
+    }
+    return latestScope(roundSource.data?.proposals ?? [], byCode);
+  }, [roundSource.data, nextRoundScopeSnap, items]);
   const hasResponse = nextScope.versionIds.length > 0;
 
   const defaultNextItemIds = useMemo(() => {
     const orderById = new Map(items.map((it, idx) => [it.id, idx]));
+    const itemById = new Map(items.map((it) => [it.id, it]));
     const raw = hasResponse
       ? [...nextScope.ids]
       : (nextRoundScopeSnap?.items ?? []).map((si) => si.projectItemId);
-    return [...new Set(raw)].sort(
-      (a, b) => (orderById.get(a) ?? Number.MAX_SAFE_INTEGER) - (orderById.get(b) ?? Number.MAX_SAFE_INTEGER),
-    );
+    return [...new Set(raw)]
+      .filter((id) => {
+        const it = itemById.get(id);
+        return !it || (it.status === 'active' && it.itemKind === 'demand');
+      })
+      .sort(
+        (a, b) => (orderById.get(a) ?? Number.MAX_SAFE_INTEGER) - (orderById.get(b) ?? Number.MAX_SAFE_INTEGER),
+      );
   }, [items, hasResponse, nextScope.ids, nextRoundScopeSnap]);
 
   useEffect(() => {
@@ -342,7 +413,7 @@ const ProjectWorkbench: React.FC = () => {
       );
       if (stillExists) return;
     }
-    let savedInvId = initialInvId;
+    let savedInvId = initialInvId || correctInvIds[0] || '';
     if (!savedInvId && projectId) {
       try {
         savedInvId = window.sessionStorage.getItem(`miaoda:last-inv:${projectId}`) ?? '';
@@ -380,7 +451,7 @@ const ProjectWorkbench: React.FC = () => {
         versionId: latestV?.versionId ?? null,
       });
     }
-  }, [treeNodes, selectedFocus, initialInvId, projectId, searchParams]);
+  }, [treeNodes, selectedFocus, initialInvId, correctInvIds, projectId, searchParams]);
 
   const allPackages: Array<PackageDto & { planName: string }> = useMemo(
     () =>
@@ -483,10 +554,20 @@ const ProjectWorkbench: React.FC = () => {
     if(!project?.viewerId||restored)return;
     const json=localStorage.getItem(draftKey);
     if(json){
-      const v=JSON.parse(json);
-      setRfqTitle(v.title);setSelectedSupIds(v.suppliers);setFromPkgId(v.pkg);setSelectedInitialItemIds(v.ids);
-      setSkip(v.skip);setDueDate(v.due);setCommonNote(v.note);inviteIdemKeyRef.current=v.key;
-      if(searchParams.has('invite'))toast.info('已恢复上次未完成的发询，请核对范围');
+      try {
+        const v=JSON.parse(json);
+        if (v && typeof v === 'object') {
+          setRfqTitle(v.title ?? '');setSelectedSupIds(Array.isArray(v.suppliers) ? v.suppliers : []);setFromPkgId(v.pkg ?? '__custom__');setSelectedInitialItemIds(Array.isArray(v.ids) ? v.ids : []);
+          setSkip(v.skip && typeof v.skip === 'object' ? v.skip : {});setDueDate(v.due ?? '');setCommonNote(v.note ?? '');inviteIdemKeyRef.current=v.key ?? '';
+          if(searchParams.has('invite'))toast.info('已恢复上次未完成的发询，请核对范围');
+        }
+      } catch {
+        try {
+          localStorage.removeItem(draftKey);
+        } catch {
+          // ignore
+        }
+      }
     }
     restore(true);
   },[draftKey,project?.viewerId,restored,searchParams]);
@@ -570,7 +651,7 @@ const ProjectWorkbench: React.FC = () => {
           bucketId: uploaded.bucketId,
           storagePath: uploaded.filePath,
           fileUrl: uploaded.url,
-          containsPrice: false,
+          containsPrice: true,
           uploadRequestId: generateIdempotencyKey('next-round-letter'),
         });
         documentLinks = [{ documentId: doc.id, purposes: ['rfq_outbound'] }];
@@ -592,13 +673,16 @@ const ProjectWorkbench: React.FC = () => {
           snap?.hasNewerItemRevision && proj?.status === 'active' && proj.currentRevisionId,
         );
       });
+      const liveSourceScopeId =
+        nextRoundScopeSnap?.correspondenceId ??
+        nextRoundTarget.invitation.currentScopeCorrespondenceId;
       return api.sourcing.openNextRound(projectId as string, {
         sourceRoundId: nextRoundTarget.invitation.roundId,
         entries: [
           scopeChanged
             ? {
                 sourceInvitationId: nextRoundTarget.invitation.id,
-                expectedSourceScopeId: nextRoundTarget.invitation.currentScopeCorrespondenceId,
+                expectedSourceScopeId: liveSourceScopeId,
                 expectedQuoteVersionIds: nextScope.versionIds,
                 adjustedItems: selectedNextItemIds.map((id) => {
                   const snap = snapByItemId.get(id);
@@ -621,7 +705,7 @@ const ProjectWorkbench: React.FC = () => {
               }
             : {
                 sourceInvitationId: nextRoundTarget.invitation.id,
-                expectedSourceScopeId: nextRoundTarget.invitation.currentScopeCorrespondenceId,
+                expectedSourceScopeId: liveSourceScopeId,
                 upgradeRevisionItemIds,
                 expectedQuoteVersionIds: nextScope.versionIds,
               },
@@ -657,7 +741,17 @@ const ProjectWorkbench: React.FC = () => {
       void invalidateProjectQueries(queryClient, projectId);
       void queryClient.invalidateQueries({ queryKey: ['invitations', projectId] });
     },
-    onError: (err: unknown) => toast.error(extractApiErrorMessage(err, '发起下一轮失败')),
+    onError: (err: unknown) => {
+      if (isApiConflictError(err)) {
+        nextRoundIdemKeyRef.current = '';
+        void queryClient.invalidateQueries({ queryKey: ['invitation-workspace', projectId, nextRoundTarget?.invitation.id] });
+        void queryClient.invalidateQueries({ queryKey: ['workbench-tree', projectId] });
+        void queryClient.invalidateQueries({ queryKey: ['items', projectId] });
+        toast.error(`${extractApiErrorMessage(err, '数据已变化')}（已自动刷新最新状态，请核对后重试）`);
+        return;
+      }
+      toast.error(extractApiErrorMessage(err, '发起下一轮失败'));
+    },
   });
 
   const eliminateMutation = useMutation({
@@ -925,6 +1019,56 @@ const ProjectWorkbench: React.FC = () => {
       </div>
       )}
 
+      {/* 从设备清单变更跳转过来时，展示受影响厂家快捷定位条 */}
+      {correctInvIds.length > 0 && treeNodes.length > 0 && mainTab === 'sourcing' && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <span className="font-medium">
+            清单修订影响了以下 {correctInvIds.length} 条询价（点击切换核对）：
+          </span>
+          {correctInvIds.map((cid) => {
+            const hitNode = treeNodes.find((n) => n.rounds.some((r) => r.invitation.id === cid));
+            const hitRound = hitNode?.rounds.find((r) => r.invitation.id === cid);
+            if (!hitNode || !hitRound) return null;
+            const isCurrent = selectedFocus?.invitationId === cid;
+            return (
+              <button
+                key={cid}
+                type="button"
+                onClick={() =>
+                  chooseSupplier(
+                    {
+                      supplierId: hitNode.projectSupplier.supplierId,
+                      invitationId: hitRound.invitation.id,
+                      versionId: latestActive(hitRound)?.versionId ?? null,
+                    },
+                    'quote',
+                  )
+                }
+                className={`rounded border px-2 py-0.5 text-xs transition-colors ${
+                  isCurrent
+                    ? 'border-amber-600 bg-amber-600 text-white font-medium'
+                    : 'border-amber-300 bg-white text-amber-900 hover:bg-amber-100'
+                }`}
+              >
+                {hitNode.projectSupplier.supplierShortName || hitNode.projectSupplier.supplierName} · R
+                {hitRound.invitation.roundNo}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="ml-auto text-amber-800 underline hover:text-amber-950"
+            onClick={() => {
+              const next = new URLSearchParams(searchParams);
+              next.delete('correct');
+              setSearchParams(next, { replace: true });
+            }}
+          >
+            关闭提醒
+          </button>
+        </div>
+      )}
+
       {/* 主体双栏工作台：左侧供应商列表固定常驻，右侧按开关切换「单厂报价」/「并排比价」 */}
       {treeError ? (
         <div className="rounded-xl border border-red-200 bg-red-50/70 p-10 text-center space-y-3">
@@ -1072,6 +1216,7 @@ const ProjectWorkbench: React.FC = () => {
                     focusFieldId: focus?.focusFieldId,
                     focusTaskId: focus?.focusTaskId,
                     focusQuoteSection: focus?.focusQuoteSection,
+                    focusListChange: focus?.focusListChange,
                     focusStamp: Date.now(),
                     exclusion,
                   })

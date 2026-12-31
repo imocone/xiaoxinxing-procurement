@@ -63,14 +63,14 @@ class TestChangeRequoteAndSourcingBrief(unittest.TestCase):
             "QY-LHF-NMJ-207": 2,
         }
         cfg = {
-            "project_title": "清源多金属矿业",
+            "project_title": "清源多金属选矿厂",
             "sub_line": "1000 t/d 铅锌钨选厂  ·  星源矿业科技有限公司",
             "purchaser": "星源矿业科技有限公司",
             "contact": "张明 13800000001",
             "date_str": "2026 年 12 月 27 日",
             "location_short": "清源项目现场",
-            "supplier_full_name": "中科市中科矿山机器有限责任公司",
-            "supplier_short_name": "中科分离",
+            "supplier_full_name": "华辰重工装备有限公司",
+            "supplier_short_name": "华辰重工",
             "extra_callout_note": "原报价含现场安装费，本次请将主机、钢槽支腿、现场安装费分别列明",
             "rows": [
                 {
@@ -116,6 +116,7 @@ class TestChangeRequoteAndSourcingBrief(unittest.TestCase):
             self.assertIn("已取消，不报", all_text)
             self.assertNotIn("前轮原报 5 项合计", all_text)
             self.assertNotIn("商务联系人", all_text)
+            self.assertNotIn("默认硬编码跨项目名", all_text)
 
             # 校验取消行原报列确实带有删除线
             tbl_diff = d.tables[0]
@@ -160,13 +161,13 @@ class TestChangeRequoteAndSourcingBrief(unittest.TestCase):
             }
         )
         cfg = {
-            "project_title": "清源多金属矿业",
-            "supplier_full_name": "青峰选矿成套有限公司",
-            "supplier_short_name": "青峰矿装",
+            "project_title": "清源多金属选矿厂",
+            "supplier_full_name": "恒远矿山机械股份有限公司",
+            "supplier_short_name": "恒远矿机",
             "rows": rows,
         }
         with tempfile.TemporaryDirectory() as td:
-            out_docx = Path(td) / "qingfeng_change.docx"
+            out_docx = Path(td) / "xinhai_change.docx"
             build_change_requote_docx(cfg, out_docx, list_pages=8, code_to_page=code_map)
             d = docx.Document(str(out_docx))
             tbl_diff = d.tables[0]
@@ -176,23 +177,23 @@ class TestChangeRequoteAndSourcingBrief(unittest.TestCase):
 
     def test_sourcing_brief_docx_builds_cleanly(self):
         cfg = {
-            "title": "清源示范选厂项目 — 需增补厂家的单一供应商设备清单",
+            "title": "清源、云岭选厂项目 — 需增补厂家的单一供应商设备清单",
             "purchaser": "星源矿业科技有限公司",
             "date_str": "2026 年 12 月 27 日",
             "items": [
                 {
                     "category": "高梯度强磁选机",
-                    "spec_summary": "共 3 台：一期 1 台、二期 2 台（2500 型，1.3 T / 1.5 T）",
-                    "existing_supplier": "磁力重工",
+                    "spec_summary": "共 3 台：清源 1 台、云岭 2 台（2500 型，1.3 T / 1.5 T）",
+                    "existing_supplier": "星河磁选装备",
                     "need_count": "再找 1～2 家",
-                    "reference_peers": "示范磁电甲厂、示范磁电乙厂",
+                    "reference_peers": "山东华特磁电、沈阳隆基电磁",
                 },
                 {
                     "category": "快开隔膜压滤机",
-                    "spec_summary": "共 10 台：一期 7 台、二期 3 台",
-                    "existing_supplier": "润泽过滤",
+                    "spec_summary": "共 10 台：清源 7 台、云岭 3 台",
+                    "existing_supplier": "凯瑞环保装备",
                     "need_count": "再找 2 家",
-                    "reference_peers": "示范压滤甲厂、示范压滤乙厂、示范压滤丙厂",
+                    "reference_peers": "示例过滤甲、示例过滤乙、示例过滤丙、示例过滤丁",
                 },
             ],
         }
@@ -205,7 +206,7 @@ class TestChangeRequoteAndSourcingBrief(unittest.TestCase):
                 c.text for t in d.tables for r in t.rows for c in r.cells
             )
             self.assertIn("高梯度强磁选机", all_text)
-            self.assertIn("示范磁电甲厂", all_text)
+            self.assertIn("山东华特磁电", all_text)
             self.assertNotIn("XRT", all_text)
 
 

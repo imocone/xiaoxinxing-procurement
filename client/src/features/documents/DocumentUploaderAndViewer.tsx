@@ -91,7 +91,7 @@ export const QuickDocumentUploader: React.FC<QuickUploadProps> = ({
           bucketId: up.bucketId,
           storagePath: up.filePath,
           fileUrl: up.url,
-          containsPrice: finalPurposes.includes('quote'),
+          containsPrice: Boolean(supplierId) || finalPurposes.includes('quote'),
           uploadRequestId: `up-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         });
         onUploaded(doc, finalPurposes);

@@ -363,7 +363,7 @@ describe('标准化清单隐藏契约 v1、机组与主配角色全链路对齐'
       }
     >('server/modules/project-requirements/items.service.js', 'ItemsService');
     if (ItemsServiceCtor) {
-      const savedCalls: Array<Record<string, unknown>> = [];
+      let capturedSqlPayload: Record<string, unknown> | null = null;
       const fakeDb = {
         select: () => ({
           from: () => ({
@@ -378,6 +378,37 @@ describe('标准化清单隐藏契约 v1、机组与主配角色全链路对齐'
             where: async () => [],
           }),
         }),
+        execute: async (query: { queryChunks?: unknown[] }) => {
+          const extractStr = (c: unknown): string | null => {
+            if (typeof c === 'string') return c;
+            if (c && typeof c === 'object' && 'value' in c && typeof (c as { value?: unknown }).value === 'string') {
+              return (c as { value: string }).value;
+            }
+            return null;
+          };
+          const rawJson = (query?.queryChunks ?? [])
+            .map(extractStr)
+            .find((s): s is string => typeof s === 'string' && s.trim().startsWith('{'));
+          if (rawJson) {
+            capturedSqlPayload = JSON.parse(rawJson) as Record<string, unknown>;
+          }
+          const ops = (capturedSqlPayload?.operations as Array<Record<string, unknown>> | undefined) ?? [];
+          return [
+            {
+              result: {
+                ok: true,
+                replayed: false,
+                createdCount: ops.filter((o) => o.op === 'create').length,
+                modifiedCount: 0,
+                deactivatedCount: 0,
+                unchangedCount: 0,
+                skippedCount: 0,
+                listVersionNo: 1,
+                itemIds: ops.map((_, i) => `id-${i + 1}`),
+              },
+            },
+          ];
+        },
       };
       const fakeAccessGuard = {
         assertProjectAccess: async () => ({
@@ -389,12 +420,6 @@ describe('标准化清单隐藏契约 v1、机组与主配角色全链路对齐'
       };
       const svc = new ItemsServiceCtor(fakeDb, fakeAccessGuard);
       svc.listProjectItems = async () => [];
-      let seq = 0;
-      svc.saveItemRevision = async (_pid, dto) => {
-        seq += 1;
-        savedCalls.push(dto);
-        return { itemId: `id-${seq}`, revisionId: `rev-${seq}`, revisionNo: 1, replayed: false };
-      };
 
       const rows = Array.from({ length: 10 }, (_, i) => ({
         itemCode: `CHAIN-${i + 1}`,
@@ -414,10 +439,18 @@ describe('标准化清单隐藏契约 v1、机组与主配角色全链路对齐'
       assert.equal(out.createdCount, 10);
       assert.equal(out.skippedCount, 0);
       assert.equal(out.itemIds.length, 10);
-      assert.equal(savedCalls[0].assemblyGroup, '测试十层链');
-      assert.equal(savedCalls[0].itemRole, 'main');
-      assert.deepEqual(savedCalls[0].tags, ['分类：浮选设备']);
-      assert.equal(savedCalls[9].itemRole, 'accessory');
+      const ops = (capturedSqlPayload?.operations ?? []) as Array<{
+        op: string;
+        itemCode: string;
+        parentCode: string | null;
+        savePayload: Record<string, unknown>;
+      }>;
+      assert.equal(ops.length, 10);
+      assert.equal(ops[0].savePayload.assemblyGroup, '测试十层链');
+      assert.equal(ops[0].savePayload.itemRole, 'main');
+      assert.deepEqual(ops[0].savePayload.tags, ['分类：浮选设备']);
+      assert.equal(ops[9].savePayload.itemRole, 'accessory');
+      assert.equal(ops[9].parentCode, 'CHAIN-9');
     }
   });
 

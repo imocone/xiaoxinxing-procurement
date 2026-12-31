@@ -6,8 +6,14 @@ import {
   buildListChangeRequoteQuestion,
 } from '@shared/list-change-diff';
 import type { ListChangeImpactItemDto } from '@shared/contracts/sourcing';
-import { reviewCommandSchema } from '../../server/domain/sourcing-validation';
-import { buildRoundRailEntries } from '../../client/src/pages/workbench/rail-state';
+import { groupListChanges, revisionTargets, scopeOptions } from '../../client/src/pages/workbench/list-change-actions';
+import { pickPopupFocusForRisk } from '../../client/src/pages/workbench/comparison-helpers';
+import { indexCoverage } from '../../client/src/pages/workbench/coverage';
+import { listChangeLabel } from '../../client/src/pages/workbench/quote-presentation';
+import type { ReviewTask } from '@shared/review';
+import type { ComparisonColumnView, ComparisonMatrixRow, QuoteLineDto } from '@shared/api.interface';
+import { validateReviewCommandInput, reviewCommandSchema } from '../../server/domain/sourcing-validation';
+import { buildRoundRailEntries, getActiveSentRoundId, getEffectiveExchangeItemKeys } from '../../client/src/pages/workbench/rail-state';
 import type { WorkbenchRoundNodeDto } from '@shared/api.interface';
 
 test('analyzeListImpact 准确区分已取消、硬指标变更（规格/数量/功率）与纯工况文字更新', () => {
@@ -110,31 +116,149 @@ test('analyzeListImpact 准确区分已取消、硬指标变更（规格/数量/
   assert.match(qText, /QY-WKCL-NMJ-W3.*规格型号 直径≥18 m → NZY-21/);
 });
 
-test('0056 迁移与前后端防回归：保持现报支持停用项且重报澄清贯通 listChangeRequote', () => {
-  const sql0056 = readFileSync(
-    'database/migrations/0056_fix_list_change_accept_and_requote_flag.sql',
-    'utf8',
-  );
-  assert.match(sql0056, /inactive_acknowledged/);
-  assert.match(sql0056, /listChangeRequote/);
-  assert.match(sql0056, /scope_gap/);
+const impact = (id: string, extra: Partial<ListChangeImpactItemDto> = {}) => ({
+  projectItemId: id, itemCode: 'EQ-' + id, proposalVersionId: 'S1', changeType: 'modified',
+  currentRevisionId: 'R2', currentRevisionNo: 2, accepted: false, requoteSent: false, ...extra,
+}) as ListChangeImpactItemDto;
 
-  const useAgreementSrc = readFileSync(
-    'client/src/pages/workbench/useAgreement.tsx',
-    'utf8',
+test('0059 单厂报价只保留对照与撤销，右栏按版确认，普通发函不暗改范围', () => {
+  const workbench = (file: string) => readFileSync('client/src/pages/workbench/' + file + '.tsx', 'utf8');
+  const hook = workbench('useAgreement');
+  const desk = workbench('ReviewDesk');
+  const read = workbench('QuoteRead');
+  const diff = workbench('QuoteListChanges');
+  const api = readFileSync('client/src/api/sourcing.ts', 'utf8');
+  const letters = readFileSync('client/src/api/letters.ts', 'utf8');
+  assert.doesNotMatch([hook, desk, read, diff, letters].join('\n'),
+    /ListChangeBanner|整单保持现报|此项保持现报|不是问题\s*·\s*保持现报|syncActiveListScope/);
+  assert.match(hook, /proposalVersionId === version.id/);
+  assert.match(read, /ListChangeDiffCard/);
+  assert.match(read, /ListImpactInlineBadge/);
+  assert.match(diff, /去右侧处理 →/);
+  assert.match(diff, /已认可原报价适用于/);
+  for (const text of ['认可原报价', '不影响下方已有待办', '确认认可', '并入澄清', '已选定', '已在下方待办跟进', '撤销',
+    '本次同时向厂家发出更新后的设备要求']) assert.ok(desk.includes(text), text);
+  assert.match(hook, /revokeListChange/);
+  assert.match(api, /revoke-list-change/);
+  assert.match(desk, /scopeUpdates.length \? \{ scopeUpdates \} : \{\}/);
+  assert.match(letters, /action.action === 'send' && scopeUpdates\?\.length/);
+  const table = workbench('UnifiedComparisonTable');
+  assert.doesNotMatch(table, /旧清单价·待重报/);
+  assert.match(table, /displayLabel = flag.label/);
+});
+
+test('认可及撤销锁定当前方案和各设备修订，禁止空选、跨版本、已发和无目标撤销', () => {
+  const a = impact('A');
+  const inactive = impact('B', { changeType: 'deactivated' });
+  assert.deepEqual(revisionTargets([a, inactive], 'S1'), [
+    { projectItemId: 'A', expectedRevisionId: 'R2' },
+    { projectItemId: 'B', expectedRevisionId: 'inactive_acknowledged' },
+  ]);
+  assert.deepEqual(revisionTargets([impact('A', { accepted: true, acceptedRevisionId: 'R2' })], 'S1', true),
+    [{ projectItemId: 'A', expectedRevisionId: 'R2' }]);
+  assert.throws(() => revisionTargets([], 'S1'));
+  assert.throws(() => revisionTargets([a], 'S2'));
+  assert.throws(() => revisionTargets([impact('A', { requoteSent: true })], 'S1'));
+  assert.throws(() => revisionTargets([impact('A', { accepted: true })], 'S1', true));
+});
+
+test('下方待办仅按清单重报待办归并去重，普通审标待办不隐藏认可入口，整单阻断不默认勾选', () => {
+  const task = (context: object, status = 'open', extra: Partial<ReviewTask> = {}) => ({
+    context: { versionId: 'S1', ...context }, status, refs: [], ...extra,
+  }) as unknown as ReviewTask;
+  const items = [
+    impact('A'),
+    impact('B'),
+    impact('C'),
+    impact('D', { accepted: true }),
+    impact('E', { requoteSent: true }),
+    impact('F'),
+    impact('G'),
+  ];
+  const a = task({ itemIds: ['A'], listChangeRequote: true });
+  const b = task({ lineId: 'line-b', listChangeRequote: true });
+  const f = task({ lineId: 'line-fg', listChangeRequote: true });
+  const g = task({ listChangeRequote: true }, 'open', { itemCodes: ['EQ-G'] });
+  const normalLineTask = task({ lineId: 'line-c', itemIds: ['C'], blocking: true, kind: 'clarify' });
+  const normalCodeTask = task({ blocking: true, kind: 'deviation' }, 'open', { itemCodes: ['EQ-C'] });
+  const tasks = [
+    a,
+    b,
+    f,
+    g,
+    normalLineTask,
+    normalCodeTask,
+    task({ itemIds: ['C'], versionId: 'S2', listChangeRequote: true }),
+    task({ itemIds: ['C'], listChangeRequote: true }, 'resolved'),
+  ];
+  const lines = [
+    { id: 'line-b', itemLinks: [{ projectItemId: 'B' }] },
+    { id: 'line-fg', itemLinks: [], groupItemIds: ['F'] },
+  ] as QuoteLineDto[];
+  const groups = groupListChanges(items, tasks, lines);
+  assert.deepEqual([...groups.covered], [['A', a], ['B', b], ['F', f], ['G', g]]);
+  assert.deepEqual(groups.pending, [items[2]]);
+  assert.deepEqual(groups.suggested, ['C']);
+  assert.deepEqual(groups.accepted, [items[3]]);
+  assert.deepEqual(groupListChanges(items, [...tasks, task({ blocking: true })], lines).suggested, []);
+  const unanchoredRequote = task({ listChangeRequote: true });
+  assert.deepEqual([...groupListChanges([items[2]], [unanchoredRequote], lines).covered], [['C', unanchoredRequote]]);
+  assert.equal(groupListChanges([items[0]], [task({ versionId: 'S2', listChangeRequote: true })]).covered.size, 0);
+  // 比价表点击 REQUIREMENT_CHANGED 标签应定位到清单变更而非普通行待办
+  assert.deepEqual(
+    pickPopupFocusForRisk([normalLineTask], { lineId: 'line-c', flagCode: 'REQUIREMENT_CHANGED' }),
+    { focusLineId: 'line-c', focusListChange: true },
   );
-  const reviewDeskSrc = readFileSync(
-    'client/src/pages/workbench/ReviewDesk.tsx',
-    'utf8',
-  );
-  const quoteReadSrc = readFileSync(
-    'client/src/pages/workbench/QuoteRead.tsx',
-    'utf8',
-  );
-  assert.match(useAgreementSrc, /listChangeRequote:\s*true/);
-  assert.match(reviewDeskSrc, /listChangeRequote:\s*true/);
-  assert.match(quoteReadSrc, /ListChangeDiffCard/);
-  assert.match(quoteReadSrc, /ListImpactInlineBadge/);
+});
+
+test('变更发函只列本厂未发、未认可且有效的设备，不覆盖该厂自定询价数量', () => {
+  const a = impact('A', { awardedToThisSupplier: true });
+  const sent = impact('B', { requoteSent: true });
+  const accepted = impact('C', { accepted: true });
+  const items = [a, sent, accepted, impact('D', { changeType: 'deactivated' }), impact('E')];
+  assert.deepEqual(scopeOptions(items, ['A', 'B', 'C', 'D']), [
+    { code: 'EQ-A', revisionNo: 2, update: { projectItemId: 'A', itemRequirementRevisionId: 'R2' } },
+  ]);
+  assert.deepEqual(scopeOptions(items, []), []);
+  assert.equal(listChangeLabel([accepted, sent, a]), '清单有改');
+  assert.equal(listChangeLabel([accepted, sent]), '已让重报');
+  assert.equal(listChangeLabel([accepted]), '已认可');
+});
+
+test('20 台改 1 台不丢整列，无价按技术供货关系展示，拒报与费用不计入', () => {
+  const rows = Array.from({ length: 22 }, (_, i) => ({
+    projectItemId: String(i), itemCode: 'EQ-' + i,
+    cellsByVersionId: { v1: { requirementChangedSinceScope: i === 0 } },
+  })) as unknown as ComparisonMatrixRow[];
+  const lines = rows.map((row, i) => ({
+    pricingRole: i === 20 ? 'separate_fee' : 'single_item', responseType: i === 21 ? 'not_offered' : 'offered',
+    itemLinks: [{ projectItemId: row.projectItemId, coverageRole: 'supply_primary' }],
+    unitPriceDecimal: null, supplierLineTotalMinor: null,
+  }));
+  const column = { supplierId: 'A', proposalVersionId: 'v1', currentResponse: true, lines } as unknown as ComparisonColumnView;
+  assert.equal(indexCoverage(rows, [column]).count.size, 0);
+  const masked = indexCoverage(rows, [column], false);
+  assert.equal(masked.count.size, 20);
+  assert.equal(masked.count.get('0'), 1);
+  assert.equal(masked.count.has('20'), false);
+  assert.equal(masked.count.has('21'), false);
+  const priced = { ...column, lines: column.lines.map((line) => ({ ...line, supplierLineTotalMinor: '100' })) };
+  assert.deepEqual(indexCoverage(rows, [priced]).count, masked.count);
+  assert.equal(indexCoverage(rows, [{ ...column, currentResponse: false }], false).count.size, 0);
+});
+
+test('逐台重报绑定明确版本和设备，禁止混入整单或重复设备', () => {
+  const versionId = '22222222-2222-4222-8222-222222222222';
+  const id = '33333333-3333-4333-8333-333333333333';
+  const data = { action: 'task', invitationId: '11111111-1111-4111-8111-111111111111', versionId,
+    expectedLockVersion: 1, idempotencyKey: 'requote-test-2', lineId: '', scopeKind: 'supplier', question: '请重报' };
+  const context = { versionId, lineId: '', itemIds: [id], listChangeRequote: true, pins: [] };
+  const parsed = validateReviewCommandInput({ ...data, context });
+  assert.ok(parsed.action === 'task');
+  assert.deepEqual(parsed.context.itemIds, [id]);
+  for (const bad of [{ wholeOffer: true }, { versionId: id }, { itemIds: [id, id] }, { listChangeRequote: false }]) {
+    assert.throws(() => validateReviewCommandInput({ ...data, context: { ...context, ...bad } }));
+  }
 });
 
 test('reviewCommandSchema 完整保留 context.listChangeRequote 标记', () => {
@@ -161,6 +285,24 @@ test('reviewCommandSchema 完整保留 context.listChangeRequote 标记', () => 
   if (parsed.action === 'task') {
     assert.equal(parsed.context.listChangeRequote, true);
   }
+});
+
+test('已选定的当前轮仍能收件换版，只保留各方案最新版，旧轮和淘汰厂不恢复', () => {
+  const current = {
+    locked: true, eventStage: 'active',
+    invitation: { id: 'current', eventKey: 'main', roundNo: 1, currentScopeCorrespondenceId: 'scope2' },
+    versions: [
+      { versionId: 'S1-v1', proposalId: 'S1', isLatest: false },
+      { versionId: 'S1-v2', proposalId: 'S1', isLatest: true },
+      { versionId: 'S2-v1', proposalId: 'S2', isLatest: true },
+    ],
+  } as unknown as WorkbenchRoundNodeDto;
+  const later = { ...current, invitation: { ...current.invitation, roundNo: 2, id: 'later' } };
+  assert.equal(getActiveSentRoundId([current], 'main'), 'current');
+  assert.deepEqual([...getEffectiveExchangeItemKeys([current], current)], ['S1-v2', 'S2-v1']);
+  assert.equal(getEffectiveExchangeItemKeys([current, later], current).size, 0);
+  assert.equal(getEffectiveExchangeItemKeys([current], current, true).size, 0);
+  assert.equal(getActiveSentRoundId([{ ...current, eventStage: 'eliminated' }], 'main'), null);
 });
 
 test('buildRoundRailEntries 对随澄清自动同步的范围快照不产生重复待回，且回新版后归零', () => {

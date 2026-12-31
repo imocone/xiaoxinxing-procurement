@@ -19,6 +19,7 @@ export interface TechReadinessState {
 export interface UnifiedInquiryStateInput {
   isEliminated?: boolean;
   isLocked?: boolean;
+  listChanges?: { pending?: number; sent?: number };
   isSupersededRound?: boolean;
   status: InvitationStatus;
   hasIssuedScope: boolean;
@@ -99,6 +100,19 @@ export function deriveInquiryState(input: UnifiedInquiryStateInput): UnifiedInqu
       needsAction: false,
     };
   }
+  const pending = input.listChanges?.pending ?? 0;
+  const sent = input.listChanges?.sent ?? 0;
+  if ((pending || sent) && !input.isSupersededRound && input.status !== 'declined' && input.status !== 'closed') {
+    const label = pending ? '清单有改' : '已让重报';
+    return {
+      readiness: { ...readiness, noOpenBlockers: false, techReadinessLabel: readiness.docsReady ? '资料齐全（有阻断待办）' : readiness.techReadinessLabel },
+      waitingOn: pending ? 'internal_procurement' : 'supplier',
+      waitingOnLabel: label,
+      stageLabel: label,
+      currentBlocker: [pending && `${pending} 项清单有改`, sent && `${sent} 项已让重报`].filter(Boolean).join('，'),
+      needsAction: true,
+    };
+  }
   if (input.isLocked) {
     return {
       readiness,
@@ -161,6 +175,16 @@ export function deriveInquiryState(input: UnifiedInquiryStateInput): UnifiedInqu
       needsAction: true,
     };
   }
+  if (input.originalStatus === 'held') {
+    return {
+      readiness,
+      waitingOn: 'internal_procurement',
+      waitingOnLabel: '原表待核',
+      stageLabel: '待核报价',
+      currentBlocker: '本轮有报价未核完整原表，暂不能采用',
+      needsAction: true,
+    };
+  }
   if (!input.hasStructuredQuoteForCurrentScope) {
     if (input.hasInboundAttachments) {
       return {
@@ -185,16 +209,6 @@ export function deriveInquiryState(input: UnifiedInquiryStateInput): UnifiedInqu
           : input.hasAnyHistoricalQuote
             ? '询价范围已更新，等待厂家重报'
             : '已发询，等待厂家回复',
-      needsAction: true,
-    };
-  }
-  if (input.originalStatus === 'held') {
-    return {
-      readiness,
-      waitingOn: 'internal_procurement',
-      waitingOnLabel: '原表待核',
-      stageLabel: '待核报价',
-      currentBlocker: '本轮有报价未核完整原表，暂不能采用',
       needsAction: true,
     };
   }

@@ -52,6 +52,7 @@ import {
 } from '@server/domain';
 import {
   validateClarificationActionInput,
+  validateListChangeInput,
   validatePlaceReviewIssueInput,
   validateReviewCommandInput,
   validateSaveLetterTemplatePayload,
@@ -152,10 +153,11 @@ export class SourcingService {
     return (bundle.sheets ?? {}) as import('@shared/review').ComparisonReviews;
   }
 
-  async reviewTasks(pid: string, actor: RequestActor) {
+  async reviewTasks(pid: string, actor: RequestActor, invitationId?: string | null) {
+    const iid = invitationId?.trim() || null;
     const rows = await this.db.execute(sql`
       SELECT v2_resolve_project_access(${pid}::uuid, ${actor.userId}) AS access,
-        v2_qry_review_tasks(${pid}::uuid, null, ${actor.userId}) AS tasks
+        v2_qry_review_tasks(${pid}::uuid, ${iid}::uuid, ${actor.userId}) AS tasks
     `);
     const [row] = rows as unknown as {
       access: RawResolvedAccess;
@@ -174,16 +176,17 @@ export class SourcingService {
     const rows=await this.db.execute(sql`
       SELECT member.access,
         d.contains_price AS contains_price,
+        d.supplier_id AS supplier_id,
         CASE WHEN rp.id IS NULL THEN null ELSE (rp.id::text || ':' || rp.source_sha256 || ':' || md5(rp.pdf_base64)) END AS version_key,
         CASE WHEN rp.id IS NOT NULL AND (rp.id::text || ':' || rp.source_sha256 || ':' || md5(rp.pdf_base64))=${cached?.versionKey??null} THEN null
           ELSE rp.pdf_base64 END AS pdf
       FROM (SELECT v2_resolve_project_access(${pid}::uuid,${actor.userId}) AS access OFFSET 0) member
       LEFT JOIN documents d ON d.id=${doc}::uuid AND d.project_id=${pid}::uuid
       LEFT JOIN review_previews rp ON rp.document_id=d.id AND rp.project_id=d.project_id
-        AND (member.access->>'canViewPrice'='true' OR NOT d.contains_price)
+        AND (member.access->>'canViewPrice'='true' OR (NOT d.contains_price AND d.supplier_id IS NULL))
         AND d.content_sha256 IS NOT NULL AND d.content_sha256=rp.source_sha256`);
-    const row=(rows as unknown as {access:RawResolvedAccess;contains_price:boolean|null;version_key:string|null;pdf:string|null}[])[0];
-    this.accessGuard.assertResolvedAccess(row?.access,{requirePrice: row?.contains_price === true});
+    const row=(rows as unknown as {access:RawResolvedAccess;contains_price:boolean|null;supplier_id:string|null;version_key:string|null;pdf:string|null}[])[0];
+    this.accessGuard.assertResolvedAccess(row?.access,{requirePrice: row?.contains_price === true || Boolean(row?.supplier_id)});
     if(!row?.version_key){
       const stale = this.pageCache.get(doc);
       if (stale) {
@@ -247,10 +250,17 @@ export class SourcingService {
     const data = validateReviewCommandInput(rawData);
     const payload=JSON.stringify({...data,projectId,actorId:actor.userId,actorName:actor.userName,
       payloadHash:computePayloadHash({...data,actorId:actor.userId})});
-    try {
-      const rows=await this.db.execute(sql`SELECT v2_cmd_agreement_review(${payload}::jsonb) AS result`);
-      return (rows as unknown as {result:{id:string}}[])[0].result;
-    } catch(err){return mapPgCommandError(err instanceof Error && err.cause ? err.cause:err)}
+    // 合报行可只选其中一台。与认可命令共用供货集合，不能挂到别的版本或项目。
+    const itemIds = data.action === 'task' ? data.context.itemIds : undefined;
+    const scopeCheck = itemIds ? sql`WHERE (
+      SELECT count(*) FROM v2_version_supply_items(${projectId}::uuid, ${data.versionId}::uuid)
+      WHERE item_id IN (SELECT value::uuid FROM jsonb_array_elements_text(${JSON.stringify(itemIds)}::jsonb))
+    ) = ${itemIds.length}` : sql``;
+    const rows = await this.db.execute(sql`SELECT v2_cmd_agreement_review(${payload}::jsonb) AS result ${scopeCheck}`)
+      .catch((err) => mapPgCommandError(err instanceof Error && err.cause ? err.cause : err));
+    const [row] = rows as unknown as { result: { id: string } }[];
+    if (!row) throw new BadRequestException('请选择本版报价的供货设备');
+    return row.result;
   }
 
   async checkLetterAccess(projectId:string,actor:RequestActor) {
@@ -315,30 +325,34 @@ export class SourcingService {
     dto: AcceptListChangeRequest,
     actor: RequestActor,
   ): Promise<AcceptListChangeResponse> {
+    return this.changeListAcceptance(projectId, invitationId, dto, actor, false);
+  }
+
+  async revokeListChange(
+    projectId: string,
+    invitationId: string,
+    dto: AcceptListChangeRequest,
+    actor: RequestActor,
+  ): Promise<AcceptListChangeResponse> {
+    return this.changeListAcceptance(projectId, invitationId, dto, actor, true);
+  }
+
+  private async changeListAcceptance(
+    projectId: string,
+    invitationId: string,
+    dto: AcceptListChangeRequest,
+    actor: RequestActor,
+    revoke: boolean,
+  ): Promise<AcceptListChangeResponse> {
     await this.accessGuard.assertProjectAccess(projectId, actor, {
       requirePrice: true,
       requireWrite: true,
     });
-    if (!isPlainRecord(dto)) {
-      throw new BadRequestException('保持现报请求体格式不正确');
-    }
-    const proposalVersionId = unwrapValidation(
-      parseRequiredUuid(dto.proposalVersionId, 'proposalVersionId'),
-    );
-    const idempotencyKey = unwrapValidation(
-      parseRequiredString(dto.idempotencyKey, '操作标识 idempotencyKey 不能为空'),
-    );
-    const itemIds =
-      dto.itemIds !== undefined
-        ? unwrapValidation(parseUuidArray(dto.itemIds, 'itemIds'))
-        : undefined;
-    const note = unwrapValidation(parseOptionalTrimmedString(dto.note, '说明'));
+    const { idempotencyKey, ...validated } = validateListChangeInput(dto);
     const body = {
       projectId,
       invitationId,
-      proposalVersionId,
-      ...(itemIds && itemIds.length > 0 ? { itemIds } : {}),
-      ...(note ? { note } : {}),
+      ...validated,
       actorId: actor.userId,
       actorName: actor.userName,
     };
@@ -349,7 +363,9 @@ export class SourcingService {
     };
     try {
       const rows = await this.db.execute(
-        sql`SELECT v2_cmd_accept_list_change(${JSON.stringify(payload)}::jsonb) AS result`,
+        revoke
+          ? sql`SELECT v2_cmd_revoke_list_change_accept(${JSON.stringify(payload)}::jsonb) AS result`
+          : sql`SELECT v2_cmd_accept_list_change(${JSON.stringify(payload)}::jsonb) AS result`,
       );
       const out = (rows as unknown as Array<{ result: AcceptListChangeResponse }>)[0]?.result;
       if (!out || !out.ok) {
@@ -485,96 +501,23 @@ export class SourcingService {
     actor: RequestActor,
   ): Promise<WorkbenchSupplierNodeDto[]> {
     const res = await this.db.execute(
-      sql`SELECT
-        (SELECT jsonb_object_agg(e.invitation_id,e.entries) FROM (
-          SELECT invitation_id,jsonb_agg(jsonb_build_object('id',id,'direction',direction,'channel',channel,
-          'eventType',event_type,'deliveryStatus',delivery_status,'occurredAt',occurred_at,
-          'targetProposalId',target_proposal_id,'basedOnScopeId',based_on_scope_id,
-          'summary',summary,
-          'createdAt',_created_at,'supplementTo',supplement_to,'requestId',request_id) ORDER BY _created_at) entries
-          FROM correspondence WHERE project_id=${projectId}::uuid AND delivery_status IN ('notified','received')
-          -- A supplementary note belongs to the existing request, never a new exchange.
-          AND NOT (direction='internal_note' AND event_type='follow_up' AND request_id IS NOT NULL)
-          GROUP BY invitation_id) e) AS events,
-        (SELECT jsonb_object_agg(i.id,true) FROM rfq_invitations i
-          JOIN rfq_rounds r ON i.round_id=r.id
-          JOIN purchase_awards a ON a.project_id=i.project_id AND a.event_key=r.event_key
-            AND a.supplier_id=i.supplier_id AND a.withdrawn_at IS NULL
-          WHERE i.project_id=${projectId}::uuid) AS locks,
-        (SELECT jsonb_object_agg(a.version_id,'原表待核'::text)
-          FROM agreement_reviews a WHERE a.project_id=${projectId}::uuid AND a.sheet ? 'origins'
-          AND NOT EXISTS(SELECT 1 FROM command_receipts r WHERE r.project_id=a.project_id
-            AND r.command_type='quote_verified' AND r.idempotency_key=a.version_id::text)) AS holds,
-        (SELECT jsonb_object_agg(q.proposal_version_id, true)
-          FROM (
-            SELECT proposal_version_id
-            FROM quote_lines
-            WHERE project_id=${projectId}::uuid
-              AND response_type='offered'
-              AND pricing_role NOT IN ('info_breakdown','included_in_line')
-              AND supplier_line_total_minor IS NULL
-            GROUP BY proposal_version_id
-          ) q) AS incomplete,
-        (SELECT jsonb_object_agg(imp.invitation_id, imp.cnt)
-          FROM (
-            SELECT
-              sp.invitation_id,
-              COUNT(DISTINCT pi.id)::int AS cnt
-            FROM supplier_proposals sp
-            JOIN proposal_versions pv ON pv.id = sp.latest_version_id
-            JOIN quote_lines ql ON ql.proposal_version_id = pv.id AND ql.response_type = 'offered'
-            JOIN quote_line_items qli ON qli.quote_line_id = ql.id AND qli.coverage_role IN ('supply_primary', 'supply_included')
-            JOIN project_items pi ON pi.id = qli.project_item_id AND pi.project_id = sp.project_id
-            LEFT JOIN scope_items si
-              ON si.correspondence_id = pv.based_on_scope_correspondence_id
-             AND si.project_item_id = pi.id
-            WHERE sp.project_id = ${projectId}::uuid
-              AND sp.status = 'active'
-              AND (
-                (pi.status = 'inactive' AND COALESCE(pv.accepted_item_revisions_json ->> pi.id::text, '') <> 'inactive_acknowledged')
-                OR (
-                  pi.status = 'active'
-                  AND pi.current_revision_id IS NOT NULL
-                  AND si.item_requirement_revision_id IS DISTINCT FROM pi.current_revision_id
-                  AND COALESCE(pv.accepted_item_revisions_json ->> pi.id::text, '') IS DISTINCT FROM pi.current_revision_id::text
-                )
-              )
-              AND NOT EXISTS (
-                SELECT 1
-                FROM clarifications cl
-                WHERE cl.project_id = sp.project_id
-                  AND cl.invitation_id = sp.invitation_id
-                  AND cl.status IN ('sent', 'replied_pending_verify')
-                  AND (COALESCE(cl.review_context->>'listChangeRequote', 'false') = 'true' OR cl.issue_type = 'scope_gap')
-              )
-              AND NOT EXISTS (
-                SELECT 1
-                FROM rfq_invitations inv
-                JOIN correspondence sc ON sc.id = inv.current_scope_correspondence_id
-                WHERE inv.id = sp.invitation_id
-                  AND inv.project_id = sp.project_id
-                  AND sc.event_type = 'scope_change'
-                  AND sc.delivery_status = 'notified'
-                  AND sc.id IS DISTINCT FROM pv.based_on_scope_correspondence_id
-                  AND COALESCE(sc.summary, '') NOT LIKE '%同步至当前激活设备清单 V%'
-              )
-            GROUP BY sp.invitation_id
-          ) imp) AS list_impacts,
-        v2_qry_workbench_tree(${projectId}::uuid, ${actor.userId}) AS result`,
+      sql`SELECT v2_qry_workbench_tree(${projectId}::uuid, ${actor.userId}) AS result`,
     );
-    const [index] = res as unknown as {
-      holds?: Record<string, string>;
-      incomplete?: Record<string, boolean>;
-      locks?: Record<string, boolean>;
-      events?: Record<string, WorkbenchRoundNodeDto['events']>;
-      list_impacts?: Record<string, number>;
-    }[];
     const firstRow = (res as unknown as Array<{ result: Record<string, unknown> }>)[0];
     const bundle = firstRow?.result;
     if (!bundle || bundle.notFound) {
       throw new NotFoundException('项目不存在');
     }
     const access = this.accessGuard.assertResolvedAccess(bundle.access as RawResolvedAccess);
+    const index = {
+      holds: (bundle.holds as Record<string, string> | undefined) ?? {},
+      incomplete: (bundle.incomplete as Record<string, boolean> | undefined) ?? {},
+      locks: (bundle.locks as Record<string, boolean> | undefined) ?? {},
+      events: (bundle.events as Record<string, WorkbenchRoundNodeDto['events']> | undefined) ?? {},
+      list_impacts:
+        (bundle.listImpacts as Record<string, { pending?: number; sent?: number }> | undefined) ??
+        {},
+    };
 
     const rawPs = Array.isArray(bundle.projectSuppliers)
       ? (bundle.projectSuppliers as Array<Record<string, unknown>>)
@@ -733,6 +676,9 @@ export class SourcingService {
         deltaMinorFromPrev: null,
         deltaPercentFromPrev: null,
         docCount: Number(v.docCount ?? 0),
+        supplementReceiptIds: Array.isArray(v.supplementReceiptIds)
+          ? (v.supplementReceiptIds as unknown[]).map((x) => String(x)).filter(Boolean)
+          : undefined,
         lineCount: Number(v.lineCount ?? 0),
         quoteDate: v.quoteDate ? String(v.quoteDate) : null,
         createdAt: toIsoString(v.createdAt as string | Date | null),
@@ -839,7 +785,8 @@ export class SourcingService {
           docCount: invDocCount,
           openClarificationCount: openClarByInv.get(inv.id) ?? 0,
           totalClarificationCount: totalClarByInv.get(inv.id) ?? 0,
-          listChangeImpactCount: access.canViewPrice ? Number(index.list_impacts?.[inv.id] ?? 0) : 0,
+          listChangeImpactCount: Number(index.list_impacts?.[inv.id]?.pending ?? 0),
+          listChangeSentCount: Number(index.list_impacts?.[inv.id]?.sent ?? 0),
           hasDraft: hasDraftByInv.get(inv.id) ?? false,
           versions: vers,
           latestIntegrityHold:latestLeaf?.integrityHold,
@@ -853,9 +800,13 @@ export class SourcingService {
 
       const activeLatestRound = [...roundNodes]
         .reverse()
-        .find((r) => r.versions.length > 0);
+        .find((r) => r.versions.length > 0 && r.eventStage !== 'eliminated' && r.invitation.status !== 'declined');
+      const liveRounds = roundNodes.filter(
+        (r) => !r.hasNextRound && r.eventStage !== 'eliminated' && r.invitation.status !== 'closed' && r.invitation.status !== 'declined',
+      );
       const totalOpenClar: number = roundNodes.reduce((s, r) => s + r.openClarificationCount, 0);
-      const totalListImpact: number = roundNodes.reduce((s, r) => s + (r.listChangeImpactCount ?? 0), 0);
+      const totalListImpact: number = liveRounds.reduce((s, r) => s + (r.listChangeImpactCount ?? 0), 0);
+      const totalListSent: number = liveRounds.reduce((s, r) => s + (r.listChangeSentCount ?? 0), 0);
       const allEventsEliminated: boolean =
         distinctEventKeys.length > 0 &&
         distinctEventKeys.every((ek: string) => {
@@ -893,6 +844,7 @@ export class SourcingService {
         totalDocCount: supDocCountMap.get(supId) ?? 0,
         openClarificationCount: totalOpenClar,
         listChangeImpactCount: totalListImpact,
+        listChangeSentCount: totalListSent,
         allEventsEliminated,
       };
     });
@@ -1001,8 +953,24 @@ export class SourcingService {
         occurredAt: c.occurredAt ? toIsoString(c.occurredAt as string | Date) : null,
         channel: c.channel ? String(c.channel) : null,
         actorName: String(c.actorName ?? ''),
-        summary: String(c.summary ?? ''),
-        detailNote: c.detailNote ? String(c.detailNote) : null,
+        summary: access.canViewPrice
+          ? String(c.summary ?? '')
+          : [
+                '初始发询',
+                '范围变更',
+                '新一轮询价',
+                '发出澄清函',
+                '我方提出澄清',
+                '厂家答复',
+                '补充沟通凭证',
+                '停询通知',
+                '撤回本轮询价',
+                '撤回澄清',
+                '清单修订通知',
+              ].includes(String(c.summary ?? ''))
+            ? String(c.summary ?? '')
+            : '往来记录',
+        detailNote: access.canViewPrice && c.detailNote ? String(c.detailNote) : null,
         createdAt: toIsoString(c.createdAt as string | Date | null),
         documentIds: Array.isArray(c.documentIds)
           ? (c.documentIds as unknown[]).map((x) => String(x))
@@ -1704,7 +1672,7 @@ export class SourcingService {
       sql`SELECT v2_check_invitation_writable(${projectId}::uuid, ${invitationId}::uuid) AS writable`,
     )) as unknown as Array<{ writable?: boolean }>;
     if (!writableRows[0]?.writable) {
-      throw new ConflictException('当前询价不可修改（已锁定、已关闭、已淘汰或已有后续轮次）');
+      throw new ConflictException('当前询价不可修改（已关闭、已淘汰或已有后续轮次）');
     }
 
     // Freeze missing revisionIds at draft creation time so later edits don't silently mutate draft intent
@@ -2095,46 +2063,38 @@ export class SourcingService {
     actor: RequestActor,
   ): Promise<Map<string, { params: string[]; aux: string[]; supply: string[]; line: string[] }>> {
     await this.accessGuard.assertProjectAccess(projectId, actor);
-    const rows = (await this.db.execute(sql`
-      SELECT qli.project_item_id,
-             ar.sheet->'fields' AS fields_json,
-             ql.id::text AS line_id,
-             pi.item_code
-      FROM supplier_proposals sp
-      JOIN proposal_versions pv ON pv.id = sp.latest_version_id
-      JOIN agreement_reviews ar ON ar.version_id = pv.id AND ar.project_id = sp.project_id
-      JOIN quote_lines ql ON ql.proposal_version_id = pv.id AND ql.project_id = sp.project_id
-      JOIN quote_line_items qli ON qli.quote_line_id = ql.id
-      JOIN project_items pi ON pi.id = qli.project_item_id
-      WHERE sp.project_id = ${projectId}::uuid
-        AND sp.status = 'active'
-    `)) as unknown as Array<{
-      project_item_id: string;
-      fields_json: unknown;
-      line_id: string;
-      item_code: string;
-    }>;
+    const res = await this.db.execute(
+      sql`SELECT v2_qry_existing_field_labels(${projectId}::uuid, ${actor.userId}) AS rows`,
+    );
+    const rawList = (res as unknown as Array<{ rows?: unknown }>)[0]?.rows;
+    const rows = Array.isArray(rawList)
+      ? (rawList as Array<{
+          projectItemId: string;
+          fields: unknown;
+          lineId: string;
+          itemCode: string;
+        }>)
+      : [];
     const result = new Map<
       string,
       { params: Set<string>; aux: Set<string>; supply: Set<string>; line: Set<string> }
     >();
     for (const r of rows) {
-      if (!Array.isArray(r.fields_json)) continue;
-      let bucket = result.get(r.project_item_id);
-      for (const rawField of r.fields_json) {
+      if (!Array.isArray(r.fields)) continue;
+      let bucket = result.get(r.projectItemId);
+      for (const rawField of r.fields) {
         if (!rawField || typeof rawField !== 'object') continue;
         const f = rawField as Record<string, unknown>;
-        if (f.quoteSection) continue;
         const fLineId = typeof f.lineId === 'string' ? f.lineId : '';
         const fItemCode = typeof f.itemCode === 'string' ? f.itemCode.trim() : '';
-        const matches = fItemCode ? fItemCode === r.item_code : fLineId === r.line_id;
+        const matches = fItemCode ? fItemCode === r.itemCode : fLineId === r.lineId;
         if (!matches) continue;
         const grp = typeof f.group === 'string' ? f.group : '';
         const lbl = typeof f.label === 'string' ? f.label.trim() : '';
         if (!lbl || !['params', 'aux', 'supply', 'line'].includes(grp)) continue;
         if (!bucket) {
           bucket = { params: new Set(), aux: new Set(), supply: new Set(), line: new Set() };
-          result.set(r.project_item_id, bucket);
+          result.set(r.projectItemId, bucket);
         }
         bucket[grp as 'params' | 'aux' | 'supply' | 'line'].add(lbl);
       }
@@ -2166,7 +2126,7 @@ export class SourcingService {
       sql`SELECT v2_check_invitation_writable(${projectId}::uuid, ${invitationId}::uuid) AS writable`,
     )) as unknown as Array<{ writable?: boolean }>;
     if (!writableRows[0]?.writable) {
-      throw new ConflictException('当前询价不可修改（已锁定、已关闭、已淘汰或已有后续轮次）');
+      throw new ConflictException('当前询价不可修改（已关闭、已淘汰或已有后续轮次）');
     }
 
     const patch: Record<string, unknown> = {

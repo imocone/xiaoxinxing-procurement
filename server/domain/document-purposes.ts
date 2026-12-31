@@ -275,8 +275,12 @@ export function validateRegisterDocumentInput(dto: unknown): RegisterDocumentVal
   const hasQuotePurpose: boolean = Boolean(
     validatedLink?.purposes.includes('quote') || validatedLink?.proposalVersionId,
   );
+  const isSupplierDoc: boolean =
+    docScope === 'supplier_qualification' || supplierIdRes.value !== null;
   const containsPrice: boolean =
-    hasQuotePurpose || (typeof rec.containsPrice === 'boolean' ? rec.containsPrice : false);
+    hasQuotePurpose ||
+    isSupplierDoc ||
+    (typeof rec.containsPrice === 'boolean' ? rec.containsPrice : false);
 
   return {
     ok: true,

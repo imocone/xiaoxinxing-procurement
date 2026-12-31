@@ -4,7 +4,13 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { versionEvidence } from '../../server/modules/responses/quote-evidence';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { diffVersions, withChangeAnchors } from '../../shared/version-diff';
+import { diffVersions, listComparableBaseVersions, withChangeAnchors } from '../../shared/version-diff';
+import {
+  isMeaningfulTermValue,
+  isRemarksCoveredByCommercialFields,
+  normEngineeringText,
+} from '../../shared/quote-terms';
+import { buildQuotePreviewSummaryMarkdown } from '../../server/domain/quote-compiler';
 import { formatRecordedVersion, versionSourceHint } from '../../shared/version-format';
 import type {
   ProposalVersionDto as Version,
@@ -45,7 +51,7 @@ function ver(no: number, lines: Line[], overrides: Partial<Version> = {}): Versi
     supplierVersionNo: no,
     entryRevision: 1,
     previousVersionId: no > 1 ? 'v' + (no - 1) : null,
-    coverTotalMinor: '1340500000',
+    coverTotalMinor: '1195250000',
     currency: 'CNY',
     minorUnit: 2,
     taxMode: 'tax_included',
@@ -85,7 +91,7 @@ const link = (documentId: string): Version['documentLinks'][number] => ({
   purposes: [documentId === 'quote' ? 'quote' : 'tech_agreement'],
 });
 
-test('青峰主动补四份参数，原单 1340.50 万不变，筛选沿真实设备树保留主机并排除无关行', () => {
+test('恒远主动补四份参数，原单 1195.25 万不变，筛选沿真实设备树保留主机并排除无关行', () => {
   const codes = ['C1', 'C3', 'W3', 'W4'];
   const all = ['host', ...codes, 'other'];
   const a = ver(
@@ -141,11 +147,11 @@ test('总价、行价精确到分，数量和规格独立变化，新增、删�
   const b = ver(
     2,
     [row('b', 'A', 2, '15000', { quantityNum: '3', supplierSpecText: 'B' }), row('new', 'Y', 1)],
-    { coverTotalMinor: '1313250000' },
+    { coverTotalMinor: '1168000000' },
   );
   const d = compare(a, b);
   assert.equal(d.totalDeltaMinor, '-27250000');
-  assert.equal(d.totalDeltaPct, '-2.03');
+  assert.equal(d.totalDeltaPct, '-2.28');
   assert.equal(d.priceChangedCount, 1);
   assert.equal(d.lineAddedCount, 1);
   assert.equal(d.lineRemovedCount, 1);
@@ -386,4 +392,365 @@ test('清单外另报项在 v2 核减删除后进入 removedLines 并精确统�
   assert.equal(d.lineRemovedCount, 1);
   assert.deepEqual(d.removedLines, [extra]);
   assert.equal(d.totalDeltaMinor, '-105000');
+});
+
+test('条款两源合一：双源同步改动不重复计次、手工转AI同值零变化、冲突明示且不因币种吞税率', () => {
+  // 1) 表头与摘录同时从 30% 改为 40% -> 仅 1 项商务变化
+  const a = ver(1, [], {
+    commercialTerms: { paymentTerms: '预付30%，发货前付清' },
+    snapshotFields: [
+      { ...extract('', '预付30%，发货前付清', '付款方式'), quoteSection: 'commercial' },
+    ],
+  });
+  const b = ver(2, [], {
+    commercialTerms: { paymentTerms: '预付40%，发货前付清' },
+    snapshotFields: [
+      { ...extract('', '预付40%，发货前付清', '付款方式'), quoteSection: 'commercial' },
+    ],
+  });
+  const d1 = compare(a, b);
+  assert.equal(d1.commercialChangedCount, 1);
+  assert.equal(d1.commercialDiffs[0].label, '付款方式');
+
+  // 2) 手工版只有表头 30%，AI 新版补录同样 30% 摘录 -> 实质变化 0 项
+  const manualV1 = ver(1, [], {
+    commercialTerms: { paymentTerms: '预付30%' },
+    snapshotFields: [],
+  });
+  const aiV2 = ver(2, [], {
+    commercialTerms: { paymentTerms: '预付30%' },
+    snapshotFields: [{ ...extract('', '预付30%', '付款方式'), quoteSection: 'commercial' }],
+  });
+  assert.equal(compare(manualV1, aiV2).commercialChangedCount, 0);
+
+  // 3) 同版表头 40% vs 摘录 30% -> 保留 conflict 明示不一致
+  const conflictV2 = ver(2, [], {
+    commercialTerms: { paymentTerms: '预付40%' },
+    snapshotFields: [{ ...extract('', '预付30%', '付款方式'), quoteSection: 'commercial' }],
+  });
+  const dConflict = compare(manualV1, conflictV2);
+  assert.equal(dConflict.commercialChangedCount, 1);
+  assert.ok(dConflict.commercialDiffs[0].conflict);
+  assert.equal(dConflict.commercialDiffs[0].conflict?.headerValue, '预付40%');
+  assert.equal(dConflict.commercialDiffs[0].conflict?.extractValue, '预付30%');
+
+  // 4) 仅有「币种」摘录时，表头税率变化绝不被吞掉
+  const taxOld = ver(1, [], {
+    taxRate: '0.13',
+    snapshotFields: [{ ...extract('', '人民币', '币种'), quoteSection: 'commercial' }],
+  });
+  const taxNew = ver(2, [], {
+    taxRate: '0.09',
+    snapshotFields: [{ ...extract('', '人民币', '币种'), quoteSection: 'commercial' }],
+  });
+  const dTax = compare(taxOld, taxNew);
+  assert.ok(dTax.commercialDiffs.some((t) => t.key === 'comm:tax'));
+
+  // 5) 商务备注已被特殊条款/明确不含覆盖时不重复；未覆盖内容仍保留
+  const commFields = [
+    { label: '特殊条款', value: '浮选机槽体衬胶3 mm、机芯刷棕刚玉3 mm；充气与液位采用电动控制' },
+    { label: '明确不含', value: '浓密机不含钢支腿' },
+  ];
+  assert.equal(
+    isRemarksCoveredByCommercialFields(
+      '备注1：浮选机槽体衬胶3mm，机芯刷棕刚玉3mm，充气及液位为电动控制；备注2：浓密机不含钢支腿。',
+      commFields,
+    ),
+    true,
+  );
+  assert.equal(
+    isRemarksCoveredByCommercialFields('额外赠送备件一套；浓密机不含钢支腿', commFields),
+    false,
+  );
+});
+
+test('技术通用条款与整线工况脱离 commercialDiffs，人工修订工作摘录保留历史发布差异并标出漂移', () => {
+  const a = ver(1, [], {
+    commercialTerms: { paymentTerms: '预付20%' },
+    snapshotFields: [
+      { ...extract('', '预付20%', '付款方式'), quoteSection: 'commercial' },
+      { ...extract('', '船舶漆按 JB/T5000.12', '表面涂装'), quoteSection: 'technical' },
+      { ...extract('', '海拔 500 m', '海拔条件'), group: 'line' },
+    ],
+  });
+  const b = ver(2, [], {
+    commercialTerms: { paymentTerms: '预付30%' },
+    snapshotFields: [{ ...extract('', '预付30%', '付款方式'), quoteSection: 'commercial' }],
+  });
+  const sheets = {
+    v2: {
+      fields: [{ ...extract('', '预付40%', '付款方式'), quoteSection: 'commercial' }],
+    },
+  };
+  const d = diffVersions({ ...source(a, b), sheets })!;
+  assert.equal(d.commercialDiffs.length, 1);
+  assert.equal(d.commercialDiffs[0].current, '预付30%');
+  assert.equal(d.commercialDiffs[0].hasWorkingDrift, true);
+  assert.equal(d.commercialDiffs[0].workingValue, '预付40%');
+  assert.equal(d.technicalTermDiffs.length, 2);
+  assert.deepEqual(
+    d.technicalTermDiffs.map((t) => t.label).sort(),
+    ['海拔条件', '表面涂装'],
+  );
+});
+
+test('换整单 PDF 不污染 57 台未变设备，且精确区分数量驱动合价、留白计价、供货条件与合报拆行', () => {
+  // 1) 换 PDF 内容不变 -> 设备变化 0 行
+  const unchangedLinesOld = Array.from({ length: 10 }, (_, i) =>
+    row(`o-${i}`, `EQ-${i}`, i + 1, '10000', { sourceDocumentId: 'pdf-v1' }),
+  );
+  const unchangedLinesNew = Array.from({ length: 10 }, (_, i) =>
+    row(`n-${i}`, `EQ-${i}`, i + 1, '10000', { sourceDocumentId: 'pdf-v2' }),
+  );
+  const pdfOnly = compare(
+    ver(1, unchangedLinesOld, { documentLinks: [link('pdf-v1')] }),
+    ver(2, unchangedLinesNew, { documentLinks: [link('pdf-v2')] }),
+  );
+  assert.equal(pdfOnly.deviceChangedCount, 0);
+  assert.deepEqual(pdfOnly.changedLineIds, []);
+  assert.equal(pdfOnly.fileChangedCount, 2);
+
+  // 2) 单价不变数量翻倍 -> qty_driven_total，不误算纯调价；刮板变留白 -> became_unpriced；供货条件与覆盖数量变动必检出
+  const a = ver(1, [
+    row('a-qty', 'A1', 1, '10000', { quantityNum: '1', unitPriceDecimal: '100' }),
+    row('a-blank', 'A2', 2, '8000'),
+    row('a-sup', 'A3', 3, '50000', {
+      conditionNote: '含钢支腿',
+      itemLinks: [
+        {
+          id: 'lk1',
+          quoteLineId: 'a-sup',
+          projectItemId: 'A3',
+          itemCode: 'A3',
+          coverageRole: 'supply_primary',
+          offeredQtyRaw: '1台',
+          offeredQtyNum: '1',
+          offeredUnit: '台',
+        },
+      ],
+    }),
+    row('a-grp', '', 4, '100000', { groupItemIds: ['G1', 'G2'], supplierItemName: '浮选合报组' }),
+  ]);
+  const b = ver(2, [
+    row('b-qty', 'A1', 1, '20000', { quantityNum: '2', unitPriceDecimal: '100' }),
+    row('b-blank', 'A2', 2, null as unknown as string, { responseType: 'tech_only' }),
+    row('b-sup', 'A3', 3, '50000', {
+      conditionNote: '不含钢支腿',
+      itemLinks: [
+        {
+          id: 'lk2',
+          quoteLineId: 'b-sup',
+          projectItemId: 'A3',
+          itemCode: 'A3',
+          coverageRole: 'supply_primary',
+          offeredQtyRaw: '2台',
+          offeredQtyNum: '2',
+          offeredUnit: '台',
+        },
+      ],
+    }),
+    row('b-g1', 'G1', 4, '60000'),
+    row('b-g2', 'G2', 5, '40000'),
+  ]);
+  const d = compare(a, b);
+  assert.equal(d.lineDiffsById['b-qty'].pricingChangeKind, 'qty_driven_total');
+  assert.equal(d.priceChangedCount, 0);
+  assert.equal(d.qtyDrivenPriceCount, 1);
+  assert.equal(d.lineDiffsById['b-qty'].quietBadge, '数量有改');
+
+  assert.equal(d.lineDiffsById['b-blank'].pricingChangeKind, 'became_unpriced');
+  assert.equal(d.pricingStatusChangedCount, 1);
+
+  assert.ok(d.lineDiffsById['b-sup'].supplyCondition);
+  assert.ok(d.lineDiffsById['b-sup'].coverageQty);
+  assert.equal(d.lineDiffsById['b-sup'].quietBadge, '供货有改');
+
+  assert.equal(d.lineDiffsById['b-g1'].structureConversion?.kind, 'split_from_group');
+  assert.equal(d.lineDiffsById['b-g1'].structureConversion?.previousTotalMinor, '100000');
+  assert.equal(d.lineDiffsById['b-g1'].structureConversion?.currentTotalMinor, '100000');
+  assert.equal(d.lineRemovedCount, 0);
+  assert.equal(d.lineAddedCount, 0);
+});
+
+test('跨版本沿真实链切换对比（v3 vs v1）：文件按集合差计算、标记范围变动、FieldMark 保留原标签且保护上下标', () => {
+  const v1 = ver(1, [row('l1', 'P2', 1, '73600000', { supplierSpecText: 'XHC106' })], {
+    basedOnScopeCorrespondenceId: 'scope-v1',
+    documentLinks: [link('doc-q1'), link('doc-common')],
+    snapshotFields: [],
+  });
+  const v2 = ver(2, [row('l2', 'P2', 1, '73600000', { supplierSpecText: 'XHC106' })], {
+    previousVersionId: 'v1',
+    basedOnScopeCorrespondenceId: 'scope-v1',
+    documentLinks: [link('doc-q1'), link('doc-common'), link('doc-v2-param')],
+    snapshotFields: [
+      { ...extract('l2', '110 kW', '电机', 'doc-v2-param'), itemCode: 'P2' },
+    ],
+  });
+  const v3 = ver(3, [row('l3', 'P2', 1, '54500000', { supplierSpecText: 'XHC96' })], {
+    previousVersionId: 'v2',
+    basedOnScopeCorrespondenceId: 'scope-v2',
+    documentLinks: [link('doc-q3'), link('doc-common'), link('doc-v2-param')],
+    documentOrigins: [
+      { documentId: 'doc-q3', origin: 'received', fromVersionId: null, sha256: null, correspondenceId: null, purposes: ['quote'] },
+      { documentId: 'doc-common', origin: 'carried', fromVersionId: 'v2', sha256: null, correspondenceId: null, purposes: ['tech_agreement'] },
+      { documentId: 'doc-v2-param', origin: 'carried', fromVersionId: 'v2', sha256: null, correspondenceId: null, purposes: ['tech_agreement'] },
+    ],
+    snapshotFields: [
+      { ...extract('l3', '90 kW', '电机', 'doc-v2-param'), itemCode: 'P2' },
+    ],
+  });
+
+  const chain = listComparableBaseVersions(v3, [v3, v2, v1]);
+  assert.deepEqual(
+    chain.map((c) => c.id),
+    ['v2', 'v1'],
+  );
+
+  // 切到 v3 对比 v1（首报）：v2 补交的 doc-v2-param 必须算作相对 v1 的新增，不能沿用 v3 的 carried
+  const dVsV1 = diffVersions({
+    kind: 'live',
+    canViewPrice: true,
+    versions: [v3, v2, v1],
+    currentVersion: v3,
+    baseVersionId: 'v1',
+  })!;
+  assert.equal(dVsV1.previousVersionNo, 1);
+  assert.equal(dVsV1.isDirectPrevious, false);
+  assert.equal(dVsV1.scopeChangedBetweenVersions, true);
+  assert.deepEqual(
+    dVsV1.documentDiff.received.map((d) => d.documentId).sort(),
+    ['doc-q3', 'doc-v2-param'],
+  );
+  assert.deepEqual(
+    dVsV1.documentDiff.carried.map((d) => d.documentId),
+    ['doc-common'],
+  );
+  // 带 itemCode 的字段仍保留原 label 以防 FieldMark 匹配失效（单设备行同位号不重复加 [P2] 前缀）
+  assert.equal(dVsV1.lineDiffsById.l3.fields[0].label, '电机');
+  assert.equal(dVsV1.lineDiffsById.l3.fields[0].displayLabel, '电机');
+  assert.equal(dVsV1.lineDiffsById.l3.quietBadge, '改型');
+  assert.ok(dVsV1.lineDiffsById.l3.previousSearchText?.includes('XHC106'));
+
+  // 单设备行：v1 未填 itemCode 与 v2 补填本行 itemCode 同值时必须归并配对（防海川重工 M3 14 条假参数变动）
+  const sameParamDifferentItemCode = compare(
+    ver(1, [row('m3-1', 'QY-MKFJ-XLQ-M3', 1, '160000')], {
+      snapshotFields: [extract('m3-1', '磨矿闭路分级 41.67t/h', '设计工况')],
+    }),
+    ver(2, [row('m3-2', 'QY-MKFJ-XLQ-M3', 1, '106000')], {
+      snapshotFields: [
+        { ...extract('m3-2', '磨矿闭路分级 41.67t/h', '设计工况'), itemCode: 'QY-MKFJ-XLQ-M3' },
+      ],
+    }),
+  );
+  assert.equal(sameParamDifferentItemCode.lineDiffsById['m3-2'].fields.length, 0);
+  assert.equal(sameParamDifferentItemCode.paramAddedCount, 0);
+  assert.equal(sameParamDifferentItemCode.paramRemovedCount, 0);
+
+  // 自动从 fields 投影回写到 conditionNote/techNote/supplierRequirements 时，绝不重复产出 supplyCondition 大段文字
+  const projectedFromFields = compare(
+    ver(1, [row('c1-old', 'C1', 1, '680000')], { snapshotFields: [] }),
+    ver(
+      2,
+      [
+        row('c1-new', 'C1', 1, '680000', {
+          conditionNote: '供货范围：含消泡桶、液压站等17项；未列支承钢支腿',
+          techNote: '电机 5.5 kW，Y-132S-4',
+          supplierRequirements: {
+            conditions: '',
+            specs: [{ name: '电机', value: '5.5 kW', sourceType: 'supplier' } as never],
+          },
+        }),
+      ],
+      {
+        snapshotFields: [
+          extract('c1-new', '5.5 kW，Y-132S-4', '电机'),
+          {
+            ...extract('c1-new', '含消泡桶、液压站等17项；未列支承钢支腿', '供货范围'),
+            group: 'supply',
+          },
+        ],
+      },
+    ),
+  );
+  assert.equal(projectedFromFields.lineDiffsById['c1-new'].supplyCondition, undefined);
+  assert.equal(projectedFromFields.lineDiffsById['c1-new'].fields.length, 2);
+
+  // 纯调价平时态 quietBadge 为 null
+  const purePrice = compare(
+    ver(1, [row('p1', 'P4', 1, '63500000', { supplierSpecText: 'XHCS420' })]),
+    ver(2, [row('p2', 'P4', 1, '62000000', { supplierSpecText: 'XHCS420' })]),
+  );
+  assert.equal(purePrice.lineDiffsById.p2.quietBadge, null);
+
+  // NFKC 与占位词防误伤回归
+  assert.notEqual(normEngineeringText('10²'), normEngineeringText('102'));
+  assert.notEqual(normEngineeringText('15 m³'), normEngineeringText('15 m3'));
+  assert.equal(normEngineeringText('零件 Ａ'), normEngineeringText('零件 A'));
+  assert.equal(isMeaningfulTermValue('报价单未写明税率，明确不含运费'), true);
+  assert.equal(isMeaningfulTermValue('报价单未写明'), false);
+});
+
+test('重复键旧行全消失不再静默吞删减，预演核对单准确提示上版变化与表头摘录冲突', () => {
+  const dupGone = compare(
+    ver(1, [row('x1', 'A', 1, '100'), row('x2', 'A', 2, '200')]),
+    ver(2, []),
+  );
+  assert.equal(dupGone.lineRemovedCount, 2);
+
+  const md = buildQuotePreviewSummaryMarkdown({
+    supplierName: '恒远矿机',
+    roundNo: 1,
+    proposalCode: 'S1',
+    supplierVersionNo: 3,
+    entryRevision: 1,
+    dto: {
+      publishMode: 'new_supplier_version',
+      triggerType: 'post_append_rebid',
+      currency: 'CNY',
+      minorUnit: 2,
+      coverTotalMinor: '1175960000',
+      taxMode: 'tax_included',
+      taxRate: null,
+      commercialTerms: { paymentTerms: '预付40%' },
+      lines: [],
+      receipt: {
+        invitationLock: 1,
+        documents: [],
+        origins: [],
+        fields: [
+          {
+            id: 'f-pay',
+            lineNo: 0,
+            group: 'line',
+            quoteSection: 'commercial',
+            label: '付款方式',
+            value: '预付30%',
+            pins: [{ documentId: 'd1', page: 1 }],
+          },
+        ],
+        suggestions: [],
+        issues: [],
+      },
+    },
+    previousVersion: {
+      supplierVersionNo: 2,
+      deliveryTerms: null,
+      validUntil: null,
+      taxMode: 'tax_included',
+      taxRate: null,
+      currency: 'CNY',
+      minorUnit: 2,
+      coverTotalMinor: '1195250000',
+      computedLinesTotalMinor: '1195250000',
+      commercialTerms: { paymentTerms: '预付30%' },
+      commercialConditions: [],
+      snapshotFields: [
+        { ...extract('', '预付30%', '付款方式'), quoteSection: 'commercial' },
+        { ...extract('', '船舶漆涂装', '表面涂装'), quoteSection: 'technical' },
+      ],
+    },
+  });
+  assert.match(md, /表头与摘录一致性提醒/);
+  assert.match(md, /与上一版（v2）核对/);
+  assert.match(md, /表面涂装/);
 });

@@ -393,6 +393,7 @@ export type VersionEvidence = {
   issues?: IssueScope[] | null;
   origins?: Record<string, QuoteOrigin>;
   verified?: boolean;
+  integrityHold?: string | null;
   placement?: Record<string, QuotePlacement>;
 };
 export function attachEvidence(lines:QuoteLineDto[],proof?:VersionEvidence){
@@ -432,5 +433,6 @@ export function attachEvidence(lines:QuoteLineDto[],proof?:VersionEvidence){
   }
   if(orders.size&&(!orders.has(1)||Math.max(...orders)!==orders.size))return '原报价缺行，暂停比价和锁定';
   if(!proof?.verified && proof?.origins)return '历史录入未核完整原表，暂停比价和锁定';
+  if(proof?.integrityHold)return proof.integrityHold;
   return undefined;
 }

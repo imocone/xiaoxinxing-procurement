@@ -200,8 +200,8 @@ export class QuoteMcpTools {
         {
           resolveActiveProposal: (pid, iid, actor) =>
             this.responsesService.resolveActiveProposal(pid, iid, actor),
-          compileSimpleQuoteForMcp: (pid, propId, quoteInput, actor, options) =>
-            this.responsesService.compileSimpleQuoteForMcp(pid, propId, quoteInput, actor, options),
+          compileSimpleQuoteForMcp: (pid, propId, quoteInput, actor) =>
+            this.responsesService.compileSimpleQuoteForMcp(pid, propId, quoteInput, actor),
           publishVersion: (pid, propId, dto, actor, atomicPreview) =>
             this.responsesService.publishVersion(pid, propId, dto, actor, atomicPreview),
           createPreview: (params) => this.operationReceiptsService.createPreview(params),
@@ -236,7 +236,10 @@ export class ReviewMcpTools {
   ): Promise<McpToolResult<typeof ReviewTasksOutput>> {
     return runMcpTool(() =>
       handleReviewTasks(
-        { reviewTasks: (pid, actor) => this.sourcingService.reviewTasks(pid, actor) },
+        {
+          reviewTasks: (pid, actor, iid) =>
+            this.sourcingService.reviewTasks(pid, actor, iid),
+        },
         input,
         ctx,
       ),

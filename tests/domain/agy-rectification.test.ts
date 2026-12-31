@@ -129,7 +129,7 @@ test('1) 合报 groupCodes 指向多工位、不可擅拆或排名、只计一�
   // 博川：7 条与其他工位相关的多工位合报（均不含 W3）
   const hengyangLines: QuoteLineDto[] = [
     makeLine({
-      id: 'hy-g1',
+      id: 'qy-g1',
       proposalVersionId: 'ver-hy',
       lineNo: 1,
       supplierItemName: '搅拌槽合报',
@@ -140,7 +140,7 @@ test('1) 合报 groupCodes 指向多工位、不可擅拆或排名、只计一�
     }),
     ...Array.from({ length: 6 }, (_, i) =>
       makeLine({
-        id: `hy-g${i + 2}`,
+        id: `qy-g${i + 2}`,
         proposalVersionId: 'ver-hy',
         lineNo: i + 2,
         supplierItemName: `博川无关合报${i + 2}`,
@@ -226,7 +226,7 @@ test('1) 合报 groupCodes 指向多工位、不可擅拆或排名、只计一�
     targetItems: [itemA61, itemA62],
     columns: [hyCol, peerCol],
     columnMetaByVersionId: { 'ver-hy': metaAll, 'ver-peer': metaAll },
-    selectedLines: [{ quoteLineId: 'hy-g1' }],
+    selectedLines: [{ quoteLineId: 'qy-g1' }],
     comparisonCurrency: 'CNY',
     minorUnit: 2,
     exchangeRates: [],
@@ -252,7 +252,7 @@ test('1) 合报 groupCodes 指向多工位、不可擅拆或排名、只计一�
     targetItems: [itemA61],
     columns: [hyCol],
     columnMetaByVersionId: { 'ver-hy': metaAll },
-    selectedLines: [{ quoteLineId: 'hy-g1' }],
+    selectedLines: [{ quoteLineId: 'qy-g1' }],
     comparisonCurrency: 'CNY',
     minorUnit: 2,
     exchangeRates: [],

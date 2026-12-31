@@ -255,6 +255,7 @@ export interface ComparisonPopupFocusTarget {
   focusFieldId?: string;
   focusTaskId?: string;
   focusQuoteSection?: 'commercial' | 'technical';
+  focusListChange?: boolean;
 }
 
 /** 唯一真源：比价表红/黄/灰风险标签按钮样式（实时比价与指定版比价共用） */
@@ -390,6 +391,9 @@ export function pickPopupFocusForRisk(
   };
 
   if (opts.flagCode) {
+    if (opts.flagCode === 'REQUIREMENT_CHANGED') {
+      return { focusLineId: opts.lineId, focusListChange: true };
+    }
     if (WHOLE_TECH_FLAG_CODES.has(opts.flagCode)) {
       return pickWhole('technical', opts.flagCode === 'TECH_REVIEW_FAILED');
     }

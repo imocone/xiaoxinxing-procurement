@@ -110,13 +110,16 @@ test('validateDocumentPurposesWrite & validateRegisterDocumentInput reject malfo
     assert.equal(okQuote.value.link?.correspondenceId, VALID_UUID);
   }
 
-  // Valid supplier qualification
+  // Valid supplier qualification forces containsPrice=true
   const okQual = validateRegisterDocumentInput({
     docScope: 'supplier_qualification',
     supplierId: VALID_UUID,
     fileName: 'ISO9001.pdf',
   });
   assert.equal(okQual.ok, true);
+  if (okQual.ok) {
+    assert.equal(okQual.value.containsPrice, true);
+  }
 
   // Non-string fields, non-integer/overflow fileSize, and invalid boolean/enum values MUST fail cleanly with 400!
   for (const badField of [
@@ -193,7 +196,7 @@ test('UUID validation helpers enforce standard UUID format and harden optional q
   assert.match(pipeSrc, /class ParseOptionalUuidQueryPipe[\s\S]*?throw new BadRequestException/);
 });
 
-test('Phase 6 controller & service guardrails: 88 UUID path params protected, exact 1 eventKey excluded, zero duplicate parsers', () => {
+test('Phase 6 controller & service guardrails: 92 UUID path params protected, exact 1 eventKey excluded, zero duplicate parsers', () => {
   const controllerFiles = [
     'server/modules/sourcing/sourcing.controller.ts',
     'server/modules/project-requirements/project-requirements.controller.ts',
@@ -245,7 +248,7 @@ test('Phase 6 controller & service guardrails: 88 UUID path params protected, ex
       }
     }
   }
-  assert.equal(validatedUuidParamCount, 88, 'All 88 UUID path params across 6 controllers must be piped');
+  assert.equal(validatedUuidParamCount, 92, 'All 92 UUID path params across 6 controllers must be piped');
   assert.equal(eventKeyCount, 1, 'Exactly 1 business-string @Param("eventKey") must remain unpiped');
 
   // Optional invitationId query params must use ParseOptionalUuidQueryPipe.

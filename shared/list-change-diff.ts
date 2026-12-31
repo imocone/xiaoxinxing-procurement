@@ -26,40 +26,19 @@ const extractPowerAndExtraSpecs = (specs: ItemSpecParam[] | null | undefined): {
   extraSpecs: ItemSpecParam[];
 } => {
   const list = specs ?? [];
-  let unitPower: string | null = null;
-  let totalPower: string | null = null;
-  let powerNote: string | null = null;
+  const power: string[] = [];
   const extraSpecs: ItemSpecParam[] = [];
-
   for (const s of list) {
-    const n = s.name.trim();
-    const v = s.value.trim();
-    if (s.section) {
-      extraSpecs.push(s);
-      continue;
-    }
-    if (!v || n === '规格型号') continue;
-    if (n === '单机功率' || n === '装机功率') {
-      unitPower = formatSpecText({ ...s, unit: s.unit || 'kW' });
-    } else if (n === '总功率') {
-      totalPower = formatSpecText({ ...s, unit: s.unit || 'kW' });
-    } else if (n === '功率说明') {
-      powerNote = cleanInline(v) || null;
-    } else {
+    const n = cleanInline(s.name);
+    if (!cleanInline(s.value)) continue;
+    if (['单机功率', '装机功率', '总功率', '功率说明', '功率'].includes(n)) {
+      const value = n === '功率说明' ? cleanInline(s.value) : formatSpecText({ ...s, unit: s.unit || 'kW' });
+      power.push(n === '总功率' ? '总 ' + value : value);
+    } else if (s.section || n !== '规格型号') {
       extraSpecs.push(s);
     }
   }
-
-  let powerText: string | null = null;
-  if (unitPower && totalPower && unitPower !== totalPower) {
-    powerText = `单机 ${unitPower} · 总 ${totalPower}`;
-  } else if (unitPower) {
-    powerText = unitPower;
-  } else if (totalPower) {
-    powerText = `总 ${totalPower}`;
-  } else if (powerNote) {
-    powerText = powerNote;
-  }
+  const powerText = power.join(' · ') || null;
 
   return { powerText, extraSpecs };
 };
@@ -105,9 +84,10 @@ export function analyzeListImpact(item: ListChangeImpactItemDto): AnalyzedListIm
   const newModel = isDeactivated ? '' : cleanInline(item.newModelSpec);
   const modelChanged = !isDeactivated && oldModel !== newModel;
 
-  const oldQty = cleanInline(item.oldQuantity);
-  const newQty = isDeactivated ? '' : cleanInline(item.newQuantity);
-  const qtyChanged = !isDeactivated && oldQty !== newQty;
+  const inquiryChanged = (item.oldInquiryQuantity ?? null) !== (item.newInquiryQuantity ?? null);
+  const oldQty = cleanInline(inquiryChanged ? item.oldInquiryQuantity ?? item.oldQuantity : item.oldQuantity);
+  const newQty = isDeactivated ? '' : cleanInline(inquiryChanged ? item.newInquiryQuantity ?? item.newQuantity : item.newQuantity);
+  const qtyChanged = !isDeactivated && (inquiryChanged || oldQty !== newQty);
 
   const oldSpecInfo = extractPowerAndExtraSpecs(item.oldSpecs);
   const newSpecInfo = isDeactivated
@@ -121,20 +101,22 @@ export function analyzeListImpact(item: ListChangeImpactItemDto): AnalyzedListIm
   const newConditions = isDeactivated ? '' : cleanMultiline(item.newOperatingConditions);
   const conditionsChanged = !isDeactivated && oldConditions !== newConditions;
 
-  const oldMap = new Map<string, string>();
-  for (const s of oldSpecInfo.extraSpecs) {
-    const label = cleanInline(s.name);
-    const val = formatSpecText(s);
-    if (!label || !val) continue;
-    oldMap.set(label, oldMap.has(label) ? `${oldMap.get(label)}\n${val}` : val);
-  }
-  const newMap = new Map<string, string>();
-  for (const s of newSpecInfo.extraSpecs) {
-    const label = cleanInline(s.name);
-    const val = formatSpecText(s);
-    if (!label || !val) continue;
-    newMap.set(label, newMap.has(label) ? `${newMap.get(label)}\n${val}` : val);
-  }
+  const groupSpecs = (specs: ItemSpecParam[]) => {
+    const map = new Map<string, string>();
+    const counts = new Map<string, number>();
+    for (const spec of specs) {
+      const name = cleanInline(spec.name);
+      const value = formatSpecText(spec);
+      if (!name || !value) continue;
+      const key = spec.section ? `${spec.section} · ${name}` : name;
+      const occurrence = (counts.get(key) ?? 0) + 1;
+      counts.set(key, occurrence);
+      map.set(occurrence === 1 ? key : `${key}（${occurrence}）`, value);
+    }
+    return map;
+  };
+  const oldMap = groupSpecs(oldSpecInfo.extraSpecs);
+  const newMap = groupSpecs(newSpecInfo.extraSpecs);
 
   const allLabels = Array.from(new Set([...oldMap.keys(), ...newMap.keys()]));
   const changedSpecRows: ListImpactSpecDiffRow[] = [];

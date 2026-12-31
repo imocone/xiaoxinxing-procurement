@@ -15,6 +15,7 @@ export interface CurrentUserAccessDto {
   hasAnyProject: boolean;
   canCreateProject: boolean;
   canMaintainSuppliers: boolean;
+  canViewSupplierDocs?: boolean;
 }
 
 /** 项目成员行（GET /api/projects/:projectId/members） */

@@ -275,7 +275,7 @@ export class OperationReceiptsService {
         SELECT 'document_upload'::text AS command_type,
                d.upload_request_id::text AS idempotency_key,
                COALESCE(d.content_sha256, '')::text AS payload_hash,
-               jsonb_build_object('documentId', d.id, 'fileName', d.file_name, 'containsPrice', d.contains_price) AS response_json,
+               jsonb_build_object('documentId', d.id, 'fileName', d.file_name, 'containsPrice', d.contains_price, 'supplierId', d.supplier_id) AS response_json,
                d._created_at, d._updated_at
         FROM documents d
         WHERE d.project_id = ${params.projectId}::uuid AND d.upload_request_id = ${effectiveKey}
@@ -292,7 +292,8 @@ export class OperationReceiptsService {
         }
         if (br.command_type === 'document_upload' && !access.canViewPrice) {
           const containsPrice = Boolean(br.response_json?.containsPrice);
-          if (containsPrice) continue;
+          const hasSupplier = Boolean(br.response_json?.supplierId);
+          if (containsPrice || hasSupplier) continue;
         }
         const k = `${br.command_type}:${br.idempotency_key}`;
         if (!seenKeys.has(k)) {

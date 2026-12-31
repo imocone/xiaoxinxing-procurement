@@ -60,7 +60,7 @@ const LEVEL_OPTIONS: Array<{ value: AssignableLevel; label: string; shortLabel: 
     value: 'viewer_no_price',
     label: '仅查看 · 不看价格',
     shortLabel: '仅查看 · 不含价',
-    hint: '只读清单、技术与对比，屏蔽全部价格与含价文件',
+    hint: '只读清单、技术与对比，屏蔽全部价格与供应商文件',
   },
 ];
 
@@ -273,7 +273,13 @@ export const UserAccessDialog: React.FC<UserAccessDialogProps> = ({
   };
 
   const clearAllProjects = () => {
-    setGrantsDraft({});
+    setGrantsDraft((prev) => {
+      const next: Record<string, AssignableLevel> = {};
+      for (const pid of ownerLockedProjects) {
+        if (pid in prev) next[pid] = prev[pid];
+      }
+      return next;
+    });
   };
 
   const applyLevelToSelected = (level: AssignableLevel) => {

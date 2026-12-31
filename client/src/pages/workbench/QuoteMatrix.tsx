@@ -181,8 +181,8 @@ export function CoverageTable({
     [data],
   );
   const { vendors, count: projectCount } = useMemo(
-    () => indexCoverage(rows, data.columns),
-    [rows, data.columns],
+    () => indexCoverage(rows, data.columns, canViewPrice),
+    [rows, data.columns, canViewPrice],
   );
 
   const [locking, setLocking] = useState(Boolean(lockTarget));
@@ -638,6 +638,7 @@ export function CoverageTable({
             : selected.flatMap((v) => v.columns)
         }
         items={items.filter((i) => lockTarget || effectiveLockIds.includes(i.id))}
+        allItems={items}
         close={() => {
           setLocking(false);
           setLockItemIds(null);
@@ -1612,6 +1613,7 @@ export function CoverageTable({
                 }
                 const panMembersByAg = new Map<string, ComparisonMatrixRow[]>();
                 for (const r of rows) {
+                  if (r.inactive) continue;
                   const ag = (r.assemblyGroup ?? '').trim();
                   if (ag) {
                     const list = panMembersByAg.get(ag) ?? [];
@@ -1628,42 +1630,67 @@ export function CoverageTable({
                   const showPanAg = Boolean(agName) && !renderedPanAg.has(agName);
                   if (showPanAg) renderedPanAg.add(agName);
                   const agMembers = showPanAg ? (panMembersByAg.get(agName) ?? []) : [];
-                  const panAgSums = new Map<string, ReturnType<typeof summarizeComparisonColumn>>();
+                  const panAgSums = new Map<
+                    string,
+                    { summary: ReturnType<typeof summarizeComparisonColumn>; col: ComparisonColumnView }
+                  >();
                   let panMinAmt: bigint | null = null;
                   const panLowestVendorIds = new Set<string>();
                   if (showPanAg && agMembers.length > 0) {
                     const currencies = new Set<string>();
-                    const cands: Array<{ vendorId: string; amt: bigint }> = [];
+                    const cands: Array<{ vendorId: string; supplierId: string; amt: bigint }> = [];
                     for (const vendor of selected) {
-                      if (vendor.columns.length !== 1) continue;
-                      const col = vendor.columns[0];
-                      const s = summarizeComparisonColumn(
-                        col,
-                        agMembers,
-                        rows,
-                        panoramaReviews.data?.[col.proposalVersionId]?.origins,
-                      );
-                      panAgSums.set(vendor.id, s);
-                      if (
-                        s &&
-                        !s.hold &&
-                        s.coveredCount === s.totalCount &&
-                        s.quantityShortCount === 0 &&
-                        s.amountMinor != null
-                      ) {
-                        try {
-                          const amt = BigInt(s.amountMinor);
-                          if (amt > 0n) {
-                            currencies.add(col.currency);
-                            cands.push({ vendorId: vendor.id, amt });
-                            if (panMinAmt === null || amt < panMinAmt) panMinAmt = amt;
+                      let bestDisplay:
+                        | { summary: ReturnType<typeof summarizeComparisonColumn>; col: ComparisonColumnView }
+                        | undefined;
+                      let bestEligible: { amt: bigint; currency: string; col: ComparisonColumnView; summary: ReturnType<typeof summarizeComparisonColumn> } | undefined;
+                      for (const col of vendor.columns) {
+                        const s = summarizeComparisonColumn(
+                          col,
+                          agMembers,
+                          rows,
+                          panoramaReviews.data?.[col.proposalVersionId]?.origins,
+                        );
+                        if (
+                          !bestDisplay ||
+                          (s?.coveredCount ?? 0) > (bestDisplay.summary?.coveredCount ?? 0)
+                        ) {
+                          bestDisplay = { summary: s, col };
+                        }
+                        if (
+                          s &&
+                          !s.hold &&
+                          s.coveredCount === s.totalCount &&
+                          s.quantityShortCount === 0 &&
+                          s.amountMinor != null
+                        ) {
+                          try {
+                            const amt = BigInt(s.amountMinor);
+                            if (amt > 0n && (!bestEligible || amt < bestEligible.amt)) {
+                              bestEligible = { amt, currency: col.currency, col, summary: s };
+                            }
+                          } catch {
+                            // ignore
                           }
-                        } catch {
-                          // ignore
                         }
                       }
+                      if (bestEligible) {
+                        panAgSums.set(vendor.id, { summary: bestEligible.summary, col: bestEligible.col });
+                        currencies.add(bestEligible.currency);
+                        cands.push({
+                          vendorId: vendor.id,
+                          supplierId: (bestEligible.col.supplierId ?? vendor.id).trim(),
+                          amt: bestEligible.amt,
+                        });
+                        if (panMinAmt === null || bestEligible.amt < panMinAmt) {
+                          panMinAmt = bestEligible.amt;
+                        }
+                      } else if (bestDisplay) {
+                        panAgSums.set(vendor.id, bestDisplay);
+                      }
                     }
-                    if (currencies.size === 1 && panMinAmt !== null) {
+                    const distinctSuppliers = new Set(cands.map((c) => c.supplierId).filter(Boolean));
+                    if (currencies.size === 1 && panMinAmt !== null && distinctSuppliers.size >= 2) {
                       for (const c of cands) {
                         if (c.amt === panMinAmt) panLowestVendorIds.add(c.vendorId);
                       }
@@ -1687,8 +1714,9 @@ export function CoverageTable({
                             </div>
                           </td>
                           {selected.map((vendor) => {
-                            const s = panAgSums.get(vendor.id);
-                            const col = vendor.columns[0];
+                            const entry = panAgSums.get(vendor.id);
+                            const s = entry?.summary;
+                            const col = entry?.col ?? vendor.columns[0];
                             const isLow = canViewPrice && panLowestVendorIds.has(vendor.id);
                             const txt = !canViewPrice
                               ? !s || s.coveredCount === 0
@@ -1696,16 +1724,19 @@ export function CoverageTable({
                                 : s.coveredCount === s.totalCount
                                   ? `齐套 ${s.coveredCount}/${s.totalCount}`
                                   : `覆 ${s.coveredCount}/${s.totalCount}`
-                              : vendor.columns.length > 1
-                                ? `${vendor.columns.length} 份`
-                                : !s || s.coveredCount === 0
-                                  ? '—'
-                                  : s.hold
-                                    ? '待核'
-                                    : s.amountMinor != null
-                                      ? compactMoney(s.amountMinor, col)
+                              : !s || s.coveredCount === 0
+                                ? '—'
+                                : s.hold
+                                  ? '待核'
+                                  : s.amountMinor != null
+                                    ? compactMoney(s.amountMinor, col)
+                                    : vendor.columns.length > 1
+                                      ? `${vendor.columns.length} 份`
                                       : '待核价';
                             const subParts = [
+                              canViewPrice && vendor.columns.length > 1 && s && s.amountMinor != null
+                                ? `${vendor.columns.length} 份中最低`
+                                : '',
                               s && s.coveredCount > 0 && s.coveredCount < s.totalCount
                                 ? `缺${s.totalCount - s.coveredCount}项`
                                 : s && s.quantityShortCount > 0

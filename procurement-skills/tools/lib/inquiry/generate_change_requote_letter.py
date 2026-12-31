@@ -192,9 +192,9 @@ def build_change_requote_docx(
     code_to_page: dict[str, int],
 ) -> list[dict[str, Any]]:
     """根据配置 JSON 生成纯中性灰度 M 样式《设备采购询价变更及重新报价函》正文 DOCX。"""
-    project_title = str(config.get("project_title") or config.get("project_short") or "选厂项目").strip()
-    purchaser = str(config.get("purchaser") or "星源矿业科技有限公司").strip()
-    contact = clean_contact_value(str(config.get("contact") or "张明 13800000001"))
+    project_title = str(config.get("project_title") or config.get("project_short") or "设备采购项目").strip()
+    purchaser = str(config.get("purchaser") or "采购单位").strip()
+    contact = clean_contact_value(str(config.get("contact") or ""))
     date_str = str(config.get("date_str") or _default_date_cn()).strip()
     reply_days = int(config.get("reply_days") or 3)
     location_short = str(config.get("location_short") or f"{project_title}项目现场").strip()
@@ -328,7 +328,7 @@ def build_change_requote_docx(
     callout_text = str(config.get("callout_text") or "").strip() or (
         f"各设备完整参数、工况与供货范围见本函后附《设备清单及技术参数》（附件共 {list_pages} 页，另附 Excel 表），"
         f"请按上表最右栏编号和页码逐项核对后重新报价。原报价已含的供货及服务范围如有减少须逐项说明{extra_clause}；"
-        "清单内其他贵司自产设备亦可一并选报，新增选报项请另行汇总，不混总。"
+        "清单内其他贵司自产设备亦可一并选报。"
     )
     add_callout_box(
         doc,
@@ -351,11 +351,7 @@ def build_change_requote_docx(
         bold_substr=reply_deadline,
     )
 
-    multi_project_clause = str(
-        config.get("multi_project_note")
-        if config.get("multi_project_note") is not None
-        else "若同时参与我司多个项目，请分别出具报价书与技术协议，分别汇总，不合并报价。"
-    ).strip()
+    multi_project_clause = str(config.get("multi_project_note") or "").strip()
     qual_text = "已提交且在有效期内的营业执照及资质无需重交；法定代表人授权委托书须覆盖本项目。"
     if multi_project_clause:
         qual_text += multi_project_clause

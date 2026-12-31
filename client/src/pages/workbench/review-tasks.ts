@@ -386,6 +386,53 @@ export function taskOperatorSummary(
   };
 }
 
+export interface TaskInlineDetails {
+  requirement?: string;
+  response?: string;
+  impact?: string;
+  guidance?: string;
+  fallbackDetail?: string;
+}
+
+/**
+ * 报价单行内展开时的简洁结构化详情：直接展示我方要求、厂家原报、影响与建议处置，
+ * 避免用户为看核心对比再去跳转右侧待办栏。
+ */
+export function taskInlineDetails(
+  task: Pick<ReviewTask, 'context' | 'question' | 'scopeKind'> & { guidance?: string | null },
+  headline?: string,
+): TaskInlineDetails {
+  const normHead = (headline ?? taskIssueText(task)).replace(/\s+/g, '');
+  const ctx = task.context;
+  const guidance = stripInternalPrefix(ctx?.guidance ?? task.guidance ?? '');
+
+  if (hasStructuredContext(task)) {
+    const requirement = stripInternalPrefix(ctx?.requirement ?? '');
+    const response = stripInternalPrefix(ctx?.response ?? '');
+    const rawImpact = stripInternalPrefix(ctx?.impact ?? '');
+    const impact =
+      rawImpact &&
+      rawImpact.replace(/\s+/g, '') !== normHead &&
+      (!guidance ||
+        (guidance.replace(/\s+/g, '') !== rawImpact.replace(/\s+/g, '') &&
+          !guidance.includes(rawImpact)))
+        ? rawImpact
+        : '';
+    return {
+      ...(requirement ? { requirement } : {}),
+      ...(response ? { response } : {}),
+      ...(impact ? { impact } : {}),
+      ...(guidance ? { guidance } : {}),
+    };
+  }
+
+  const { detail } = taskOperatorSummary(task, headline);
+  return {
+    ...(detail ? { fallbackDetail: detail } : {}),
+    ...(guidance ? { guidance } : {}),
+  };
+}
+
 // Keep clear authored titles verbatim; only clarify legacy vague titles when response is concise.
 export function taskIssueText(task: Pick<ReviewTask, 'context' | 'question'>): string {
   const title = taskTitleText(task);
@@ -542,6 +589,96 @@ export function getTaskLineIds(task: Pick<ReviewTask, 'context'>): string[] {
     if (id) out.add(id);
   }
   return Array.from(out);
+}
+
+function raisedOnVersionIds(task: Pick<ReviewTask, 'refs'>): string[] {
+  return (task.refs ?? [])
+    .filter((r) => r.refRole === 'raised_on_version' && Boolean(r.proposalVersionId))
+    .map((r) => r.proposalVersionId as string);
+}
+
+/**
+ * Determine whether a task belongs to the viewed version (or active versions in scope view).
+ * - Active version view (`!historical` + `versionId`): strictly shows tasks belonging to this active version
+ *   or unscoped invitation-level tasks (no version anchor). Superseded tasks from older versions are excluded.
+ * - Historical version view (`historical` + `versionId`): shows all deviations/clarifications that existed
+ *   on that historical version (either anchored directly to it or recorded via `raised_on_version`), read-only.
+ * - Scope view (`!versionId`): shows only active-version or unscoped tasks.
+ */
+export function taskBelongsToVersion(
+  task: Pick<ReviewTask, 'context' | 'refs'>,
+  versionId: string,
+  opts: { historical: boolean; activeVersionIds?: ReadonlySet<string> },
+): boolean {
+  const ctxVersionId = task.context?.versionId?.trim() || '';
+  const refVerIds = raisedOnVersionIds(task);
+
+  if (!versionId) {
+    if (ctxVersionId) {
+      return opts.activeVersionIds ? opts.activeVersionIds.has(ctxVersionId) : true;
+    }
+    if (refVerIds.length > 0 && opts.activeVersionIds) {
+      return refVerIds.some((id) => opts.activeVersionIds!.has(id));
+    }
+    return true;
+  }
+
+  if (opts.historical) {
+    if (ctxVersionId === versionId) return true;
+    if (refVerIds.includes(versionId)) return true;
+    return false;
+  }
+
+  // Active version view
+  if (ctxVersionId) {
+    return ctxVersionId === versionId;
+  }
+  if (refVerIds.length > 0) {
+    return refVerIds.includes(versionId);
+  }
+  return true;
+}
+
+/**
+ * When inspecting a historical version (`historical === true`), restore the version-specific
+ * context/question/status snapshot from `context.history` if the task was later carried into a newer version.
+ */
+export function projectTaskForVersion(
+  task: ReviewTask,
+  versionId: string,
+  historical: boolean,
+): ReviewTask {
+  if (!historical || !versionId || !task.context || task.context.versionId === versionId) {
+    return task;
+  }
+  const hist = task.context.history;
+  if (!Array.isArray(hist) || hist.length === 0) return task;
+  for (let i = hist.length - 1; i >= 0; i -= 1) {
+    const snap = hist[i];
+    if (snap && snap.versionId === versionId) {
+      const { question: snapQ, status: snapStatus, ...snapCtx } = snap;
+      const validStatus =
+        snapStatus === 'open' ||
+        snapStatus === 'sent' ||
+        snapStatus === 'replied_pending_verify' ||
+        snapStatus === 'resolved' ||
+        snapStatus === 'accepted_deviation'
+          ? snapStatus
+          : task.status;
+      return {
+        ...task,
+        question: snapQ?.trim() ? snapQ : task.question,
+        status: validStatus,
+        context: {
+          ...task.context,
+          ...snapCtx,
+          versionId,
+          pins: snapCtx.pins ?? task.context.pins,
+        },
+      };
+    }
+  }
+  return task;
 }
 
 export function taskMatchesQuoteLine(

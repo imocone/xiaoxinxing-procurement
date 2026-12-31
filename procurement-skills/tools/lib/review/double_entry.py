@@ -346,27 +346,30 @@ def build_original_register(folder: str | Path, source: str | Path, document_id:
     cap = accepted(folder, source)
     scale = D(10000) if cap["unit"] == "万元" else D(1)
     minor_factor = D(10) ** cap["minorUnit"]
-    info = amount_detail(cap)
 
     rows_out: list[dict[str, Any]] = []
-    seg_order: list[str] = []
-    seg_counts: dict[str, dict[str, int]] = {}
+    segments: list[dict[str, Any]] = []
+    add_minor_sum = 0
 
     for order, r in enumerate(cap["rows"], 1):
         location, prefix = _format_location(r["location"])
-        if prefix not in seg_counts:
-            seg_order.append(prefix)
-            seg_counts[prefix] = {"count": 0, "zeroCount": 0}
-        seg_counts[prefix]["count"] += 1
+        if not segments or segments[-1]["prefix"] != prefix:
+            segments.append({"prefix": prefix, "count": 0, "zeroCount": 0})
+        cur_seg = segments[-1]
+        cur_seg["count"] += 1
 
         q_num = number(r["quantity"])
         u_num = number(r["unitPrice"])
         a_num = number(r["amount"])
 
         unit_price_str = None if u_num is None else _format_decimal_plain(u_num * scale)
-        amount_minor_str = None if a_num is None else str(int(_to_minor(a_num, scale, minor_factor)))
-        if amount_minor_str is None or amount_minor_str == "0":
-            seg_counts[prefix]["zeroCount"] += 1
+        amount_minor_int = None if a_num is None else int(_to_minor(a_num, scale, minor_factor))
+        amount_minor_str = None if amount_minor_int is None else str(amount_minor_int)
+        # 严格对齐服务端 quote-integrity.ts：仅 amountMinor === "0" 计入 zeroCount，空金额（None）不计入
+        if amount_minor_str == "0":
+            cur_seg["zeroCount"] += 1
+        if r["mathRole"] == "add" and amount_minor_int is not None:
+            add_minor_sum += amount_minor_int
 
         rows_out.append(
             {
@@ -382,7 +385,12 @@ def build_original_register(folder: str | Path, source: str | Path, document_id:
         )
 
     cover_num = number(cap["cover"])
-    cover_minor = None if cover_num is None else str(int(_to_minor(cover_num, scale, minor_factor)))
+    cover_minor_int = None if cover_num is None else int(_to_minor(cover_num, scale, minor_factor))
+    cover_minor = None if cover_minor_int is None else str(cover_minor_int)
+    if cover_minor_int is not None and add_minor_sum != cover_minor_int and not cap["sourceMathAnomaly"]:
+        raise ValueError(
+            f"逐行舍入后的最小币值合计（{add_minor_sum}）与原件标明总额（{cover_minor_int}）相差 {cover_minor_int - add_minor_sum}，请核实原件精度"
+        )
 
     return {
         "documentId": document_id,
@@ -390,15 +398,8 @@ def build_original_register(folder: str | Path, source: str | Path, document_id:
         "currency": cap["currency"],
         "minorUnit": cap["minorUnit"],
         "coverTotalMinor": cover_minor,
-        "totalMinor": info["totalMinor"],
-        "segments": [
-            {
-                "prefix": pref,
-                "count": seg_counts[pref]["count"],
-                "zeroCount": seg_counts[pref]["zeroCount"],
-            }
-            for pref in seg_order
-        ],
+        "totalMinor": str(add_minor_sum),
+        "segments": segments,
         "rows": rows_out,
     }
 

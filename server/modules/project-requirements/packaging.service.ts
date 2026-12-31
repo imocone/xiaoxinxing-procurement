@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   InternalServerErrorException,
@@ -7,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { packagePlans, packages, projectItems } from '@server/database/schema';
+import { packagePlans, packages, projectItems, rfqRounds, scopeItems } from '@server/database/schema';
 import type { RequestActor } from '@server/common/utils/actor.util';
 import { mapPgCommandError } from '@server/common/utils/actor.util';
 import { unwrapValidation } from '@server/common/utils/dto.util';
@@ -272,9 +273,38 @@ export class PackagingService {
     actor: RequestActor,
   ): Promise<{ deleted: true }> {
     await this.accessGuard.assertProjectAccess(projectId, actor, { requireWrite: true });
-    await this.db
-      .delete(packages)
-      .where(and(eq(packages.id, packageId), eq(packages.projectId, projectId)));
-    return { deleted: true };
+    const [usedByRound] = await this.db
+      .select({ id: rfqRounds.id, title: rfqRounds.title })
+      .from(rfqRounds)
+      .where(and(eq(rfqRounds.projectId, projectId), eq(rfqRounds.sourcePackageId, packageId)))
+      .limit(1);
+    if (usedByRound) {
+      throw new ConflictException(
+        `该采购包已被询价轮次「${usedByRound.title}」引用，无法删除；如需调整请新建分包方案`,
+      );
+    }
+    const [usedByScope] = await this.db
+      .select({ id: scopeItems.id })
+      .from(scopeItems)
+      .where(and(eq(scopeItems.projectId, projectId), eq(scopeItems.sourcePackageId, packageId)))
+      .limit(1);
+    if (usedByScope) {
+      throw new ConflictException(
+        '该采购包已被历史发询范围记录引用，无法删除；如需调整请新建分包方案',
+      );
+    }
+    try {
+      const deleted = await this.db
+        .delete(packages)
+        .where(and(eq(packages.id, packageId), eq(packages.projectId, projectId)))
+        .returning({ id: packages.id });
+      if (deleted.length === 0) {
+        throw new NotFoundException('找不到要删除的采购包，可能已被删除');
+      }
+      return { deleted: true };
+    } catch (err: unknown) {
+      if (err instanceof NotFoundException) throw err;
+      return mapPgCommandError(err);
+    }
   }
 }

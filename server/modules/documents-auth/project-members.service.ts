@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   Logger,
@@ -12,7 +13,7 @@ import {
   DRIZZLE_DATABASE,
   type PostgresJsDatabase,
 } from '@lark-apaas/fullstack-nestjs-core';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import { projectMembers, projects, supplierMaintainers } from '@server/database/schema';
 import { mapPgCommandError, toIsoString, type RequestActor } from '@server/common/utils/actor.util';
 import type {
@@ -88,11 +89,13 @@ export class ProjectMembersService {
       SELECT
         (v2_rls_is_admin() OR EXISTS(SELECT 1 FROM supplier_maintainers WHERE user_id = ${actor.userId})) AS is_admin,
         EXISTS(SELECT 1 FROM project_members WHERE user_id = ${actor.userId}) AS has_membership,
+        EXISTS(SELECT 1 FROM project_members WHERE user_id = ${actor.userId} AND can_view_price = true) AS has_price_access,
         NOT EXISTS(SELECT 1 FROM projects) AS empty_workspace
     `);
     const row = (res as unknown as Array<{
       is_admin?: boolean;
       has_membership?: boolean;
+      has_price_access?: boolean;
       empty_workspace?: boolean;
     }>)[0];
     const isAdmin = actor.isAdminRole === true || row?.is_admin === true;
@@ -106,6 +109,7 @@ export class ProjectMembersService {
       hasAnyProject,
       canCreateProject: isAdmin || emptyWorkspace,
       canMaintainSuppliers: isAdmin,
+      canViewSupplierDocs: isAdmin || row?.has_price_access === true,
     };
   }
 
@@ -554,7 +558,25 @@ export class ProjectMembersService {
       }
     }
 
-    const wasAdmin = existingAdminRows.length > 0;
+    let wasPlatformAdmin = false;
+    if (this.authzSDK && actor.appId) {
+      try {
+        const sdkRes = await this.authzSDK.members.list('admin', { type: 'User', pageSize: 100 });
+        for (const u of sdkRes?.members?.userList ?? []) {
+          const uid = String(u.miaodaUserID ?? u.userID ?? '').trim();
+          if (uid === cleanUid) {
+            wasPlatformAdmin = true;
+            break;
+          }
+        }
+      } catch (err) {
+        this.logger.warn(
+          `AuthorizationSDK.members.list('admin') 查询降级：${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+    const wasLocalAdmin = existingAdminRows.length > 0;
+    const wasAdmin = wasLocalAdmin || wasPlatformAdmin;
     const cleanName = typeof dto.userName === 'string' && dto.userName.trim() ? dto.userName.trim() : null;
 
     if (dto.isAdmin) {
@@ -578,6 +600,35 @@ export class ProjectMembersService {
     } else {
       const existingByProject = new Map(existingMemberRows.map((r) => [r.projectId, r]));
 
+      // 预检 1：禁止通过接口静默跳过对项目负责人的降权请求（UI 对 owner 固定传 operator 维持不变）
+      for (const [projectId, accessLevel] of targetGrantMap.entries()) {
+        const prev = existingByProject.get(projectId);
+        if (prev?.role === 'owner' && accessLevel !== 'operator') {
+          throw new ConflictException('项目负责人权限不能直接降级，请先指定其他项目负责人后再调整');
+        }
+      }
+
+      // 预检 2：在卸任管理员或移除任何项目前，先核验不会触碰“项目最后一位负责人”约束，避免半成品状态
+      for (const row of existingMemberRows) {
+        if (targetGrantMap.has(row.projectId)) continue;
+        if (row.role === 'owner') {
+          const otherOwners = await this.db
+            .select({ id: projectMembers.id })
+            .from(projectMembers)
+            .where(
+              and(
+                eq(projectMembers.projectId, row.projectId),
+                eq(projectMembers.role, 'owner'),
+                ne(projectMembers.userId, cleanUid),
+              ),
+            )
+            .limit(1);
+          if (otherOwners.length === 0) {
+            throw new ConflictException('该同事是项目的最后一位负责人，不能直接移除，请先指定其他负责人');
+          }
+        }
+      }
+
       // 勾选了至少一个项目时，先同步赋予妙搭平台 member 准入角色
       if (targetGrantMap.size > 0 && this.canSyncPlatformRole(actor, cleanUid)) {
         try {
@@ -592,27 +643,27 @@ export class ProjectMembersService {
         }
       }
 
-      // 1. 若原本是管理员，先卸任管理员（底层 SQL 会阻止移除系统最后一名管理员）
-      if (wasAdmin) {
+      // 1. 若原本是管理员（含仅在飞书平台侧授权的 admin），先卸任管理员
+      if (wasLocalAdmin) {
         try {
           await this.db.execute(sql`SELECT v2_cmd_sync_admin_maintainer(${cleanUid}, false) AS result`);
         } catch (err) {
           mapPgCommandError(err);
         }
-        if (this.canSyncPlatformRole(actor, cleanUid)) {
-          try {
-            await this.authzSDK!.members.remove('admin', {
-              members: { userList: [{ userID: cleanUid }] },
-            });
-          } catch (err) {
-            this.logger.warn(
-              `AuthorizationSDK.members.remove('admin') 警告：${err instanceof Error ? err.message : String(err)}`,
-            );
-          }
+      }
+      if (wasAdmin && this.canSyncPlatformRole(actor, cleanUid)) {
+        try {
+          await this.authzSDK!.members.remove('admin', {
+            members: { userList: [{ userID: cleanUid }] },
+          });
+        } catch (err) {
+          this.logger.warn(
+            `AuthorizationSDK.members.remove('admin') 警告：${err instanceof Error ? err.message : String(err)}`,
+          );
         }
       }
 
-      // 2. 写入或更新已勾选的项目权限（跳过维持 owner 身份的行，避免触发最后负责人锁冲突）
+      // 2. 写入或更新已勾选的项目权限（owner + operator 维持不变，其余档位已由上方预检拦截）
       for (const [projectId, accessLevel] of targetGrantMap.entries()) {
         const prev = existingByProject.get(projectId);
         if (prev?.role === 'owner') continue;

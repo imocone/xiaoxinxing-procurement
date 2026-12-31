@@ -25,6 +25,7 @@ export type PreviewSource = {
   focusFieldId?: string;
   focusTaskId?: string;
   focusQuoteSection?: 'commercial' | 'technical';
+  focusListChange?: boolean;
   focusStamp?: number;
   exclusion?: string;
   original?: boolean;
@@ -148,6 +149,7 @@ function LivePreview({
               focusFieldId: fromColumn ? source.focusFieldId : undefined,
               focusTaskId: fromColumn ? source.focusTaskId : undefined,
               focusQuoteSection: fromColumn ? source.focusQuoteSection : undefined,
+              focusListChange: fromColumn ? source.focusListChange : undefined,
               focusStamp: fromColumn ? source.focusStamp : undefined,
               exclusion: fromColumn ? source.exclusion : undefined,
               original: original && fromColumn,

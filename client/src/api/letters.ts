@@ -40,6 +40,10 @@ export async function actOnClarification(
   projectId: string,
   data: ClarificationAction,
 ): Promise<{ id: string }> {
-  return (await axiosForBackend<{ id: string }>({ url: path(projectId) + '/action', method: 'POST', data }))
+  const { scopeUpdates, ...action } = data;
+  return (await axiosForBackend<{ id: string }>({
+    url: path(projectId) + '/action', method: 'POST',
+    data: action.action === 'send' && scopeUpdates?.length ? { ...action, scopeUpdates } : action,
+  }))
     .data;
 }

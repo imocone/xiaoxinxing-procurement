@@ -36,14 +36,14 @@ CREATE INDEX ix_version_receipt ON proposal_versions(primary_correspondence_id) 
 
 -- Both the root and all its supplements carry target_proposal_id. Restrictive policies
 -- intersect the existing member/writer policies, including on transitions between types.
-CREATE POLICY update_price_read ON correspondence AS RESTRICTIVE FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY update_price_read ON correspondence AS RESTRICTIVE FOR SELECT TO authenticated_workspace_your_app_schema
  USING (target_proposal_id IS NULL OR v2_rls_can_view_price(project_id));
-CREATE POLICY update_price_insert ON correspondence AS RESTRICTIVE FOR INSERT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY update_price_insert ON correspondence AS RESTRICTIVE FOR INSERT TO authenticated_workspace_your_app_schema
  WITH CHECK (target_proposal_id IS NULL OR v2_rls_can_write_price(project_id));
-CREATE POLICY update_price_update ON correspondence AS RESTRICTIVE FOR UPDATE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY update_price_update ON correspondence AS RESTRICTIVE FOR UPDATE TO authenticated_workspace_your_app_schema
  USING (target_proposal_id IS NULL OR v2_rls_can_write_price(project_id))
  WITH CHECK (target_proposal_id IS NULL OR v2_rls_can_write_price(project_id));
-CREATE POLICY update_price_delete ON correspondence AS RESTRICTIVE FOR DELETE TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY update_price_delete ON correspondence AS RESTRICTIVE FOR DELETE TO authenticated_workspace_your_app_schema
  USING (target_proposal_id IS NULL OR v2_rls_is_owner(project_id));
 
 -- Caller locks the invitation before testing. A draft successor does not supersede an issued round.
@@ -2072,7 +2072,7 @@ $$;
 -- Do not disclose the existence of cancelled or price-protected inbound batches.
 CREATE OR REPLACE FUNCTION v2_internal_correspondence_has_docs(p_project_id uuid, p_corr_id uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp AS $$
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp AS $$
   SELECT (v2_rls_is_trusted_service_caller() OR v2_rls_is_member(p_project_id))
     AND EXISTS (
       SELECT FROM document_links dl JOIN correspondence c ON c.id=dl.correspondence_id

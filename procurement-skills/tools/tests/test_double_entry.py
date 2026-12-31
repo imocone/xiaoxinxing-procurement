@@ -170,6 +170,57 @@ class DoubleEntryTests(unittest.TestCase):
         self.assertEqual(ex_reg["segments"], [{"prefix": "报价表!", "count": 2, "zeroCount": 0}])
         self.assertEqual(ex_reg["totalMinor"], "30000")
 
+    def test_null_amount_excluded_from_zero_count_and_non_contiguous_segments_preserved(self):
+        pdf = self.d / "含空金额与交错页.pdf"
+        pdf.write_bytes(b"interleaved-fixture")
+        cap = dict(
+            sha256=sha(pdf),
+            unit="元",
+            cover="150",
+            rows=[
+                {"location": 1, "code": "EQ-1", "model": "主设备", "quantity": "1", "unitPrice": "100", "amount": "100", "mathRole": "add"},
+                {"location": 1, "code": "EQ-1.1", "model": "随主机电机(已含)", "quantity": "1", "unitPrice": None, "amount": None, "mathRole": "included", "hostOrder": 1},
+                {"location": 2, "code": "EQ-2", "model": "零价备件", "quantity": "1", "unitPrice": "0", "amount": "0", "mathRole": "unpriced"},
+                {"location": 1, "code": "EQ-3", "model": "附表返第1页", "quantity": "1", "unitPrice": "50", "amount": "50", "mathRole": "add"},
+            ],
+        )
+        folder = self.d / "interleaved_seal"
+        first(folder, pdf, self.write(cap, "i1.json"))
+        time.sleep(0.01)
+        self.assertTrue(finish(folder, pdf, self.write(cap, "i2.json"))["passed"])
+        reg = build_original_register(folder, pdf, "33333333-3333-4333-8333-333333333333")
+        self.assertEqual(
+            reg["segments"],
+            [
+                {"prefix": "报价第1页", "count": 2, "zeroCount": 0},
+                {"prefix": "报价第2页", "count": 1, "zeroCount": 1},
+                {"prefix": "报价第1页", "count": 1, "zeroCount": 0},
+            ],
+        )
+        self.assertEqual(reg["totalMinor"], "15000")
+
+    def test_row_rounding_sum_matches_total_minor(self):
+        pdf = self.d / "万元小数舍入.pdf"
+        pdf.write_bytes(b"rounding-fixture")
+        # 0.0000004 万元 = 0.004 元 -> 逐行舍入均为 0 分，总和 0.0000008 万元 = 0.008 元 -> 直接合再舍入会成 1 分
+        cap = dict(
+            sha256=sha(pdf),
+            unit="万元",
+            minorUnit=2,
+            cover=None,
+            rows=[
+                {"location": 1, "code": "EQ-A", "model": "A", "quantity": None, "unitPrice": None, "amount": "1.0000004", "mathRole": "add"},
+                {"location": 1, "code": "EQ-B", "model": "B", "quantity": None, "unitPrice": None, "amount": "1.0000004", "mathRole": "add"},
+            ],
+        )
+        folder = self.d / "round_seal"
+        first(folder, pdf, self.write(cap, "r1.json"))
+        time.sleep(0.01)
+        self.assertTrue(finish(folder, pdf, self.write(cap, "r2.json"))["passed"])
+        reg = build_original_register(folder, pdf, "44444444-4444-4444-8444-444444444444")
+        row_sum = sum(int(r["amountMinor"]) for r in reg["rows"] if r["mathRole"] == "add" and r["amountMinor"] is not None)
+        self.assertEqual(int(reg["totalMinor"]), row_sum)
+
 
 if __name__ == "__main__":
     unittest.main()

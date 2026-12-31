@@ -3,6 +3,7 @@ import { type InvitationWorkspaceResponse } from '@shared/api.interface';
 import { exchangeDate } from './exchange-presentation';
 import { resolveQuoteContext } from './useQuoteContext';
 import {
+  deriveSupplierCardStatus,
   formatDeltaBadge,
   getActiveSentRoundId,
   getEffectiveExchangeItemKeys,
@@ -234,7 +235,6 @@ export const SupplierTreeRail: React.FC<Props> = ({
         !candidate ||
         isGreyed ||
         candidate.eventStage === 'eliminated' ||
-        Boolean((candidate as WorkbenchRoundNodeDto & { locked?: boolean }).locked) ||
         candidate.invitation.currentScopeItemCount <= 0
       ) {
         return undefined;
@@ -251,7 +251,6 @@ export const SupplierTreeRail: React.FC<Props> = ({
     const primaryNote = showPrice
       ? ((primaryFlowRound ?? defaultRound(matches))?.invitation.nextActionNote?.trim() ?? '')
       : '';
-    const isInterceptedNote: boolean = /拦截/.test(primaryNote);
 
     const pickDefaultRound = (): void => {
       const targetRound: WorkbenchRoundNodeDto | undefined = defaultRound(matches);
@@ -267,15 +266,30 @@ export const SupplierTreeRail: React.FC<Props> = ({
     };
 
     const isCardActive = !isGreyed && isSupSelected;
-    const listChangeCount = !isGreyed ? (node.listChangeImpactCount ?? 0) : 0;
-    const hasLeftMeta =
-      listChangeCount > 0 ||
-      (!isGreyed && node.openClarificationCount > 0) ||
-      (!isGreyed && allVers.length > 0) ||
-      (hasMultiProposals && !hasMultiEvents && !isGreyed);
+    const cardStatus = deriveSupplierCardStatus({
+      node,
+      isGreyed,
+      showPrice,
+      canWrite,
+      primaryNote,
+    });
+    const showTodoBadge = !isGreyed && node.openClarificationCount > 0;
+    const handleOpenTodos = (e?: React.MouseEvent): void => {
+      e?.stopPropagation();
+      if (
+        canWrite &&
+        showPrice &&
+        primaryFlowRound &&
+        (node.openClarificationCount > 0 || (node.listChangeImpactCount ?? 0) > 0)
+      ) {
+        onQuickClarify(primaryFlowRound, true);
+      } else {
+        pickDefaultRound();
+      }
+    };
     const hasNextRoundBtn =
       canWrite &&
-      Boolean(primaryFlowRound) &&
+      Boolean(primaryFlowRound) && !primaryFlowRound?.locked &&
       !primaryFlowRound?.hasNextRound &&
       Boolean(primaryFlowRound?.invitation.currentScopeCorrespondenceId);
 
@@ -386,15 +400,13 @@ export const SupplierTreeRail: React.FC<Props> = ({
             </button>
 
             <div className="min-w-0 flex-1">
-              {/* Row 1：最大字号厂名 + 右对齐等宽金额 */}
-              <button
-                type="button"
-                onClick={pickDefaultRound}
-                aria-current={isSupSelected ? true : undefined}
-                className="flex w-full min-w-0 items-baseline justify-between gap-2 text-left"
-              >
-                <span
-                  className={`min-w-0 truncate text-sm tracking-tight leading-5 ${
+              {/* Row 1：厂名 + 紧凑待办数（如有） + 右对齐等宽金额 */}
+              <div className="flex w-full min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={pickDefaultRound}
+                  aria-current={isSupSelected ? true : undefined}
+                  className={`min-w-0 truncate text-left text-sm leading-5 tracking-tight ${
                     isGreyed
                       ? 'font-medium text-slate-400 line-through'
                       : isCardActive
@@ -404,8 +416,36 @@ export const SupplierTreeRail: React.FC<Props> = ({
                   title={ps.supplierName}
                 >
                   {displayName}
-                </span>
-                <span className="shrink-0 whitespace-nowrap text-xs">
+                </button>
+                {showTodoBadge ? (
+                  <button
+                    type="button"
+                    onClick={handleOpenTodos}
+                    title={`点击查看未完待办 ${node.openClarificationCount} 项`}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded px-1 py-0.5 text-xs leading-none tabular-nums transition-colors ${
+                      isCardActive
+                        ? 'border border-amber-200/80 bg-amber-50/90 font-medium text-amber-800 hover:bg-amber-100/80'
+                        : 'text-slate-500 hover:bg-amber-50 hover:text-amber-800'
+                    }`}
+                  >
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500/85" />
+                    <span>
+                      待办
+                      <span
+                        className={
+                          isCardActive ? 'ml-0.5 font-semibold' : 'ml-0.5 font-semibold text-slate-700'
+                        }
+                      >
+                        {node.openClarificationCount}
+                      </span>
+                    </span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={pickDefaultRound}
+                  className="ml-auto shrink-0 whitespace-nowrap text-right text-xs"
+                >
                   {hasMultiEvents ? (
                     <span className="text-slate-500">{node.distinctEventKeys.length} 件询价</span>
                   ) : !showPrice && allVers.length ? (
@@ -421,107 +461,66 @@ export const SupplierTreeRail: React.FC<Props> = ({
                             : 'font-semibold text-slate-900'
                       }`}
                     >
-                      {node.latestIntegrityHold ? (
-                        <span className="font-sans text-xs font-medium text-red-700">待核 </span>
-                      ) : null}
                       {formatMinorCompact(
                         node.latestHeadlineMinor,
                         node.latestMinorUnit,
                         node.latestCurrency,
                       )}
                     </span>
-                  ) : !node.latestHeadlineMinor && isInterceptedNote ? (
-                    <span
-                      title={primaryNote}
-                      className="rounded border border-amber-200/80 bg-amber-50 px-1.5 py-0 text-xs font-medium text-amber-800"
-                    >
-                      已拦截
-                    </span>
-                  ) : node.totalDocCount > 0 ? (
-                    <span className="text-amber-700">
-                      收{node.totalDocCount}件
-                      {canWrite && showPrice
-                        ? ` · ${node.rounds.some((r) => r.hasDraft) ? '报价草稿' : '待录价'}`
-                        : ''}
-                    </span>
-                  ) : primaryNote ? (
-                    <span
-                      title={primaryNote}
-                      className="rounded border border-amber-200/80 bg-amber-50 px-1.5 py-0 text-xs font-medium text-amber-800"
-                    >
-                      有备注
-                    </span>
-                  ) : (
-                    <span className="text-slate-400">
-                      {waitingForReply(node)
-                        ? '待回函'
-                        : node.rounds.some((r) => r.invitation.status === 'draft')
-                          ? '待发询'
-                          : '暂无报价'}
-                    </span>
-                  )}
-                </span>
-              </button>
+                  ) : null}
+                </button>
+              </div>
 
-              {/* Row 2：待办状态 + 折叠态轮次/版本右齐摘要 + 悬停微动作 */}
-              <div
-                className={`flex items-center justify-between gap-1 text-xs leading-4 ${
-                  hasLeftMeta || isGreyed || (!isGreyed && primaryNote) ? 'mt-1' : 'mt-0.5'
-                }`}
-              >
+              {/* Row 2：当前唯一询价状态 + 折叠态轮次/版本右齐摘要 + 悬停微动作 */}
+              <div className="mt-1 flex items-center justify-between gap-1 text-xs leading-4">
                 <button
                   type="button"
                   onClick={() => {
-                    if (primaryFlowRound && (node.openClarificationCount > 0 || listChangeCount > 0)) {
-                      onQuickClarify(primaryFlowRound, true);
+                    if (cardStatus.opensTasks) {
+                      handleOpenTodos();
                     } else {
                       pickDefaultRound();
                     }
                   }}
+                  title={cardStatus.title}
                   className="flex min-w-0 flex-wrap items-center gap-1.5 text-left tabular-nums"
                 >
-                  {listChangeCount > 0 ? (
-                    <span
-                      title={`设备清单已更新，该厂家有 ${listChangeCount} 项已报设备受影响，点击处理重报或保持现报`}
-                      className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-100/80 px-2 py-0 text-xs font-semibold text-amber-900"
-                    >
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
-                      <span>清单变更 · {listChangeCount}项</span>
+                  {cardStatus.tone === 'danger' ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-red-200/90 bg-red-50/85 px-2 py-0 text-xs font-semibold text-red-800">
+                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                      <span>{cardStatus.label}</span>
                     </span>
-                  ) : null}
-                  {node.openClarificationCount > 0 && !isGreyed ? (
-                    isCardActive ? (
-                      <span
-                        title={`点击查看未完待办 ${node.openClarificationCount} 项`}
-                        className="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100/80"
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                        <span>待办 {node.openClarificationCount}</span>
-                      </span>
-                    ) : (
-                      <span
-                        title={`点击查看未完待办 ${node.openClarificationCount} 项`}
-                        className="inline-flex items-center gap-1.5 text-xs text-slate-500 transition-colors hover:text-amber-800"
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500/85" />
-                        <span>
-                          待办{' '}
-                          <span className="font-medium text-slate-700">
-                            {node.openClarificationCount}
-                          </span>
-                        </span>
-                      </span>
-                    )
-                  ) : !isGreyed && allVers.length > 0 ? (
+                  ) : cardStatus.tone === 'action' ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/90 bg-amber-50/90 px-2 py-0 text-xs font-semibold text-amber-900">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  ) : cardStatus.tone === 'waiting' ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200/95 bg-slate-100/90 px-2 py-0 text-xs font-medium text-slate-700">
+                      <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  ) : cardStatus.tone === 'locked' ? (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-700">
+                      <Lock className="h-3 w-3 text-slate-500" />
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  ) : cardStatus.tone === 'ready' ? (
                     <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700/85">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      <span>已核清</span>
+                      <span>{cardStatus.label}</span>
                     </span>
-                  ) : !isGreyed && primaryNote ? (
-                    <span title={primaryNote} className="truncate text-xs text-slate-400">
-                      {primaryNote}
+                  ) : cardStatus.tone === 'pending_review' ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-600 transition-colors hover:text-amber-800">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500/85" />
+                      <span>{cardStatus.label}</span>
                     </span>
-                  ) : null}
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  )}
                   {hasMultiProposals && !hasMultiEvents && !isGreyed && (
                     <span className="rounded bg-slate-100 px-1 font-medium text-slate-600">
                       多方案
@@ -570,8 +569,8 @@ export const SupplierTreeRail: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* 既有待办又有备注时单独折行显示备注 */}
-              {!isGreyed && primaryNote && (node.openClarificationCount > 0 || allVers.length > 0) ? (
+              {/* 跟进备注统一单独折行轻灰展示 */}
+              {!isGreyed && primaryNote ? (
                 <p title={primaryNote} className="mt-1 truncate text-xs leading-4 text-slate-400">
                   {primaryNote}
                 </p>
@@ -687,7 +686,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
                         {isRdLocked ? (
                           <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-slate-200 px-1.5 py-0 text-xs font-normal text-slate-600">
                             <Lock className="h-2.5 w-2.5" />
-                            已锁定
+                            已选定
                           </span>
                         ) : rdDelta ? (
                           <span
@@ -701,7 +700,6 @@ export const SupplierTreeRail: React.FC<Props> = ({
 
                     {!isGreyed &&
                     !isRdEliminated &&
-                    !isRdLocked &&
                     isActiveSentRound &&
                     canWrite &&
                     showPrice &&
@@ -773,7 +771,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
                           items: visibleItems,
                           effectiveKeys,
                           isActiveSentRound,
-                          isLocked: isRdLocked,
+                          isLocked: isRdLocked && !isActiveSentRound,
                           isEliminated: isGreyed || isRdEliminated,
                         });
                         const hasReply = visibleItems.some((item) => !item.isOurs);
@@ -846,7 +844,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
                                       isActive: active,
                                       isEffective,
                                       isOurs,
-                                      isLocked: isRdLocked,
+                                      isLocked: isRdLocked && !isActiveSentRound,
                                       groupState,
                                     });
                                     const itemProcess =
@@ -1061,9 +1059,9 @@ export const SupplierTreeRail: React.FC<Props> = ({
 
                         {showClarification ? (
                           <div className="rail-tree-group">
-                            {isRdLocked ? (
+                            {!rd.writable || !canWrite || !showPrice ? (
                               <div className="px-2 py-1 text-xs text-slate-500">
-                                本轮待办 {rd.openClarificationCount} 项（已锁定只读）
+                                本轮待办 {rd.openClarificationCount} 项（只读）
                               </div>
                             ) : (
                               <button

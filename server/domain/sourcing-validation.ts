@@ -84,6 +84,12 @@ export function validateLetterContentInput(c: LetterContent): LetterContent {
   };
 }
 
+export const scopeUpdatesSchema = z.array(z.object({
+  projectItemId: z.string().uuid(),
+  itemRequirementRevisionId: z.string().uuid(),
+  inquiryQuantity: z.string().trim().min(1).optional(),
+}).strict()).refine((rows) => new Set(rows.map((r) => r.projectItemId.toLowerCase())).size === rows.length);
+
 export function validateClarificationActionInput(c: ClarificationAction): ClarificationAction {
   if (
     !c ||
@@ -101,11 +107,20 @@ export function validateClarificationActionInput(c: ClarificationAction): Clarif
   ) {
     throw new BadRequestException('请核对澄清登记内容');
   }
+  const updates = scopeUpdatesSchema.optional().safeParse(c.scopeUpdates);
+  if (!updates.success || (updates.data && c.action !== 'send')) {
+    throw new BadRequestException('请在发函时逐项指定不重复的设备、需求修订和有效询价数量');
+  }
+  const versionId = c.versionId ? assertLetterUuid(c.versionId) : undefined;
+  if (versionId && c.action !== 'send') {
+    throw new BadRequestException('仅在发起澄清时可指定关联报价版本');
+  }
   return {
     action: c.action,
     decision: c.action === 'reply' && c.decision === undefined ? 'pending' : c.decision,
     invitationId: assertLetterUuid(c.invitationId),
     requestId: c.requestId ? assertLetterUuid(c.requestId) : undefined,
+    ...(versionId ? { versionId } : {}),
     expectedLockVersion: assertPositiveLockVersion(c.expectedLockVersion),
     idempotencyKey: requiredText(c.idempotencyKey, '操作标识', 120),
     channel: c.channel,
@@ -116,13 +131,38 @@ export function validateClarificationActionInput(c: ClarificationAction): Clarif
     })),
     documentIds: (c.documentIds ?? []).map(assertLetterUuid),
     newQuestions: (c.newQuestions ?? []).map((q) => requiredText(q, '澄清问题')),
-    ...(c.syncActiveListScope === true ? { syncActiveListScope: true } : {}),
+    ...(updates.data?.length ? { scopeUpdates: updates.data } : {}),
   };
 }
 
 const uuidSchema = z.string().uuid();
 const optionalIdSchema = z.union([uuidSchema, z.literal('')]);
 const identSchema = z.string().trim().min(1).max(150);
+const listChangeItems = z.array(z.object({
+  projectItemId: uuidSchema,
+  expectedRevisionId: z.union([uuidSchema, z.literal('inactive_acknowledged')]).optional(),
+}).strict()).min(1);
+
+export function validateListChangeInput(input: unknown) {
+  const parsed = z.object({
+    proposalVersionId: uuidSchema,
+    items: listChangeItems.optional(),
+    itemIds: z.array(uuidSchema).min(1).optional(),
+    expectedLockVersion: z.number().int().positive().optional(),
+    note: z.string().trim().nullish(),
+    idempotencyKey: z.string().trim().min(1).max(128),
+  }).safeParse(input);
+  if (!parsed.success || Boolean(parsed.data.items) === Boolean(parsed.data.itemIds)) {
+    throw new BadRequestException('请指定报价版本、操作标识和非空设备列表');
+  }
+  const { itemIds, items, ...body } = parsed.data;
+  const targets = items ?? (itemIds ?? []).map((projectItemId) => ({ projectItemId }));
+  if (new Set(targets.map((t) => t.projectItemId.toLowerCase())).size !== targets.length) {
+    throw new BadRequestException('设备重复');
+  }
+  return { ...body, items: targets };
+}
+
 const coordinateSchema = z.number().min(0).max(100).optional();
 const reviewPinsSchema = z
   .array(
@@ -159,6 +199,7 @@ export const reviewCommandSchema = z.discriminatedUnion('action', [
       kind: z.enum(['deviation', 'clarify', 'internal']).optional(),
       wholeOffer: z.literal(true).optional(),
       listChangeRequote: z.boolean().optional(),
+      itemIds: z.array(uuidSchema).min(1).optional(),
       quoteSection: z.enum(['commercial', 'technical']).optional(),
       blocking: z.boolean().optional(),
       fieldId: identSchema.optional(),
@@ -198,6 +239,14 @@ export function validateReviewCommandInput(body: unknown): ValidatedReviewComman
   const parsed = reviewCommandSchema.safeParse(body);
   if (!parsed.success) {
     throw new BadRequestException('请检查摘录内容、设备、原件及页码');
+  }
+  if (parsed.data.action === 'task' && parsed.data.context.itemIds) {
+    const { context, lineId, scopeKind, versionId } = parsed.data;
+    if (!context.listChangeRequote || scopeKind !== 'supplier' || !versionId || versionId !== context.versionId ||
+        context.wholeOffer || context.lineIds?.length || lineId || context.lineId ||
+        new Set(context.itemIds).size !== context.itemIds.length) {
+      throw new BadRequestException('清单重报须按同一报价版本逐项指定设备');
+    }
   }
   if (
     parsed.data.action === 'task' &&

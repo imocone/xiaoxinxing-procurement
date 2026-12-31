@@ -13,7 +13,8 @@ import type {
   PublishProposalVersionRequest,
 } from '@shared/contracts/responses';
 import type { OriginalRegister, QuoteOrigin, QuoteReceipt, ReceiptIssue, ReviewPin } from '@shared/review';
-import { decimalToMinorBigInt, formatMinorToDecimal } from '@shared/money';
+import { decimalToMinorBigInt, formatMinorToDecimal, tryParseMinorBigInt } from '@shared/money';
+import { areTermValuesEquivalent, projectQuoteTerms } from '@shared/quote-terms';
 import { parseQuantityInput } from './quantity';
 
 const moneyStr = z.string().regex(/^-?\d{1,22}$/);
@@ -115,8 +116,9 @@ const SimpleLineBindingSchema = z.discriminatedUnion('kind', [
 
 export const SimpleVerifiedQuoteSchema = z.object({
   invitationId: z.string().uuid().optional(),
-  primaryCorrespondenceId: z.string().uuid().describe('本次主来件往来 UUID'),
+  primaryCorrespondenceId: z.string().uuid().describe('本次主来件往来 UUID（补技术协议不升版时传新收到的技术协议来件 UUID）'),
   publishMode: z.enum(['new_supplier_version', 'internal_revision']).default('new_supplier_version'),
+  recordChangeReason: z.enum(['entry_correction', 'doc_supplement']).optional(),
   baseVersionId: z.string().uuid().optional(),
   recordChangeNote: z.string().trim().max(1000).optional(),
   header: z.object({
@@ -248,10 +250,12 @@ export interface QuoteCompilerContext {
   invitationId: string;
   invitationLockVersion: number;
   basedOnScopeCorrespondenceId: string;
+  baseVersionPrimaryCorrespondenceId?: string | null;
   correspondence: {
     id: string;
     eventType: string;
     requestId: string | null;
+    requestEventType?: string | null;
   };
   scopeItems: QuoteCompilerScopeItem[];
   documentsById: Map<string, QuoteCompilerDocMeta>;
@@ -863,17 +867,25 @@ export function compileSimpleVerifiedQuote(
     };
   });
 
-  // 9. 推导触发类型与锁版本
+  // 9. 推导触发类型、变更原因与锁版本
   const isInternal = input.publishMode === 'internal_revision';
+  const resolvedInternalReason: 'entry_correction' | 'doc_supplement' =
+    input.recordChangeReason ??
+    (ctx.baseVersionPrimaryCorrespondenceId &&
+    ctx.correspondence.id !== ctx.baseVersionPrimaryCorrespondenceId
+      ? 'doc_supplement'
+      : 'entry_correction');
   const triggerType: PublishProposalVersionRequest['triggerType'] =
     ctx.correspondence.eventType === 'supplier_update'
       ? 'supplier_voluntary_revision'
-      : ctx.correspondence.requestId && ctx.latestVersionId
-        ? 'clarification_revision'
-        : 'initial_quote';
+      : ctx.latestVersionId && ctx.correspondence.requestEventType === 'scope_change'
+        ? 'post_append_rebid'
+        : ctx.correspondence.requestId && ctx.latestVersionId
+          ? 'clarification_revision'
+          : 'initial_quote';
 
   if ((ctx.latestVersionId || isInternal) && !input.recordChangeNote?.trim()) {
-    throw new BadRequestException('发布新版报价或内部更正时，必须填写本版变更说明 recordChangeNote');
+    throw new BadRequestException('发布新版报价或内部更正/补技术协议时，必须填写本版变更说明 recordChangeNote');
   }
 
   const defaultIdempotencyKey = `quote-${createHash('sha256')
@@ -888,7 +900,7 @@ export function compileSimpleVerifiedQuote(
     ...(isInternal
       ? {
           baseVersionId: input.baseVersionId ?? ctx.latestVersionId ?? undefined,
-          recordChangeReason: 'entry_correction' as const,
+          recordChangeReason: resolvedInternalReason,
         }
       : {
           expectedPreviousVersionId: ctx.latestVersionId,
@@ -952,6 +964,21 @@ export function compileSimpleVerifiedQuote(
   };
 }
 
+export interface PreviewPreviousVersionContext {
+  supplierVersionNo: number;
+  deliveryTerms: string | null;
+  validUntil: string | null;
+  taxMode: TaxMode;
+  taxRate: string | null;
+  currency: string;
+  minorUnit: number;
+  coverTotalMinor: string | null;
+  computedLinesTotalMinor: string | null;
+  commercialTerms: CommercialTerms;
+  commercialConditions: CommercialConditionRule[];
+  snapshotFields: import('@shared/review').ReviewField[];
+}
+
 /** 生成服务端确定性“人话预演核对单”，供采购员直接过目确认后再正式落库 */
 export function buildQuotePreviewSummaryMarkdown(params: {
   supplierName: string;
@@ -965,6 +992,7 @@ export function buildQuotePreviewSummaryMarkdown(params: {
   receivedDocCount?: number | null;
   carriedDocCount?: number | null;
   documentNames?: Map<string, string>;
+  previousVersion?: PreviewPreviousVersionContext | null;
 }): string {
   const { dto, stats } = params;
   const minorUnit = dto.minorUnit ?? 2;
@@ -989,8 +1017,13 @@ export function buildQuotePreviewSummaryMarkdown(params: {
 
   const docLinks = Array.isArray(dto.documentLinks) ? dto.documentLinks : [];
   const dtoLines = Array.isArray(dto.lines) ? dto.lines : [];
+  const isSupplementInPlace =
+    dto.publishMode === 'internal_revision' && dto.recordChangeReason === 'doc_supplement';
+  const versionTitleSuffix = isSupplementInPlace
+    ? `第 ${params.supplierVersionNo} 版·补技术协议（不升版）`
+    : `拟发第 ${params.supplierVersionNo} 版${params.entryRevision > 1 ? `·修订 ${params.entryRevision}` : ''}`;
   const linesOut: string[] = [
-    `### 报价入库预演核对单｜${params.supplierName || '供应商'}（第 ${params.roundNo} 轮 · ${params.proposalCode} 拟发第 ${params.supplierVersionNo} 版${params.entryRevision > 1 ? `·修订 ${params.entryRevision}` : ''}）`,
+    `### 报价入库预演核对单｜${params.supplierName || '供应商'}（第 ${params.roundNo} 轮 · ${params.proposalCode} ${versionTitleSuffix}）`,
     '',
     `- **原单与账面核对**：明细复算合计 **${fmtMoney(origTotal)}** ｜ 封面明示总额 **${fmtMoney(coverTotal)}** ｜ 原表登记状态：${params.originalStatus === 'registered' ? '沿用已登记原表' : '确认提交时自动登记'}`,
     `- **关键商务头**：报价日期 **${dateText}** ｜ 税费口径 **${taxText}**${dto.recordChangeNote ? ` ｜ 变更说明：${dto.recordChangeNote}` : ''}`,
@@ -1009,11 +1042,92 @@ export function buildQuotePreviewSummaryMarkdown(params: {
     }
     if (stats.preservedHumanDismissedKeys.length > 0) {
       linesOut.push(
-        `- **已保护人工审定结论**：${stats.preservedHumanDismissedKeys.length} 条历史人工已取消或已接受问题保持原结论，不重新弹出。`,
+        `- **⚠️ 与旧版已处理项重号提醒**：有 ${stats.preservedHumanDismissedKeys.length} 条问题与旧版人工已标「不是问题」或「接受偏差」的条目编号相同（提交后将在新版作为独立待办新建，如新版未恶化建议移除后再提交）。`,
       );
     }
   } else {
     linesOut.push(`- **录入明细**：共 **${dtoLines.length} 行**报价明细，提取参数 **${dto.receipt?.fields?.length ?? 0} 条**`);
+  }
+
+  const currentWholeFields: import('@shared/review').ReviewField[] = (dto.receipt?.fields ?? [])
+    .filter((f) => f.lineNo === 0)
+    .map((f) => ({
+      id: f.id,
+      lineId: '',
+      group: f.group,
+      label: f.label,
+      value: f.value,
+      pins: f.pins,
+      ...(f.quoteSection ? { quoteSection: f.quoteSection } : {}),
+      ...(f.itemCode ? { itemCode: f.itemCode } : {}),
+    }));
+  const currentProjectedTerms = projectQuoteTerms(
+    {
+      deliveryTerms: dto.deliveryTerms ?? null,
+      validUntil: dto.validUntil ?? null,
+      taxMode: dto.taxMode ?? 'unknown',
+      taxRate: dto.taxRate ?? null,
+      currency,
+      commercialTerms: dto.commercialTerms ?? {},
+      commercialConditions: dto.commercialConditions ?? [],
+      lines: [],
+    },
+    currentWholeFields,
+  );
+  const conflicts = currentProjectedTerms.filter((t) => Boolean(t.conflict));
+  if (conflicts.length > 0) {
+    const desc = conflicts
+      .map(
+        (c) =>
+          `${c.label}（表头「${c.conflict!.headerValue}」vs 摘录「${c.conflict!.extractValue}」）`,
+      )
+      .join('；');
+    linesOut.push(`- **⚠️ 表头与摘录一致性提醒**：${desc}`);
+  }
+  if (params.previousVersion) {
+    const prev = params.previousVersion;
+    const prevProjectedTerms = projectQuoteTerms(
+      {
+        deliveryTerms: prev.deliveryTerms,
+        validUntil: prev.validUntil,
+        taxMode: prev.taxMode,
+        taxRate: prev.taxRate,
+        currency: prev.currency,
+        commercialTerms: prev.commercialTerms ?? {},
+        commercialConditions: prev.commercialConditions ?? [],
+        lines: [],
+      },
+      prev.snapshotFields.filter((f) => !f.lineId),
+    );
+    const prevMap = new Map(prevProjectedTerms.map((t) => [t.key, t]));
+    const curMap = new Map(currentProjectedTerms.map((t) => [t.key, t]));
+    let addedTermCount = 0;
+    let updatedTermCount = 0;
+    const removedLabels: string[] = [];
+    for (const k of new Set([...prevMap.keys(), ...curMap.keys()])) {
+      const a = prevMap.get(k);
+      const b = curMap.get(k);
+      if (k === 'comm:currency' && prev.currency === currency && (!a || !b)) continue;
+      if (!a && b) addedTermCount += 1;
+      else if (a && !b) removedLabels.push(a.label);
+      else if (a && b && !areTermValuesEquivalent(a.values, b.values)) updatedTermCount += 1;
+    }
+    const prevAmt = tryParseMinorBigInt(prev.coverTotalMinor ?? prev.computedLinesTotalMinor);
+    const curAmt = tryParseMinorBigInt(coverTotal ?? origTotal);
+    const totalDeltaDesc =
+      prev.currency === currency && prev.minorUnit === minorUnit && prevAmt != null && curAmt != null
+        ? curAmt === prevAmt
+          ? '总价不变'
+          : `总价 ${curAmt > prevAmt ? '+' : '−'}${formatMinorToDecimal((curAmt > prevAmt ? curAmt - prevAmt : prevAmt - curAmt).toString(), minorUnit)} ${currency}`
+        : '总价不可直减';
+    const termSummaryParts = [
+      addedTermCount > 0 ? `新增 ${addedTermCount} 项` : null,
+      updatedTermCount > 0 ? `改动 ${updatedTermCount} 项` : null,
+      removedLabels.length > 0 ? `本版未载明 ${removedLabels.length} 项（${removedLabels.slice(0, 4).join('、')}）` : null,
+    ].filter(Boolean);
+    linesOut.push(
+      `- **与上一版（v${prev.supplierVersionNo}）核对**：${totalDeltaDesc} ｜ 整单条款${termSummaryParts.length > 0 ? `：${termSummaryParts.join('、')}` : '无实质变化'}`,
+    );
   }
 
   linesOut.push(

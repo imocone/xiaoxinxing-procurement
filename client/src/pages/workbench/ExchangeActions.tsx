@@ -12,6 +12,7 @@ export function ExchangeActions({
   invitation,
   context: c,
   onSupplement,
+  canUndo,
   onUndo,
   onManual,
   children,
@@ -20,6 +21,7 @@ export function ExchangeActions({
   invitation: RfqInvitationDto;
   context: LiveQuoteContext;
   onSupplement: () => void;
+  canUndo: boolean;
   onUndo: () => void;
   onManual: (p: SupplierProposalDto | null) => void;
   children: React.ReactNode;
@@ -45,7 +47,7 @@ export function ExchangeActions({
   const cancel = useMutation({
     retry: false,
     mutationFn: () => {
-      if (!root || !voluntary || undo === null || !reason.trim() || referenced)
+      if (!root || !canUndo || !voluntary || undo === null || !reason.trim() || referenced)
         throw Error('请核对待撤销来件和原因');
       const signature = JSON.stringify([root.id, undo, reason.trim()]);
       const key = keys.current.get(signature) ?? generateIdempotencyKey('undo-update');
@@ -139,7 +141,7 @@ export function ExchangeActions({
             <Button size="sm" className="h-7 text-xs" variant="outline" onClick={onSupplement}>
               补传同批文件
             </Button>
-            {voluntary &&
+            {canUndo && voluntary &&
               (referenced ? (
                 <span>草稿已引用，请先处理草稿</span>
               ) : (
@@ -151,7 +153,7 @@ export function ExchangeActions({
                 </button>
               ))}
           </div>
-          {undo !== null && (
+          {canUndo && undo !== null && (
             <div className="space-y-2">
               <p>将同时撤销本次来件和直属补件，已被引用时无法撤销。</p>
               <input

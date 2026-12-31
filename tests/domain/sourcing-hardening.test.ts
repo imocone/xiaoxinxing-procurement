@@ -127,8 +127,8 @@ test('inquiry_workspace 树模式返回真实最新版及按方案分组最新�
             projectId: PID,
             supplierId: SID,
             supplierCode: 'S01',
-            supplierName: '青峰矿装',
-            supplierShortName: '青峰',
+            supplierName: '恒远矿机',
+            supplierShortName: '恒远',
             participationStatus: 'active',
             statusReason: null,
             statusChangedBy: null,
@@ -151,8 +151,8 @@ test('inquiry_workspace 树模式返回真实最新版及按方案分组最新�
                 roundNo: 1,
                 supplierId: SID,
                 supplierCode: 'S01',
-                supplierName: '青峰矿装',
-                supplierShortName: '青峰',
+                supplierName: '恒远矿机',
+                supplierShortName: '恒远',
                 ownerUserId: null,
                 ownerName: null,
                 dueDate: null,
@@ -270,8 +270,8 @@ test('inquiry_workspace 树模式同外部版内含更正版 [v1 rev2 isLatest=t
             projectId: PID,
             supplierId: SID,
             supplierCode: 'S01',
-            supplierName: '青峰矿装',
-            supplierShortName: '青峰',
+            supplierName: '恒远矿机',
+            supplierShortName: '恒远',
             participationStatus: 'active',
             statusReason: null,
             statusChangedBy: null,
@@ -294,8 +294,8 @@ test('inquiry_workspace 树模式同外部版内含更正版 [v1 rev2 isLatest=t
                 roundNo: 1,
                 supplierId: SID,
                 supplierCode: 'S01',
-                supplierName: '青峰矿装',
-                supplierShortName: '青峰',
+                supplierName: '恒远矿机',
+                supplierShortName: '恒远',
                 ownerUserId: null,
                 ownerName: null,
                 dueDate: null,
@@ -416,6 +416,10 @@ test('follow_list onlyOpenActions 排除历史轮/已锁定/已结束/已淘汰�
     { ...baseRow, invitationId: 'closed', status: 'closed' as const },
     { ...baseRow, invitationId: 'eliminated-sup', eliminated: true, status: 'sent_waiting' as const },
     { ...baseRow, invitationId: 'quote-draft', quoteDraft: true },
+    { ...baseRow, invitationId: 'winner', locked: true, listChanges: { pending: 1 } },
+    { ...baseRow, invitationId: 'sent', locked: true, listChanges: { sent: 1 } },
+    { ...baseRow, invitationId: 'loser', scopeId: randomUUID(), listChanges: {} },
+    { ...baseRow, invitationId: 'history', newer: true, listChanges: { pending: 1 } },
   ];
   const res = await handleFollowList(
     {
@@ -427,10 +431,14 @@ test('follow_list onlyOpenActions 排除历史轮/已锁定/已结束/已淘汰�
   const parsed = z.object(FollowListOutput).strict().parse(res.structuredContent);
   assert.deepEqual(
     parsed.items.map((x) => x.invitationId),
-    ['quote-draft'],
+    ['quote-draft', 'winner', 'sent'],
   );
   assert.equal(parsed.items[0].quoteDraft, true);
   assert.equal(parsed.items[0].stageLabel, '待核报价');
+  assert.equal(parsed.items[1].stageLabel, '清单有改');
+  assert.equal(parsed.items[1].listChangeCount, 1);
+  assert.equal(parsed.items[2].stageLabel, '已让重报');
+  assert.equal(parsed.items[2].requoteSentCount, 1);
 
   const allRes = await handleFollowList(
     { follow: async () => rows },

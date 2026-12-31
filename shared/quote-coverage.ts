@@ -50,14 +50,20 @@ export function isNonSupplyServiceFeeLine(line: QuoteLineDto | undefined): boole
 
 // A quote may name the same equipment on multiple lines. Never infer supply from
 // an invitation, a fee, an explanatory line or an explicit refusal.
-export function offeredItems(lines: readonly QuoteLineDto[], byCode?: ReadonlyMap<string, string>): Set<string> {
+export function offeredItems(
+  lines: readonly QuoteLineDto[],
+  byCode?: ReadonlyMap<string, string>,
+  mode: 'priced' | 'technical' = 'priced',
+): Set<string> {
   const ids = new Set<string>();
   for (const line of lines) {
     if (line.responseType !== 'offered') continue;
     if (isNonSupplyServiceFeeLine(line)) continue;
     if (!['single_item', 'bundle_total', 'included_in_line', 'free_of_charge'].includes(line.pricingRole))
       continue;
+    // 脱敏后的技术视角按供货关系展示，不能用隐藏的金额判断是否供货。
     if (
+      mode === 'priced' &&
       (line.pricingRole === 'single_item' || line.pricingRole === 'bundle_total') &&
       line.supplierLineTotalMinor == null &&
       line.unitPriceDecimal == null
@@ -82,7 +88,10 @@ export function offeredItems(lines: readonly QuoteLineDto[], byCode?: ReadonlyMa
   return ids;
 }
 
-export function latestScope(proposals: readonly SupplierProposalDto[]) {
+export function latestScope(
+  proposals: readonly SupplierProposalDto[],
+  byCode?: ReadonlyMap<string, string>,
+) {
   const versions = proposals
     .filter((p) => p.status === 'active' && p.latestVersionId)
     .map((p) => p.versions.find((v) => v.id === p.latestVersionId));
@@ -90,7 +99,7 @@ export function latestScope(proposals: readonly SupplierProposalDto[]) {
   return {
     versionIds,
     incomplete: versionIds.length !== versions.length,
-    ids: offeredItems(versions.flatMap((v) => v?.lines ?? [])),
+    ids: offeredItems(versions.flatMap((v) => v?.lines ?? []), byCode),
   };
 }
 
@@ -1382,6 +1391,15 @@ const isStructurallyValidSnapshotForReplay = (snapshot: unknown): snapshot is Co
       if (!Array.isArray(val) || !val.every((x) => typeof x === 'string')) return false;
     }
   }
+  if (snapshot.quotedInquiryQuantitiesByVer !== undefined) {
+    if (!isPlainRecord(snapshot.quotedInquiryQuantitiesByVer)) return false;
+    for (const verMap of Object.values(snapshot.quotedInquiryQuantitiesByVer)) {
+      if (!isPlainRecord(verMap)) return false;
+      for (const qVal of Object.values(verMap)) {
+        if (!isOptionalNullableString(qVal)) return false;
+      }
+    }
+  }
   if (!isPlainRecord(snapshot.combination)) return false;
   const comb = snapshot.combination;
   if (
@@ -1621,6 +1639,8 @@ export function normalizeLegacyComparisonSnapshot(
       ...(row.requiredChildIds?.length ? { requiredChildIds: row.requiredChildIds } : {}),
       itemCode: row.itemCode,
       itemKind: row.itemKind,
+      ...(row.itemRole !== undefined ? { itemRole: row.itemRole } : {}),
+      ...(row.assemblyGroup !== undefined ? { assemblyGroup: row.assemblyGroup } : {}),
       name: row.name,
       modelSpec: row.modelSpec ?? null,
       quantityRaw: row.quantityRaw ?? null,
@@ -1644,6 +1664,8 @@ export function normalizeLegacyComparisonSnapshot(
                 inactive: ref.inactive,
                 itemCode: ref.itemCode,
                 itemKind: ref.itemKind,
+                ...(ref.itemRole !== undefined ? { itemRole: ref.itemRole } : {}),
+                ...(ref.assemblyGroup !== undefined ? { assemblyGroup: ref.assemblyGroup } : {}),
                 name: ref.name,
                 modelSpec: null,
                 quantityRaw: ref.quantityRaw ?? null,
@@ -1662,6 +1684,7 @@ export function normalizeLegacyComparisonSnapshot(
     const columnMetaByVersionId: Record<string, ColumnScopeMeta> = {};
     for (const col of snapshot.columns) {
       const scopeRevisionByItemId: Record<string, string> = {};
+      const listChanges: NonNullable<ColumnScopeMeta['listChanges']> = {};
       const currentScopeSet = new Set<string>(col.currentScopeItemIds ?? []);
       const appendedSet = new Set<string>(col.appendedItemIds ?? []);
       const atQuoteSet = new Set<string>(col.scopeItemIdsAtQuoteTime ?? []);
@@ -1688,6 +1711,9 @@ export function normalizeLegacyComparisonSnapshot(
         if (origCell.inCurrentScope) currentScopeSet.add(row.projectItemId);
         if (origCell.isAppended) appendedSet.add(row.projectItemId);
         if (!origCell.inScopeAtQuoteTime) continue;
+        if (snapshot.calcRuleVersion === 'v2.5' && origCell.riskFlags?.some(
+          (flag) => flag.code === 'REQUIREMENT_CHANGED' && flag.label === '已让重报',
+        )) listChanges[row.projectItemId] = { requoteSent: true };
         if (origCell.requirementChangedSinceScope) {
           scopeRevisionByItemId[row.projectItemId] = '__frozen_stale_revision__';
         } else if (row.currentRevisionId) {
@@ -1696,9 +1722,18 @@ export function normalizeLegacyComparisonSnapshot(
           scopeRevisionByItemId[row.projectItemId] = '__frozen_in_scope__';
         }
       }
+      const savedQuotedQtys = snapshot.quotedInquiryQuantitiesByVer?.[col.proposalVersionId];
       columnMetaByVersionId[col.proposalVersionId] = {
         ...(inactiveVerSet.has(col.proposalVersionId) ? { inactive: true } : {}),
         scopeRevisionByItemId,
+        listChanges,
+        // 冻结快照中修订变化已由 scopeRevisionByItemId 精确还原；此处同步还原 quoted 与 current 单厂询价数量，避免 itemChangeLabel 误判数量变动
+        ...(savedQuotedQtys
+          ? {
+              quotedInquiryQuantities: { ...savedQuotedQtys },
+              currentInquiryQuantities: { ...savedQuotedQtys },
+            }
+          : {}),
         currentScopeItemIds: Array.from(currentScopeSet),
         appendedItemIds: Array.from(appendedSet),
         commercialConditions: col.commercialConditions ?? [],

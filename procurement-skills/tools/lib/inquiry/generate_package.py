@@ -929,11 +929,7 @@ def build_inquiry_docx(
     for cell in tbl_files.rows[0].cells:
         set_cell_borders_custom(cell, bottom=("7A7A7A", "6"))
 
-    multi_project_note = (
-        str(cfg.get("multi_project_note")).strip()
-        if cfg.get("multi_project_note") is not None
-        else "若同时参与本公司多个项目，请分别出具报价书与技术协议，分别汇总，不合并报价。"
-    )
+    multi_project_note = str(cfg.get("multi_project_note") or "").strip()
     note_txt = "已向本公司其他选厂项目提交过且在有效期内的营业执照及资质无需重复提交，法定代表人授权委托书须覆盖本项目。"
     if multi_project_note:
         note_txt += multi_project_note

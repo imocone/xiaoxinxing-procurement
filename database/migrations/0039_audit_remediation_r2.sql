@@ -31,7 +31,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
   SELECT
     CASE
@@ -40,38 +40,38 @@ AS $$
       THEN current_setting('role', true) IN (
         'dataloom_user',
         'service_role',
-        'service_role_workspace_aadlb6nxfoaaw',
+        'service_role_workspace_your_app_schema',
         'postgres'
       )
       ELSE session_user IN (
         'dataloom_user',
         'service_role',
-        'service_role_workspace_aadlb6nxfoaaw',
+        'service_role_workspace_your_app_schema',
         'postgres'
       ) OR (
         session_user ~ '^miaoda_cli_[0-9a-f]{16}$'
-        AND pg_has_role(session_user, 'service_role_workspace_aadlb6nxfoaaw', 'MEMBER')
+        AND pg_has_role(session_user, 'service_role_workspace_your_app_schema', 'MEMBER')
       )
     END
 $$;
 
 -- 统一收紧所有 SECURITY DEFINER 辅助函数 search_path：显式将 pg_temp 置尾，防止临时对象劫持
-ALTER FUNCTION v2_rls_doc_contains_price(uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_internal_awarded_item_qty(uuid, uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_internal_item_revision_doc_links(uuid, uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_internal_version_doc_purposes(uuid, uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_internal_project_proposal_meta(uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_internal_project_version_completeness(uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_internal_correspondence_has_docs(uuid, uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_rls_is_member(uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_rls_is_writer(uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_rls_is_owner(uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_rls_can_view_price(uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_rls_can_write_price(uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_rls_is_supplier_maintainer() SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_rls_is_any_project_member() SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_rls_can_create_project() SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_cmd_create_project(jsonb) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_doc_contains_price(uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_internal_awarded_item_qty(uuid, uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_internal_item_revision_doc_links(uuid, uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_internal_version_doc_purposes(uuid, uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_internal_project_proposal_meta(uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_internal_project_version_completeness(uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_internal_correspondence_has_docs(uuid, uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_is_member(uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_is_writer(uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_is_owner(uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_can_view_price(uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_can_write_price(uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_is_supplier_maintainer() SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_is_any_project_member() SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_can_create_project() SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_cmd_create_project(jsonb) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
 
 -- ============================================================
 -- 2. P0-C: 受控附件继承复制（无看价编辑员未传 documentLinks 修订需求时无损保留原有含价附件）
@@ -84,7 +84,7 @@ CREATE OR REPLACE FUNCTION v2_internal_copy_item_revision_doc_links(
 RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_from_item_id uuid;

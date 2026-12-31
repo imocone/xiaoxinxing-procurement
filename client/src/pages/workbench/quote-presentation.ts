@@ -1,15 +1,30 @@
 import type { ReviewPin, ReviewSuggestion } from '@shared/review';
 import {
+  classifyCommercialSlot,
+  isMeaningfulTermValue,
+  isPureValidityLabel,
+  isRemarksCoveredByCommercialFields,
+  type CommercialColumnKey,
+  type CommercialSemanticSlot,
+} from '@shared/quote-terms';
+import {
   DEVIATION_LEVEL_LABELS,
   formatTaxLabel,
   REVIEW_VERDICT_LABELS,
   type DerivedCompletenessSummary,
   type DeviationLevel,
+  type ListChangeImpactItemDto,
   type QuoteLineDto,
   type ReviewVerdict,
 } from '@shared/api.interface';
 
-export { formatTaxLabel };
+export { formatTaxLabel, isMeaningfulTermValue, isPureValidityLabel, isRemarksCoveredByCommercialFields };
+
+export function listChangeLabel(impacts: readonly Pick<ListChangeImpactItemDto, 'accepted' | 'requoteSent'>[]) {
+  if (impacts.some((it) => !it.accepted && !it.requoteSent)) return '清单有改';
+  if (impacts.some((it) => !it.accepted)) return '已让重报';
+  return impacts.length ? '已认可' : '';
+}
 
 export type StatusTone = 'neutral' | 'positive' | 'pending' | 'danger';
 
@@ -52,7 +67,7 @@ export const termGroups = [
   { title: '售后服务', keys: ['install', 'warranty', 'aftersales', 'spares', 'remarks'] },
 ];
 
-export type CommercialColumnKey = 'pricing_delivery' | 'service_warranty';
+export type { CommercialColumnKey };
 
 export interface CommercialColumnSpec {
   key: CommercialColumnKey;
@@ -64,77 +79,7 @@ export const COMMERCIAL_COLUMNS: readonly CommercialColumnSpec[] = [
   { key: 'service_warranty', title: '售后服务' },
 ];
 
-const PURE_VALIDITY_LABEL_RE = /^(?:报价)?有效期(?:至)?$/;
-
-/** 识别纯“报价有效期”条目（不包含交货期等实质条款） */
-export function isPureValidityLabel(label: string | null | undefined): boolean {
-  return PURE_VALIDITY_LABEL_RE.test((label ?? '').trim());
-}
-
-type CommercialSlot =
-  | 'tax'
-  | 'payment'
-  | 'delivery'
-  | 'freight'
-  | 'install'
-  | 'warranty'
-  | 'aftersales'
-  | 'spares'
-  | 'qual'
-  | 'version'
-  | 'exclusion'
-  | 'other';
-
-function classifyCommercialSlot(label: string): {
-  column: CommercialColumnKey;
-  slot: CommercialSlot;
-  rank: number;
-} {
-  const s = label.trim();
-  if (/税率|含税|税费|币种|开票/.test(s)) {
-    return { column: 'pricing_delivery', slot: 'tax', rank: 10 };
-  }
-  if (/付款|结算|预付|质保金/.test(s)) {
-    return { column: 'pricing_delivery', slot: 'payment', rank: 20 };
-  }
-  if (/交货期|交期|供货周期|交付周期/.test(s)) {
-    return { column: 'pricing_delivery', slot: 'delivery', rank: 30 };
-  }
-  if (/运费|运输|装车|卸货|包装|交付/.test(s)) {
-    return { column: 'pricing_delivery', slot: 'freight', rank: 40 };
-  }
-  if (/安装|调试|培训|指导/.test(s)) {
-    return { column: 'service_warranty', slot: 'install', rank: 10 };
-  }
-  if (/质保|保修|三包/.test(s)) {
-    return { column: 'service_warranty', slot: 'warranty', rank: 20 };
-  }
-  if (/售后|响应|维保|维修/.test(s)) {
-    return { column: 'service_warranty', slot: 'aftersales', rank: 30 };
-  }
-  if (/备件|易损件|锁价/.test(s)) {
-    return { column: 'service_warranty', slot: 'spares', rank: 40 };
-  }
-  if (/明确不含|不含项|服务边界/.test(s)) {
-    return { column: 'service_warranty', slot: 'exclusion', rank: 50 };
-  }
-  if (/主体|资质|授权|盖章/.test(s)) {
-    return { column: 'pricing_delivery', slot: 'qual', rank: 50 };
-  }
-  if (/版本|报价单说明/.test(s)) {
-    return { column: 'pricing_delivery', slot: 'version', rank: 60 };
-  }
-  return { column: 'pricing_delivery', slot: 'other', rank: 70 };
-}
-
-const PLACEHOLDER_TERM_RE =
-  /^(?:未写明|未注明|未载明|暂未明确|税费待明确|报价单未载明|报价单未写明.*|交货期与起算点未写明|—|-)$/;
-
-export function isMeaningfulTermValue(value: string | null | undefined): boolean {
-  const trimmed = (value ?? '').trim();
-  if (!trimmed) return false;
-  return !PLACEHOLDER_TERM_RE.test(trimmed);
-}
+type CommercialSlot = CommercialSemanticSlot;
 
 export interface CommercialFallbackRow {
   key: string;
@@ -240,6 +185,11 @@ export function buildUnifiedCommercialColumns<TField extends { id: string; label
     },
   ];
 
+  const isSlotCovered = (slot: CommercialSlot) => {
+    if (slot === 'tax') return coveredSlots.has('tax') || coveredSlots.has('tax_currency');
+    return coveredSlots.has(slot);
+  };
+
   for (const item of candidates) {
     if (!hasExtracts) {
       fallbackByCol[item.column].push({
@@ -247,7 +197,7 @@ export function buildUnifiedCommercialColumns<TField extends { id: string; label
         label: item.label,
         value: item.value?.trim() ? item.value.trim() : null,
       });
-    } else if (!coveredSlots.has(item.slot) && isMeaningfulTermValue(item.value)) {
+    } else if (!isSlotCovered(item.slot) && isMeaningfulTermValue(item.value)) {
       fallbackByCol[item.column].push({
         key: item.key,
         label: item.label,

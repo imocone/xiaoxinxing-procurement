@@ -881,6 +881,7 @@ export function UnifiedComparisonTable({
             }
             const totalInAssembly = new Map<string, Row[]>();
             for (const pr of poolRows) {
+              if (pr.inactive) continue;
               const ag = (pr.assemblyGroup ?? '').trim();
               if (ag) {
                 const list = totalInAssembly.get(ag) ?? [];
@@ -890,6 +891,7 @@ export function UnifiedComparisonTable({
             }
             const visibleByAssembly = new Map<string, Row[]>();
             for (const vr of visibleRows) {
+              if (vr.inactive) continue;
               const ag = (vr.assemblyGroup ?? '').trim();
               if (ag) {
                 const list = visibleByAssembly.get(ag) ?? [];
@@ -900,16 +902,22 @@ export function UnifiedComparisonTable({
             // 为独立主项（非机组且带专属子项，如 410 / C4）预建立子项映射，便于在主项行直接呈现「成套含配总价」与成套最低
             const childrenByParentRowId = new Map<string, Row[]>();
             for (const pr of poolRows) {
+              if (pr.inactive) continue;
               if (pr.parentId && !pr.assemblyGroup) {
                 const list = childrenByParentRowId.get(pr.parentId) ?? [];
                 list.push(pr);
                 childrenByParentRowId.set(pr.parentId, list);
               }
             }
-            // 同币种完整覆盖最低总价判定器（缺项、原表待核、多币种混排均不误贴「最低」）
+            // 同币种完整覆盖最低总价判定器（缺项、原表待核、单家独报、多币种混排均不误贴「最低」）
             const computeCompleteSetLowest = (targetSet: Row[], isPartialScope: boolean) => {
               const sumByVer = new Map<string, ScopedQuoteSummary | null>();
-              const candidates: Array<{ verId: string; amount: bigint; currency: string }> = [];
+              const candidates: Array<{
+                verId: string;
+                supplierId: string;
+                amount: bigint;
+                currency: string;
+              }> = [];
               for (const v of vendors) {
                 for (const col of v.columns) {
                   const s = summarizeComparisonColumn(
@@ -933,6 +941,7 @@ export function UnifiedComparisonTable({
                       if (amt > 0n) {
                         candidates.push({
                           verId: col.proposalVersionId,
+                          supplierId: col.supplierId?.trim() ?? '',
                           amount: amt,
                           currency: col.currency,
                         });
@@ -944,8 +953,10 @@ export function UnifiedComparisonTable({
                 }
               }
               const currencies = new Set(candidates.map((c) => c.currency));
+              const hasMissingSupplierId = candidates.some((c) => !c.supplierId);
+              const distinctSuppliers = new Set(candidates.map((c) => c.supplierId));
               const lowestIds = new Set<string>();
-              if (candidates.length > 0 && currencies.size === 1) {
+              if (!hasMissingSupplierId && distinctSuppliers.size >= 2 && currencies.size === 1) {
                 let minAmt = candidates[0].amount;
                 for (const c of candidates) {
                   if (c.amount < minAmt) minAmt = c.amount;
@@ -1420,7 +1431,7 @@ export function UnifiedComparisonTable({
                                             : ''}
                                         </span>
                                       );
-                                      const rank = k === 0 ? rankingNote(cell.priceExclusionReason ?? cell.exclusionReason, line.deviationLevel) : null;
+                                      const rank = canViewPrice && k === 0 ? rankingNote(cell.priceExclusionReason ?? cell.exclusionReason, line.deviationLevel) : null;
                                       const baseCellRiskFlags =
                                         k === 0
                                           ? getVisibleCellRiskFlags(cell, line.deviationLevel).filter(
@@ -1670,10 +1681,7 @@ export function UnifiedComparisonTable({
                                                       </span>
                                                     ) : null}
                                                     {cellRiskFlags.map((flag) => {
-                                                      const displayLabel =
-                                                        flag.code === 'REQUIREMENT_CHANGED'
-                                                          ? '旧清单价·待重报'
-                                                          : flag.label;
+                                                      const displayLabel = flag.label;
                                                       return (
                                                       <button
                                                         type="button"

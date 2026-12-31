@@ -360,8 +360,9 @@ export const ItemImportBatchInput = {
     .describe('preview：解析对外 9 列标准 Excel（base64Content）并返回清洗预检行；commit：批量提交 rows（或直接传 fileName + base64Content 经服务端预检无错后直提交）入库'),
   fileName: z.string().trim().min(1).max(300).optional().describe('Excel 文件名（mode=preview 必填；mode=commit 省略 rows 时必填）'),
   base64Content: z.string().min(16).optional().describe('Excel 文件 Base64 内容（mode=preview 必填；mode=commit 省略 rows 时可直传，免去大模型重复回抄长 JSON）'),
-  rows: z.array(ImportCommitRowSchema).min(1).max(500).optional().describe('mode=commit 时待批量导入的设备行数组（与 fileName+base64Content 二选一）'),
-  replaceWholeList: z.boolean().optional().default(true).describe('mode=commit 时是否执行整表版本升级（默认 true：未变项保修订、修改项升修订、缺席旧项软停用并激活新版清单 V(n+1)；设 false 则仅追加新编码）'),
+  rows: z.array(ImportCommitRowSchema).min(1).max(500).optional().describe('mode=commit 时待批量导入的设备行数组（与 fileName+base64Content 二选一；传 rows 时默认 replaceWholeList=false 仅追加/局部更新，避免误停用其余设备）'),
+  replaceWholeList: z.boolean().optional().describe('mode=commit 时是否执行整表版本升级（直传 Excel 默认 true：未变项保修订、修改项升修订、缺席旧项软停用并激活新版清单 V(n+1)；传 rows 数组默认 false 仅追加新编码，若显式设 true 且会导致旧项停用须同时传 confirmDeactivateMissing=true）'),
+  confirmDeactivateMissing: z.boolean().optional().describe('使用 rows 数组且显式设 replaceWholeList=true 时，若确实要停用未包含在 rows 中的现有活跃设备，必须设为 true 确认'),
   idempotencyKey: z.string().trim().min(1).max(128).optional().describe('mode=commit 时的幂等键'),
 };
 
@@ -399,6 +400,10 @@ export interface ItemImportBatchDeps {
     dto: CommitImportItemsRequest,
     actor: RequestActor,
   ): Promise<CommitImportItemsResponse>;
+  listProjectItems?: (
+    projectId: string,
+    actor: RequestActor,
+  ) => Promise<Array<{ itemCode: string; status: string }>>;
 }
 
 export async function handleItemImportBatch(
@@ -446,7 +451,8 @@ export async function handleItemImportBatch(
     }
 
     let commitRows: CommitImportItemsRequest['rows'];
-    if (input.rows && input.rows.length > 0) {
+    const usingRawRows = Boolean(input.rows && input.rows.length > 0);
+    if (usingRawRows && input.rows) {
       commitRows = input.rows.map((r, idx) => ({
         itemCode: r.itemCode,
         name: r.name,
@@ -507,11 +513,33 @@ export async function handleItemImportBatch(
       );
     }
 
+    // 安全防呆：传 raw rows 数组默认仅追加/不整表停用旧项；若显式要求整表替换且会停用现有活跃项，须传 confirmDeactivateMissing=true 确认
+    const effectiveReplaceWholeList = usingRawRows
+      ? input.replaceWholeList === true
+      : input.replaceWholeList ?? true;
+    if (usingRawRows && effectiveReplaceWholeList && !input.confirmDeactivateMissing && deps.listProjectItems) {
+      const existing = await deps.listProjectItems(input.projectId, caller.actor);
+      const batchCodes = new Set(commitRows.map((r) => r.itemCode.trim()));
+      const wouldDeactivate = existing.filter(
+        (it) => it.status === 'active' && !batchCodes.has(it.itemCode),
+      );
+      if (wouldDeactivate.length > 0) {
+        const sample = wouldDeactivate
+          .slice(0, 5)
+          .map((x) => x.itemCode)
+          .join('、');
+        throw new McpDomainError(
+          `安全拦截：本次 rows 整表替换会停用项目中未包含的 ${wouldDeactivate.length} 台现有活跃设备（如 ${sample}${wouldDeactivate.length > 5 ? ' 等' : ''}）。如仅局部补充设备请设 replaceWholeList=false；如确需用 rows 整表覆盖，请显式传入 confirmDeactivateMissing=true`,
+          { code: 'INVALID_INPUT' },
+        );
+      }
+    }
+
     const committed = await deps.commitImportItems(
       input.projectId,
       {
         rows: commitRows,
-        replaceWholeList: input.replaceWholeList ?? true,
+        replaceWholeList: effectiveReplaceWholeList,
         fileName: input.fileName,
         idempotencyKey: input.idempotencyKey,
       },
@@ -967,7 +995,10 @@ export const InquiryNextRoundInput = {
   eventKey: z.string().trim().max(80).optional().describe('兼容方式：按 eventKey + supplierIds 升轮'),
   supplierIds: z.array(z.string().uuid()).max(100).optional().describe('兼容方式：配合 eventKey 指定升轮厂家'),
   title: z.string().trim().max(200).optional().describe('新一轮标题（如“第 2 轮澄清后重新报价”）'),
-  notifyImmediately: z.boolean().default(true).describe('是否立即冻结发函范围并通知，默认 true'),
+  notifyImmediately: z
+    .boolean()
+    .default(false)
+    .describe('是否立即冻结发函范围并正式发出，默认 false（先存待发草稿供人工把关；传 true 须配合 channel="letter" 与实发函件附件）'),
   channel: z
     .string()
     .trim()
@@ -978,6 +1009,11 @@ export const InquiryNextRoundInput = {
   occurredAt: z.string().trim().max(64).optional().describe('实际发出时间（ISO 字符串）'),
   summary: z.string().trim().max(1000).optional().describe('新轮次发函摘要'),
   notes: z.string().trim().max(2000).optional().describe('备注'),
+  carryClarificationIds: z
+    .array(z.string().uuid())
+    .max(200)
+    .optional()
+    .describe('随新一轮询价函一并发送的上一轮未决待办 UUID 列表（可选）'),
   documentLinks: z
     .array(DocLinkInputSchema)
     .max(50)
@@ -1017,6 +1053,7 @@ export async function handleInquiryNextRound(
         occurredAt: input.occurredAt,
         summary: input.summary,
         notes: input.notes,
+        carryClarificationIds: input.carryClarificationIds,
         documentLinks: input.documentLinks,
         idempotencyKey: input.idempotencyKey,
       },
@@ -1061,11 +1098,13 @@ export const InquiryManageInput = {
       'save_scope_draft',
       'confirm_scope',
       'notice',
+      'clear_quote_draft',
     ])
     .describe(
-      '询价日常维护动作：update_invitation 改邀请元信息、update_project_supplier 改项目厂家状态、update_event_supplier 改询价事件厂家阶段、save_scope_draft 存范围变更草稿、confirm_scope 确认发函范围变更、notice 执行询价通知动作',
+      '询价日常维护动作：update_invitation 改邀请元信息、update_project_supplier 改项目厂家状态、update_event_supplier 改询价事件厂家阶段、save_scope_draft 存范围变更草稿、confirm_scope 确认发函范围变更、notice 执行询价通知动作、clear_quote_draft 清除卡住的服务端报价暂存草稿',
     ),
   invitationId: z.string().uuid().optional().describe('目标邀请 UUID（update_invitation / save_scope_draft / confirm_scope / notice 必填）'),
+  proposalId: z.string().uuid().optional().describe('目标报价方案 UUID（clear_quote_draft 必填）'),
   supplierId: z.string().uuid().optional().describe('目标供应商 UUID（update_project_supplier / update_event_supplier 必填）'),
   eventKey: z.string().trim().max(80).optional().describe('询价事件键（update_event_supplier 必填）'),
   expectedLockVersion: z.number().int().min(1).optional().describe('对应记录的乐观锁版本'),
@@ -1093,6 +1132,11 @@ export const InquiryManageInput = {
   summary: z.string().trim().max(1000).optional(),
   detailNote: z.string().trim().max(2000).optional(),
   occurredAt: z.string().trim().max(64).optional(),
+  carryClarificationIds: z
+    .array(z.string().uuid())
+    .max(200)
+    .optional()
+    .describe('草稿转正/确认发函时一并带入本轮的上一轮待办 UUID 列表（仅 confirm_scope 有效）'),
   documentLinks: z.array(DocLinkInputSchema).max(50).optional(),
   // notice fields
   noticeAction: z.enum(['issueQuestion', 'stop', 'withdraw', 'clarification', 'discard']).optional(),
@@ -1141,6 +1185,12 @@ export interface InquiryManageDeps {
     actor: RequestActor,
   ): Promise<unknown>;
   notice(projectId: string, dto: Notice, actor: RequestActor): Promise<unknown>;
+  clearQuoteDraft?(
+    projectId: string,
+    proposalId: string,
+    expectedLockVersion: number,
+    actor: RequestActor,
+  ): Promise<{ lockVersion: number }>;
 }
 
 export async function handleInquiryManage(
@@ -1290,6 +1340,7 @@ export async function handleInquiryManage(
           summary: input.summary,
           detailNote: input.detailNote,
           dueDate: input.dueDate ?? undefined,
+          carryClarificationIds: input.carryClarificationIds,
           documentLinks: input.documentLinks,
           idempotencyKey: input.idempotencyKey,
         },
@@ -1307,6 +1358,38 @@ export async function handleInquiryManage(
           action: input.action,
           resultId: cid,
           detail: out ?? {},
+        },
+      };
+    }
+
+    if (input.action === 'clear_quote_draft') {
+      if (!input.proposalId || input.expectedLockVersion === undefined) {
+        throw new McpDomainError(
+          'clear_quote_draft 必须提供 proposalId 与 expectedLockVersion',
+          { code: 'INVALID_INPUT' },
+        );
+      }
+      if (!deps.clearQuoteDraft) {
+        throw new McpDomainError('当前服务端未注册 clearQuoteDraft 依赖', {
+          code: 'INVALID_INPUT',
+        });
+      }
+      const out = await deps.clearQuoteDraft(
+        input.projectId,
+        input.proposalId,
+        input.expectedLockVersion,
+        caller.actor,
+      );
+      return {
+        structuredContent: {
+          projectId: input.projectId,
+          action: input.action,
+          resultId: input.proposalId,
+          detail: {
+            proposalId: input.proposalId,
+            lockVersion: out.lockVersion,
+            cleared: true,
+          },
         },
       };
     }

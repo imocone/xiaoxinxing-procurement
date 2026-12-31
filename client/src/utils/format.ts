@@ -23,6 +23,8 @@ export const getApiErrorStatus = (err: unknown): number | undefined => {
 
 export const isApiNotFoundError = (err: unknown): boolean => getApiErrorStatus(err) === 404;
 
+export const isApiConflictError = (err: unknown): boolean => getApiErrorStatus(err) === 409;
+
 export const extractApiErrorMessage = (err: unknown, fallback: string = '操作失败'): string => {
   const axiosErr = err as AxiosError<{
     error?: { message?: string; fieldErrors?: Record<string, string[]> };

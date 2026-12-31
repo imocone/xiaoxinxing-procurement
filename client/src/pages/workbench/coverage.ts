@@ -69,7 +69,7 @@ export function resolveMatrixInit(
   };
 }
 
-export function indexCoverage(rows: ComparisonMatrixRow[], columns: ComparisonColumnView[]) {
+export function indexCoverage(rows: ComparisonMatrixRow[], columns: ComparisonColumnView[], canViewPrice = true) {
   const vendors = new Map<string, VendorCoverage>();
   const byId = new Map(rows.map((row) => [row.projectItemId, row]));
   const codeToItemId = new Map(
@@ -96,7 +96,7 @@ export function indexCoverage(rows: ComparisonMatrixRow[], columns: ComparisonCo
           line.responseType === 'offered' &&
           (line.supplierLineTotalMinor != null || line.unitPriceDecimal != null),
       );
-    for (const id of offeredItems(col.lines, codeToItemId)) {
+    for (const id of offeredItems(col.lines, codeToItemId, canViewPrice ? 'priced' : 'technical')) {
       const cell = byId.get(id)?.cellsByVersionId[col.proposalVersionId];
       // A later requirement edit affects eligibility, never the rows on the offer.
       if (!cell) continue;

@@ -172,14 +172,35 @@ export async function exercisePhase1dUploadAndReceipts({
       assert.equal(verifiedLarge.fileSize, samplePdf.length);
     }
 
-    // 禁止通过重复 uploadRequestId 把 containsPrice 从 true 降级为 false（409）
-    await call(editor, 'documents', 409, 'POST', {
+    // 0065: 供应商文件传 containsPrice=false 不会降级，永远维持 containsPrice=true
+    const replayedSup = await call(editor, 'documents', 201, 'POST', {
       projectId,
       supplierId,
       fileName: 'P1D_报价原件.pdf',
       containsPrice: false,
       uploadRequestId: uploadReqId,
     });
+    assert.equal(replayedSup.id, uploadedDocId);
+    assert.equal(replayedSup.containsPrice, true, '0065: 挂供应商文件绝不可降级为 containsPrice=false');
+
+    // 我方项目通用文件（无 supplierId）若已标含价，禁止通过重复 uploadRequestId 降级为 false（409）
+    const projPriceReqId = 'p1d-proj-price-' + randomUUID();
+    const projPriceDoc = await call(editor, 'documents', 201, 'POST', {
+      projectId,
+      fileName: 'P1D_项目内部概算.pdf',
+      containsPrice: true,
+      uploadRequestId: projPriceReqId,
+    });
+    try {
+      await call(editor, 'documents', 409, 'POST', {
+        projectId,
+        fileName: 'P1D_项目内部概算.pdf',
+        containsPrice: false,
+        uploadRequestId: projPriceReqId,
+      });
+    } finally {
+      await sql`DELETE FROM documents WHERE id = ${projPriceDoc.id}`;
+    }
     // 底层触发器也禁止直接降级、篡改 content_sha256 或篡改 storage_path / file_size
     await assert.rejects(
       () => sql`UPDATE documents SET contains_price = false WHERE id = ${uploadedDocId}`,

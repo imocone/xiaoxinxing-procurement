@@ -6,9 +6,9 @@ CREATE TABLE IF NOT EXISTS supplier_maintainers (
 );
 ALTER TABLE supplier_maintainers ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS service_role_bypass_policy ON supplier_maintainers;
-CREATE POLICY service_role_bypass_policy ON supplier_maintainers FOR ALL TO service_role_workspace_aadlb6nxfoaaw USING (true);
+CREATE POLICY service_role_bypass_policy ON supplier_maintainers FOR ALL TO service_role_workspace_your_app_schema USING (true);
 DROP POLICY IF EXISTS authenticated_select_policy ON supplier_maintainers;
-CREATE POLICY authenticated_select_policy ON supplier_maintainers FOR SELECT TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY authenticated_select_policy ON supplier_maintainers FOR SELECT TO authenticated_workspace_your_app_schema
   USING (user_id = current_setting('app.user_id', true));
 
 ALTER TABLE project_members ALTER COLUMN role SET DEFAULT 'viewer';

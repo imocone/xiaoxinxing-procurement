@@ -1,6 +1,6 @@
 -- Audit Remediation Round 3 (0040):
 -- Closes remaining Astra R2 findings:
---   P1-D  (complete search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp across all 21/21 SECURITY DEFINER functions)
+--   P1-D  (complete search_path = workspace_your_app_schema, pg_catalog, pg_temp across all 21/21 SECURITY DEFINER functions)
 --   P0-C  (v2_cmd_requirement_sheet omits documentLinks on existing-item updates so web batch edits inherit priced attachments cleanly;
 --          v2_internal_copy_item_revision_doc_links restricts copy strictly to adjacent revision_no + 1 targeting current_revision_id with 0 existing links)
 --   P0-A  (v2_cmd_commit_quote_with_preview & v2_cmd_commit_award_with_preview enforce ROW_COUNT = 1 on final preview consumption UPDATE)
@@ -9,9 +9,9 @@
 -- ============================================================
 -- 1. P1-D: 补齐遗漏的 3 个 SECURITY DEFINER 函数 pg_temp 置尾 search_path（全 schema 21/21 清零）
 -- ============================================================
-ALTER FUNCTION v2_rls_is_authenticated_caller() SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_is_inquiry_locked(uuid) SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
-ALTER FUNCTION v2_guard_last_project_owner() SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp;
+ALTER FUNCTION v2_rls_is_authenticated_caller() SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_is_inquiry_locked(uuid) SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
+ALTER FUNCTION v2_guard_last_project_owner() SET search_path = workspace_your_app_schema, pg_catalog, pg_temp;
 
 -- ============================================================
 -- 2. P0-C: 收紧附件继承复制函数（仅允许相邻 revision_no -> revision_no+1 且目标为当前新修订且尚无附件）
@@ -25,7 +25,7 @@ CREATE OR REPLACE FUNCTION v2_internal_copy_item_revision_doc_links(
 RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = workspace_aadlb6nxfoaaw, pg_catalog, pg_temp
+SET search_path = workspace_your_app_schema, pg_catalog, pg_temp
 AS $$
 DECLARE
   v_from_rev item_requirement_revisions%ROWTYPE;

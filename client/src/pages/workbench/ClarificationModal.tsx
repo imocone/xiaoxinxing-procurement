@@ -24,7 +24,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { extractApiErrorMessage } from '@client/src/utils/format';
+import { extractApiErrorMessage, isApiConflictError } from '@client/src/utils/format';
 import type {
   ClarificationDto,
   CorrespondenceDto,
@@ -116,6 +116,7 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pinnedLockRef = useRef<number>(invitation.lockVersion);
+  const resyncLockOnUpdateRef = useRef<boolean>(false);
   const preselectAppliedRef = useRef<boolean>(false);
   const { submit, uploadFiles } = useClarificationAction(projectId, invitation.supplierId, invitation.id);
 
@@ -157,6 +158,7 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
   useEffect(() => {
     if (!open) return;
     pinnedLockRef.current = invitation.lockVersion;
+    resyncLockOnUpdateRef.current = false;
     preselectAppliedRef.current = false;
     setCloseGuard(false);
     setStagedFiles([]);
@@ -219,6 +221,12 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
     setNewQuestions([]);
     preselectAppliedRef.current = true;
   }, [open, mode, supplementTarget?.id]);
+
+  useEffect(() => {
+    if (!open || !resyncLockOnUpdateRef.current) return;
+    pinnedLockRef.current = invitation.lockVersion;
+    resyncLockOnUpdateRef.current = false;
+  }, [open, invitation.lockVersion]);
 
   useEffect(() => {
     if (!open || mode !== 'send' || preselectAppliedRef.current) return;
@@ -393,6 +401,7 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
         channel,
         summary: finalSummary || '正式澄清函',
         requestId: mode === 'supplement' ? supplementTarget?.id : undefined,
+        versionId: mode === 'send' && viewingVersionId ? viewingVersionId : undefined,
         documentIds: documentIds.length > 0 ? documentIds : undefined,
         issues,
         newQuestions: mode === 'send' && pendingNew.length > 0 ? pendingNew : undefined,
@@ -414,6 +423,13 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
       onSuccess?.(res?.id);
     },
     onError: (err) => {
+      if (isApiConflictError(err)) {
+        pinnedLockRef.current = invitation.lockVersion;
+        resyncLockOnUpdateRef.current = true;
+        invalidateAll();
+        toast.error(`${extractApiErrorMessage(err, '询价或待办已被他人更新')}（已自动刷新最新状态，请确认后重新提交）`);
+        return;
+      }
       toast.error(extractApiErrorMessage(err, '登记澄清失败'));
     },
   });

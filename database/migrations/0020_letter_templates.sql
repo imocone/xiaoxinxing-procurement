@@ -11,8 +11,8 @@ CREATE TABLE IF NOT EXISTS letter_templates (
  UNIQUE(project_id,kind,name)
 );
 ALTER TABLE letter_templates ENABLE ROW LEVEL SECURITY;
-CREATE POLICY letter_service ON letter_templates FOR ALL TO service_role_workspace_aadlb6nxfoaaw USING (true);
-CREATE POLICY letter_members ON letter_templates FOR ALL TO authenticated_workspace_aadlb6nxfoaaw
+CREATE POLICY letter_service ON letter_templates FOR ALL TO service_role_workspace_your_app_schema USING (true);
+CREATE POLICY letter_members ON letter_templates FOR ALL TO authenticated_workspace_your_app_schema
  USING (EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=letter_templates.project_id
  AND m.user_id=current_setting('app.user_id',true) AND m.can_view_price))
  WITH CHECK (EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=letter_templates.project_id

@@ -465,3 +465,25 @@ button.rail-todo { min-height: 28px; }
 .quote-blocking {
   color: var(--m-pending);
 }
+
+.quote-compare-tab {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.quote-compare-exit {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (pointer: coarse) {
+  .quote-compare-select,
+  .quote-compare-tab,
+  .quote-compare-exit,
+  .quote-todo-filter {
+    min-height: 40px;
+  }
+}

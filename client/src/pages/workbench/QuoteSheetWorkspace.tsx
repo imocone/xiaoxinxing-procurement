@@ -7,7 +7,7 @@ import { QuoteFiles } from './QuoteFiles';
 import { diffVersions } from '@shared/version-diff';
 import { receiptBatch, useQuoteContext, manualVersionSource, type ReceiptBinding } from './useQuoteContext';
 import { useClarificationAction } from './useClarificationAction';
-import { isInternalTask } from './review-tasks';
+import { isInternalTask, taskBelongsToVersion } from './review-tasks';
 
 import { useAgreement,type ReviewTarget } from './useAgreement';
 import { EquipmentChoice } from '../items/EquipmentChoice';
@@ -39,6 +39,7 @@ import {
   Save,
   Search,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
@@ -172,6 +173,7 @@ interface Props {
     focusFieldId?: string;
     focusTaskId?: string;
     focusQuoteSection?: 'commercial' | 'technical';
+    focusListChange?: boolean;
     focusStamp?: number;
     exclusion?: string;
     original: boolean;
@@ -246,6 +248,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
   // 查看内容、放大和原件对照各自独立。
   const [subView, setSubView] = useState<WorkspaceSubView>(initialSubView);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmClearServerDraft, setConfirmClearServerDraft] = useState<SupplierProposalDto | null>(null);
   const [expanded, setExpanded] = useState(false);
   const pane = useExpandedPane(expanded, setExpanded);
   const normalPosition = useRef({top: 0, left: 0, tab: subView});
@@ -302,7 +305,6 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
 
   const canViewPrice = workspace ? workspace.canViewPrice === true : propCanViewPrice;
   const canWrite = workspace ? workspace.canWrite === true : propCanWrite;
-  const isLocked = !canWrite || !canViewPrice || !workspace?.writable || !!workspace.locked;
 
   // 澄清和待办来自同一份工作区。弹窗以打开时的版本为准，后台刷新不覆盖编辑基线。
   const clarificationInvitation = {
@@ -413,7 +415,35 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
 
   function restoreEditor(key: string, proposalId: string | null) {
     const sessionId = ++editorSessionIdRef.current;
-    const saved: UnsavedLocalEditorDraft | null = unsavedEditorCache.get(key) ?? JSON.parse(localStorage.getItem(key) || 'null');
+    let saved: UnsavedLocalEditorDraft | null = unsavedEditorCache.get(key) ?? null;
+    if (!saved) {
+      try {
+        const raw = localStorage.getItem(key);
+        saved = raw ? (JSON.parse(raw) as UnsavedLocalEditorDraft | null) : null;
+      } catch {
+        clearDraft(key);
+        saved = null;
+      }
+    }
+    if (saved && workspace) {
+      const liveProp = saved.editProposalId
+        ? workspace.proposals.find((p) => p.id === saved.editProposalId)
+        : null;
+      const staleMissingProp = Boolean(saved.editProposalId && !liveProp);
+      const staleVersion = Boolean(
+        liveProp && (saved.editBaseVersion?.id ?? null) !== (liveProp.latestVersionId ?? null),
+      );
+      const staleLock = Boolean(
+        liveProp &&
+          saved.editBaselineLockVersion !== null &&
+          saved.editBaselineLockVersion !== liveProp.lockVersion,
+      );
+      if (staleMissingProp || staleVersion || staleLock) {
+        clearDraft(key);
+        saved = null;
+        toast.info('检测到报价已有更新，已自动清理过期的本机草稿');
+      }
+    }
     publishIdemKeyRef.current = saved?.publishKey || '';
     if (saved) {
       setEditMode(saved.editMode);
@@ -520,12 +550,28 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
 
   }
 
+  const correspondences: CorrespondenceDto[] = workspace?.correspondences ?? [];
+  const scopeSnapshot = workspace?.scopeSnapshot ?? undefined;
+  const proposals: SupplierProposalDto[] = workspace?.proposals ?? [];
+  const clarifications: ClarificationDto[] = workspace?.clarifications ?? [];
+
+  const contextRecords=useMemo(()=>[...workspace?.correspondences??[],...workspace?.cancelledCorrespondences??[]],[workspace]);
+  const context = useQuoteContext({
+    kind:'live',proposals,clarifications,correspondences:contextRecords,
+    selectedProposalId:editMode==='none' && (selectedEventId || selectedVersionId) ? null : selectedProposalId,
+    selectedEventId:editMode==='none'?selectedEventId:binding?.id,
+    selectedVersionId:editMode==='none'?selectedVersionId:null,currentScopeId:invitation.currentScopeCorrespondenceId,
+  });
+  const {proposal:viewingProposal,viewingVersion,latestVersion}=context;
+  const isViewingHistorical = Boolean(historicalRound || (viewingVersion &&
+    (!latestVersion || viewingVersion.id !== latestVersion.id || viewingProposal?.status !== 'active')));
+  const isLocked = !canWrite || !canViewPrice || !workspace?.writable || isViewingHistorical;
   useEffect(() => {
     if (isLocked) {
       setEditMode('none');
       return;
     }
-    if (!viewer || !workspace || preview || selectedVersionId || selectedEventId) return;
+    if (!viewer || !workspace || workspace.locked || preview || selectedVersionId || selectedEventId) return;
     const activeKey = localStorage.getItem(draftRoot + ':active');
     const selected = activeKey?.startsWith(draftRoot + ':') ? activeKey : draftRoot;
     restoreEditor(selected, null);
@@ -540,14 +586,22 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
       localStorage.setItem(draftRoot + ':active', draftCacheKey);
       // Migrate a legacy invitation draft only after the proposal copy is durable.
       const legacy = localStorage.getItem(draftRoot);
-      if (legacy && JSON.parse(legacy).editProposalId === draft.editProposalId) localStorage.removeItem(draftRoot);
+      if (legacy) {
+        try {
+          if (JSON.parse(legacy)?.editProposalId === draft.editProposalId) {
+            localStorage.removeItem(draftRoot);
+          }
+        } catch {
+          localStorage.removeItem(draftRoot);
+        }
+      }
     } catch {
       toast.error('本机存储不足，请点暂存草稿');
     }
   });
   function selectProposal(id: string, version: string | null) {
     if (editMode !== 'none' && editProposalId === id) return;
-    if (!preview && !isLocked) restoreEditor(proposalKey(id), id);
+    if (!preview && !isLocked && !workspace?.locked) restoreEditor(proposalKey(id), id);
     onSelectVersion(version);
   }
   const updateNonce=useRef<number | null>(null);
@@ -566,20 +620,11 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
     if(id)onReceived?.(id);
     else {toast.success('已撤销本次主动更新');onSelectVersion(latestVersion?.id??null);}
   }
-  const correspondences: CorrespondenceDto[] = workspace?.correspondences ?? [];
-  const scopeSnapshot = workspace?.scopeSnapshot ?? undefined;
-  const proposals: SupplierProposalDto[] = workspace?.proposals ?? [];
-  const clarifications: ClarificationDto[] = workspace?.clarifications ?? [];
-
-  const contextRecords=useMemo(()=>[...workspace?.correspondences??[],...workspace?.cancelledCorrespondences??[]],[workspace]);
-  const context = useQuoteContext({
-    kind:'live',proposals,clarifications,correspondences:contextRecords,
-    selectedProposalId:editMode==='none' && (selectedEventId || selectedVersionId) ? null : selectedProposalId,
-    selectedEventId:editMode==='none'?selectedEventId:binding?.id,
-    selectedVersionId:editMode==='none'?selectedVersionId:null,currentScopeId:invitation.currentScopeCorrespondenceId,
-  });
-  const {proposal:viewingProposal,viewingVersion,latestVersion}=context;
   // 冻结下钻走独立的 FrozenPreview。实时也只比较此刻展开的一份报价。
+  const [compareBaseVersionId, setCompareBaseVersionId] = useState<string | null>(null);
+  useEffect(() => {
+    setCompareBaseVersionId(null);
+  }, [viewingVersion?.id, viewingProposal?.id]);
   const diff = useMemo(() => {
     if (editMode !== 'none' || (subView !== 'quote' && !fullscreenOpen) || !workspace?.agreement || !viewingVersion || !viewingProposal) return null;
     return diffVersions({
@@ -589,8 +634,17 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
       canViewPrice,
       sheets: workspace.agreement.sheets,
       receivedDocIds: context.receivedDocs,
+      baseVersionId: compareBaseVersionId,
     });
-  }, [editMode, subView, fullscreenOpen, workspace, viewingVersion, viewingProposal, context.receivedDocs, canViewPrice]);
+  }, [editMode, subView, fullscreenOpen, workspace, viewingVersion, viewingProposal, context.receivedDocs, canViewPrice, compareBaseVersionId]);
+  const previousVersionForDiff = useMemo(() => {
+    if (!diff || !viewingProposal) return null;
+    return viewingProposal.versions.find((v) => v.id === diff.previousVersionId) ?? null;
+  }, [diff, viewingProposal]);
+  const previousOriginsForDiff = useMemo(() => {
+    if (!diff || !workspace?.agreement?.sheets) return undefined;
+    return workspace.agreement.sheets[diff.previousVersionId]?.origins;
+  }, [diff, workspace]);
   const selectedRecord = correspondences.find(c=>c.id===selectedEventId);
   const bound=editMode==='new_supplier_version' && binding
     ? correspondences.find(c=>c.id===binding.id && c.deliveryStatus==='received' && !c.supplementTo) : undefined;
@@ -687,18 +741,43 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
   }, [correspondences, proposals, projectDocs, workspace?.agreement?.previews]);
 
 
-  const isViewingHistorical: boolean = Boolean(
-    viewingVersion && latestVersion && viewingVersion.id !== latestVersion.id,
+
+  const activeVersionIds = useMemo(
+    () =>
+      new Set(
+        proposals
+          .filter((p) => p.status === 'active' && Boolean(p.latestVersionId))
+          .map((p) => p.latestVersionId as string),
+      ),
+    [proposals],
+  );
+
+  const modalClarifications: ClarificationDto[] = useMemo(
+    () =>
+      clarModalMode === 'supplement'
+        ? clarifications
+        : clarifications.filter((c) => {
+            const matched = workspace?.agreement?.tasks.find((t) => t.id === c.id);
+            return taskBelongsToVersion(matched ?? { refs: c.refs }, '', {
+              historical: false,
+              activeVersionIds,
+            });
+          }),
+    [clarModalMode, clarifications, workspace?.agreement?.tasks, activeVersionIds],
   );
 
   const openClars: ClarificationDto[] = useMemo(
-    () => editMode !== 'new_supplier_version' || voluntary ? [] : clarifications.filter(c=>
-      !['resolved','accepted_deviation'].includes(c.status) &&
-      !isInternalTask(workspace?.agreement?.tasks.find(t=>t.id===c.id)??c) &&
-      (basis?.action.eventType!=='clarification_out' ||
-        c.refs.some(r=>r.refRole==='outbound_correspondence' && r.correspondenceId===basis.action.id))
-    ),
-    [clarifications, editMode, workspace?.agreement?.tasks, basis],
+    () => editMode !== 'new_supplier_version' || voluntary ? [] : clarifications.filter(c=> {
+      const matched = workspace?.agreement?.tasks.find(t=>t.id===c.id);
+      return (
+        !['resolved','accepted_deviation'].includes(c.status) &&
+        !isInternalTask(matched??c) &&
+        taskBelongsToVersion(matched ?? { refs: c.refs }, '', { historical: false, activeVersionIds }) &&
+        (basis?.action.eventType!=='clarification_out' ||
+          c.refs.some(r=>r.refRole==='outbound_correspondence' && r.correspondenceId===basis.action.id))
+      );
+    }),
+    [clarifications, editMode, voluntary, workspace?.agreement?.tasks, basis, activeVersionIds],
   );
   const pendingDraftCorrs: CorrespondenceDto[] = useMemo(
     () => correspondences.filter((c) => c.deliveryStatus === 'pending_notify'),
@@ -1012,16 +1091,53 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
     fromClarification = false,
     primary?: CorrespondenceDto,
   ): void => {
-    if (preview || isLocked) return;
+    if (preview || isLocked || (workspace?.locked && mode === 'internal_revision')) return;
     if(mode==='new_supplier_version' && targetProp?.latestVersionId && baseVer?.id!==targetProp.latestVersionId)
       return void toast.error('最新报价缺失，请刷新后重试');
     const draft=mode==='new_supplier_version'?targetProp?.draftPayload:null;
     const cacheKey=proposalKey(targetProp?.id??null);
     if (unsavedEditorCache.has(cacheKey) || localStorage.getItem(cacheKey)) {
-      const saved=unsavedEditorCache.get(cacheKey) ?? JSON.parse(localStorage.getItem(cacheKey) || 'null');
-      if (primary && saved?.binding?.id!==primary.id) return void toast.error('本机有其他来件的草稿，请先继续录入或清除该草稿');
-      restoreEditor(cacheKey,targetProp?.id??null);
-      return;
+      let saved: UnsavedLocalEditorDraft | null = unsavedEditorCache.get(cacheKey) ?? null;
+      if (!saved) {
+        try {
+          const raw = localStorage.getItem(cacheKey);
+          saved = raw ? (JSON.parse(raw) as UnsavedLocalEditorDraft | null) : null;
+        } catch {
+          clearDraft(cacheKey);
+          saved = null;
+        }
+      }
+      if (saved && workspace) {
+        const liveProp = saved.editProposalId
+          ? workspace.proposals.find((p) => p.id === saved!.editProposalId)
+          : null;
+        const staleMissingProp = Boolean(saved.editProposalId && !liveProp);
+        const staleVersion = Boolean(
+          liveProp && (saved.editBaseVersion?.id ?? null) !== (liveProp.latestVersionId ?? null),
+        );
+        const staleLock = Boolean(
+          liveProp &&
+            saved.editBaselineLockVersion !== null &&
+            saved.editBaselineLockVersion !== liveProp.lockVersion,
+        );
+        const staleReceipt = Boolean(
+          saved.binding?.id &&
+            !correspondences.some(
+              (c) => c.id === saved!.binding!.id && c.deliveryStatus === 'received',
+            ),
+        );
+        if (staleMissingProp || staleVersion || staleLock || staleReceipt) {
+          clearDraft(cacheKey);
+          saved = null;
+        }
+      }
+      if (saved) {
+        if (primary && saved.binding?.id !== primary.id) {
+          return void toast.error('本机有其他来件的草稿，请先继续录入或清除该草稿');
+        }
+        restoreEditor(cacheKey, targetProp?.id ?? null);
+        return;
+      }
     }
     if(primary && draft && draft.primaryCorrespondenceId!==primary.id)
       return void toast.error('本方案有其他草稿，请先处理原草稿');
@@ -1282,7 +1398,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
     if (openInFullscreen) setFullscreenOpen(true);
   };
 
-  // 就地创建并列备选方案（如 华南矿机 S2 全静压 312万）
+  // 就地创建并列备选方案（如 华辰重工 S2 备选方案 312万）
   const createProposalMutation = useMutation({
     mutationFn: () => {
       const nextNum: number = proposals.length + 1;
@@ -1555,6 +1671,34 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
     onError: (err: unknown) => toast.error(extractApiErrorMessage(err, '暂存草稿失败')),
   });
 
+  const clearServerDraftMutation = useMutation({
+    mutationFn: async (targetProp: SupplierProposalDto) =>
+      api.responses.saveDraft(projectId, targetProp.id, {
+        expectedLockVersion: targetProp.lockVersion,
+        draftPayload: null,
+      }),
+    retry: false,
+    onSuccess: (_res, targetProp) => {
+      clearDraft(proposalKey(targetProp.id));
+      if (editProposalId === targetProp.id) {
+        setEditMode('none');
+        setBinding(undefined);
+        setEditBaselineLockVersion(null);
+        setCarryForwardSourceVer(null);
+      }
+      setConfirmClearServerDraft(null);
+      setConfirmDiscard(false);
+      toast.success('已清除暂存草稿');
+      void queryClient.invalidateQueries({
+        queryKey: ['invitation-workspace', projectId, invitation.id],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['workbench-tree', projectId] });
+      void queryClient.invalidateQueries({ queryKey: ['overview', projectId] });
+      void queryClient.invalidateQueries({ queryKey: ['follow'] });
+    },
+    onError: (err: unknown) => toast.error(extractApiErrorMessage(err, '清除暂存草稿失败')),
+  });
+
   const publishMutation = useMutation({
     mutationFn: async () => {
       assertEditorScopeReady();
@@ -1788,7 +1932,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
             bucketId: up.bucketId,
             storagePath: up.filePath,
             fileUrl: up.url,
-            containsPrice: false,
+            containsPrice: true,
             uploadRequestId: `confirm-r${invitation.roundNo}-${Date.now()}`,
           });
           const link: { documentId: string; purposes: DocumentPurpose[] } = {
@@ -1801,10 +1945,11 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
       } else if (needsFormalLetter && existingDocs === 0) {
         throw new Error(`第 ${invitation.roundNo} 轮正式发出前必须先上传实发询价函附件`);
       }
+      const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
       return api.sourcing.confirmScopeChange(projectId, invitation.id, {
         expectedLockVersion: invitation.lockVersion,
         draftCorrespondenceId: draft.id,
-        occurredAt: sentOn ? sentOn + 'T00:00:00+08:00' : undefined,
+        occurredAt: sentOn && sentOn !== todayStr ? sentOn + 'T23:59:59+08:00' : undefined,
         channel: needsFormalLetter ? 'letter' : (draft.channel ?? undefined),
         documentLinks,
         idempotencyKey: `confirm-draft-${draft.id}`,
@@ -1867,7 +2012,17 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
   const readOnlyQuote = editMode === 'none';
   const selectableProposals = preview ? proposals.filter(p=>p.versions.length>0) : proposals;
   const showSelectors = selectableProposals.length > 1;
-  const busy = saveDraftMutation.isPending || publishMutation.isPending || createProposalMutation.isPending;
+  const busy =
+    saveDraftMutation.isPending ||
+    clearServerDraftMutation.isPending ||
+    publishMutation.isPending ||
+    createProposalMutation.isPending;
+
+  const isOriginsBackedVersion = Boolean(
+    viewingVersion &&
+      (Boolean(viewingVersion.documentOrigins?.length) ||
+        Boolean(workspace?.agreement?.sheets?.[viewingVersion.id]?.origins)),
+  );
 
   function quoteActions(inComparison: boolean) {
     if (preview) return null;
@@ -1890,25 +2045,30 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
                 <DropdownMenuItem onSelect={()=>enterEditor('new_supplier_version',viewingProposal,latestVersion,inComparison)}>
                   继续录入新版草稿
                 </DropdownMenuItem>}
+              {viewingProposal.hasDraft && (
+                <DropdownMenuItem onSelect={() => setConfirmClearServerDraft(viewingProposal)}>
+                  <Trash2 />清除暂存草稿
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={()=>{setFullscreenOpen(false);setReceiptDialog('update');}}>
                 <Plus />登记厂家新来件
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => enterEditor('internal_revision', viewingProposal, viewingVersion, inComparison)}>
+              {!workspace?.locked && !isOriginsBackedVersion && <DropdownMenuItem onSelect={() => enterEditor('internal_revision', viewingProposal, viewingVersion, inComparison)}>
                 <Edit3 />更正本版笔误
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
             </>
           )}
           {!inComparison && (
             <>
               {!isLocked && readOnlyQuote && (
                 <>
-                  <DropdownMenuItem onSelect={() => {
+                  {!workspace?.locked && <DropdownMenuItem onSelect={() => {
                     setCreatingProposal(true);
                     setNewPropTitle('方案' + (proposals.length + 1));
                     scrollBody.current?.scrollTo(0, 0);
                   }}>
                     <Plus />新增备选方案
-                  </DropdownMenuItem>
+                  </DropdownMenuItem>}
                   <DropdownMenuSeparator />
                   {viewingVersion && !readIntegrityHold(viewingVersion) && (
                     <DropdownMenuItem onSelect={onMatch}>找同报厂家</DropdownMenuItem>
@@ -2492,13 +2652,24 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
           ) : null}
           {!isLocked && <div className="flex flex-wrap justify-center gap-2">
             {viewingProposal?.hasDraft ? (
-              <Button
-                size="sm"
-                onClick={() => enterEditor('new_supplier_version', viewingProposal, null, false)}
-              >
-                <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                继续填写已暂存草稿
-              </Button>
+              <>
+                <Button
+                  size="sm"
+                  onClick={() => enterEditor('new_supplier_version', viewingProposal, null, false)}
+                >
+                  <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+                  继续填写已暂存草稿
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={clearServerDraftMutation.isPending}
+                  onClick={() => setConfirmClearServerDraft(viewingProposal)}
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  清除暂存草稿
+                </Button>
+              </>
             ) : (
               <Button
                 size="sm"
@@ -2535,6 +2706,9 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
         <QuoteRead
           canViewPrice={canViewPrice}
           diff={diff}
+          previousVersionForDiff={previousVersionForDiff}
+          previousOriginsForDiff={previousOriginsForDiff}
+          onChangeBaseVersion={setCompareBaseVersionId}
           scopeItems={relatedScope===scopeSnapshot?.correspondenceId ? scopeDemandItems : undefined}
           sources={inboundDocs}
           agreement={agreement}
@@ -2585,12 +2759,13 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
   }, [preview, viewingVersion, selectedVersionId, contextDocs]);
   const popupInitialFocus = useMemo(
     () =>
-      popup && (popup.focusFieldId || popup.focusTaskId || popup.focusQuoteSection || popup.focusLineId)
+      popup && (popup.focusFieldId || popup.focusTaskId || popup.focusQuoteSection || popup.focusLineId || popup.focusListChange)
         ? {
             lineId: popup.focusLineId,
             fieldId: popup.focusFieldId,
             taskId: popup.focusTaskId,
             quoteSection: popup.focusQuoteSection,
+            listChange: popup.focusListChange,
             stamp: popup.focusStamp ?? 1,
           }
         : undefined,
@@ -2599,6 +2774,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
       popup?.focusFieldId,
       popup?.focusTaskId,
       popup?.focusQuoteSection,
+      popup?.focusListChange,
       popup?.focusStamp,
     ],
   );
@@ -2661,9 +2837,13 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
   );
   const openedDesk = useRef<number | null>(null);
   useEffect(()=>{
-    if ((triggerAction?.type !== 'clarify' && triggerAction?.type !== 'tasks') || isLocked || preview ||
-        openedDesk.current === triggerAction.nonce) return;
-    if (triggerAction.type === 'clarify') {
+    if (
+      (triggerAction?.type !== 'clarify' && triggerAction?.type !== 'tasks') ||
+      (triggerAction.type === 'clarify' && isLocked) ||
+      preview ||
+      openedDesk.current === triggerAction.nonce
+    ) return;
+    if (triggerAction.type === 'clarify' && !agreement.active) {
       openedDesk.current = triggerAction.nonce;
       setClarModalMode('send');
       setClarSupplementTarget(null);
@@ -2673,6 +2853,10 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
     }
     if (!agreement.active) return;
     openedDesk.current = triggerAction.nonce;
+    if (triggerAction.type === 'clarify' && triggerAction.issueIds?.length) {
+      agreement.openRound('compose',triggerAction.issueIds);
+      return;
+    }
     if(triggerAction.issueIds?.length===1) {
       agreement.focusTask(triggerAction.issueIds[0],'inspect');
       return;
@@ -2931,6 +3115,23 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
           )}
           </div></details>}
   </>;
+  const activeProposalVersionIds = new Set(
+    proposals
+      .filter((p) => p.status === 'active' && Boolean(p.latestVersionId))
+      .map((p) => p.latestVersionId as string),
+  );
+  const isHistoricalClarification = (() => {
+    if (request?.eventType !== 'clarification_out' || context.issues.length === 0) return false;
+    const taskCtxById = new Map((workspace?.agreement?.tasks ?? []).map((t) => [t.id, t.context]));
+    return context.issues.every((iss) => {
+      const ctxVerId = taskCtxById.get(iss.id)?.versionId?.trim() || '';
+      if (ctxVerId) return !activeProposalVersionIds.has(ctxVerId);
+      const raisedIds = (iss.refs ?? [])
+        .filter((r) => r.refRole === 'raised_on_version' && Boolean(r.proposalVersionId))
+        .map((r) => r.proposalVersionId as string);
+      return raisedIds.length > 0 && raisedIds.every((vid) => !activeProposalVersionIds.has(vid));
+    });
+  })();
   const clarification=request?.eventType==='clarification_out' && (
                   <ClarificationReceiptBox key={request.id}
                     projectId={projectId}
@@ -2941,8 +3142,8 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
                     clarifications={clarifications}
                     proposals={proposals}
                     docs={[...outboundDocs, ...inboundDocs]}
-                    locked={isLocked}
-                    readOnly={Boolean(preview)}
+                    locked={isLocked || isHistoricalClarification}
+                    readOnly={Boolean(preview) || isHistoricalClarification}
                     onPreviewDoc={setFilePreview}
                     onOpenSupplement={(rec) => {
                       setClarModalMode('supplement');
@@ -2983,9 +3184,9 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-100 px-3 py-2 text-xs text-zinc-700">
           <span className="inline-flex items-center gap-1.5 font-medium text-zinc-800">
             <Lock className="h-3.5 w-3.5 text-zinc-500" />
-            {workspace.locked?'已锁定 · 整条询价只读':'当前询价只读'}
+            {isViewingHistorical ? '已选定 · 历史版本只读' : '已选定 · 原定标记录保留'}
           </span>
-          {!preview && workspace.locked && onLock && (
+          {writable && workspace.locked && onLock && (
             <Button
               type="button"
               size="sm"
@@ -2993,7 +3194,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
               className="h-7 bg-white text-xs"
               onClick={onLock}
             >
-              解锁
+              查看定标
             </Button>
           )}
         </div>
@@ -3084,7 +3285,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
               {canViewPrice ? '加入比价' : '加入对比'}
             </button>
           )}
-          {!preview && !isLocked && readOnlyQuote && canResume && !context.unavailable && <button type="button" className="quote-compare-source" onClick={()=>restoreEditor(draftKey,viewingProposal?.id??null)}>继续录入</button>}
+          {!preview && !isLocked && !workspace?.locked && readOnlyQuote && canResume && !context.unavailable && <button type="button" className="quote-compare-source" onClick={()=>restoreEditor(draftKey,viewingProposal?.id??null)}>继续录入</button>}
           {!preview && ((!isLocked && readOnlyQuote) || (readOnlyQuote && viewingVersion && onMatch) || onOpenFollow) && quoteActions(false)}
           {popup?.onOpenFullPage && (
             <button
@@ -3274,7 +3475,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
               </div>}
               {canHandle && !ambiguous && (root || request) && <ExchangeActions key={'actions:'+(root?.id??request?.id??'none')}
                 projectId={projectId} invitation={clarificationInvitation} context={context}
-                onSupplement={()=>setReceiptDialog('supplement')} onUndo={()=>refreshBatch()}
+                canUndo={!workspace?.locked} onSupplement={()=>setReceiptDialog('supplement')} onUndo={()=>refreshBatch()}
                 onManual={p=>enterEditor('new_supplier_version',p,p?.versions.find(v=>v.id===p.latestVersionId)??null,false,
                   request?.eventType==='clarification_out',root)}>
                 {!root && !clarification && !viewingProposal?.hasDraft && filing}
@@ -3438,17 +3639,79 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
       <Dialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <DialogContent className="max-w-md">
           <DialogTitle>放弃本次编辑？</DialogTitle>
-          <p className="text-sm text-zinc-600">将清除这份报价的本机录入内容，已保存的报价不受影响。</p>
+          {(() => {
+            const editingProp = editProposalId
+              ? proposals.find((p) => p.id === editProposalId)
+              : null;
+            const hasServerDraft = Boolean(editingProp?.hasDraft);
+            return (
+              <>
+                <p className="text-sm text-zinc-600">
+                  {hasServerDraft
+                    ? '可仅退出当前本机编辑，或一并清除云端已暂存的报价草稿；已发布的正式报价不受影响。'
+                    : '将清除这份报价的本机录入内容，已保存的报价不受影响。'}
+                </p>
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="outline" onClick={() => setConfirmDiscard(false)}>继续编辑</Button>
+                  {hasServerDraft && editingProp && (
+                    <Button
+                      variant="outline"
+                      disabled={clearServerDraftMutation.isPending}
+                      onClick={() => {
+                        clearDraft(draftCacheKey);
+                        setEditMode('none');
+                        setBinding(undefined);
+                        setEditBaselineLockVersion(null);
+                        setCarryForwardSourceVer(null);
+                        setConfirmDiscard(false);
+                      }}
+                    >
+                      仅放弃本机
+                    </Button>
+                  )}
+                  <Button
+                    variant="destructive"
+                    disabled={clearServerDraftMutation.isPending}
+                    onClick={() => {
+                      if (hasServerDraft && editingProp) {
+                        clearServerDraftMutation.mutate(editingProp);
+                      } else {
+                        clearDraft(draftCacheKey);
+                        setEditMode('none');
+                        setBinding(undefined);
+                        setEditBaselineLockVersion(null);
+                        setCarryForwardSourceVer(null);
+                        setConfirmDiscard(false);
+                      }
+                    }}
+                  >
+                    {hasServerDraft ? (clearServerDraftMutation.isPending ? '清除中...' : '清除草稿并退出') : '放弃修改'}
+                  </Button>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={Boolean(confirmClearServerDraft)} onOpenChange={(open) => { if (!open) setConfirmClearServerDraft(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogTitle>清除已暂存的报价草稿？</DialogTitle>
+          <p className="text-sm text-zinc-600">
+            将清除方案「{confirmClearServerDraft?.proposalCode} {confirmClearServerDraft?.title}」未发布的暂存草稿（含本机缓存），已发布的正式报价与原件不受影响。清除后即可正常重新录价或换版。
+          </p>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setConfirmDiscard(false)}>继续编辑</Button>
-            <Button variant="destructive" onClick={() => {
-              clearDraft(draftCacheKey);
-              setEditMode('none');
-              setBinding(undefined);
-              setEditBaselineLockVersion(null);
-              setCarryForwardSourceVer(null);
-              setConfirmDiscard(false);
-            }}>放弃修改</Button>
+            <Button variant="outline" disabled={clearServerDraftMutation.isPending} onClick={() => setConfirmClearServerDraft(null)}>取消</Button>
+            <Button
+              variant="destructive"
+              disabled={clearServerDraftMutation.isPending}
+              onClick={() => {
+                if (confirmClearServerDraft) {
+                  clearServerDraftMutation.mutate(confirmClearServerDraft);
+                }
+              }}
+            >
+              {clearServerDraftMutation.isPending ? '清除中...' : '确认清除草稿'}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -3499,7 +3762,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
           projectName={projectName}
           viewer={viewer}
           invitation={clarificationInvitation}
-          clarifications={clarifications}
+          clarifications={modalClarifications}
           reviewTasks={agreement.invitationTasks}
           preselectedIssueIds={clarPreselectIds}
           supplementTarget={clarSupplementTarget}

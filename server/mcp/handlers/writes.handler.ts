@@ -1,3 +1,4 @@
+import { scopeUpdatesSchema } from '@server/domain/sourcing-validation';
 import { z } from 'zod';
 import type { Infer, McpContext, McpToolResult } from '@lark-apaas/fullstack-nestjs-core';
 import type {
@@ -22,6 +23,7 @@ import {
   buildQuotePreviewSummaryMarkdown,
   SimpleVerifiedQuoteSchema,
   type CompiledQuoteResult,
+  type PreviewPreviousVersionContext,
 } from '@server/domain/quote-compiler';
 import type { OperationPreviewReceipt } from '@server/modules/documents-auth/operation-receipts.service';
 import {
@@ -401,6 +403,11 @@ export const ClarificationActionInput = {
     .uuid()
     .optional()
     .describe('对应外发往来记录 UUID（reply / supplement / undo / end 动作时传入）'),
+  versionId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe('多方案并存时为 send 动作中 newQuestions 显式锚定的当前有效报价版本 UUID（可选）'),
   expectedLockVersion: z.number().int().min(1).describe('询价邀请的乐观锁版本号（agreementLockVersion / lockVersion）'),
   idempotencyKey: z.string().trim().min(1).max(120).describe('本次操作幂等键'),
   channel: z
@@ -434,10 +441,7 @@ export const ClarificationActionInput = {
     .max(300)
     .optional()
     .describe('外发时随函新建的补充澄清问题列表'),
-  syncActiveListScope: z
-    .boolean()
-    .optional()
-    .describe('外发要求基于新版清单重报时设为 true，自动将邀请询价范围同步至当前激活设备清单版本'),
+  scopeUpdates: scopeUpdatesSchema.optional().describe('仅外发变更时逐项指定本厂已询设备及当前修订，省略数量则保留本厂原询价数量'),
 };
 
 export const ClarificationActionOutput = {
@@ -465,6 +469,7 @@ export async function handleClarificationAction(
       action: input.action,
       invitationId: input.invitationId,
       ...(input.requestId !== undefined ? { requestId: input.requestId } : {}),
+      ...(input.versionId !== undefined ? { versionId: input.versionId } : {}),
       expectedLockVersion: input.expectedLockVersion,
       idempotencyKey: input.idempotencyKey,
       ...(input.channel !== undefined ? { channel: input.channel } : {}),
@@ -473,7 +478,7 @@ export async function handleClarificationAction(
       issues: input.issues.map((q) => ({ id: q.id, lockVersion: q.lockVersion })),
       ...(input.documentIds !== undefined ? { documentIds: input.documentIds } : {}),
       ...(input.newQuestions !== undefined ? { newQuestions: input.newQuestions } : {}),
-      ...(input.syncActiveListScope === true ? { syncActiveListScope: true } : {}),
+      ...(input.scopeUpdates ? { scopeUpdates: input.scopeUpdates } : {}),
     };
     const out = await deps.letterCommand(input.projectId, caller.actor, payload);
     return {
@@ -570,7 +575,7 @@ export const DocumentUploadControlledInput = {
   containsPrice: z
     .boolean()
     .optional()
-    .describe('original/stage_chunk 模式是否含价；省略时项目级受控上传默认 true（含价原件禁止降级）'),
+    .describe('original/stage_chunk 模式是否受价格权限保护；凡挂到供应商名下（传 supplierId）的文件一律强制为 true，省略时项目级受控上传默认 true'),
   expectedSha256: z
     .string()
     .trim()
@@ -747,7 +752,7 @@ export async function handleDocumentUploadControlled(
         supplierId: input.supplierId,
         fileName: input.fileName,
         fileExt: input.fileExt,
-        containsPrice: input.containsPrice,
+        containsPrice: input.supplierId ? true : input.containsPrice,
         expectedSha256: input.expectedSha256,
         uploadRequestId: input.uploadRequestId,
         ...(input.contentBase64 ? { contentBase64: input.contentBase64 } : {}),
@@ -923,13 +928,13 @@ export interface QuotePublishVerifiedDeps {
     proposalId: string,
     quoteInput: unknown,
     actor: RequestActor,
-    options?: { dryRun?: boolean },
   ): Promise<{
     compiled: CompiledQuoteResult;
     supplierName: string;
     roundNo: number;
     proposalCode: string;
     documentNames: Map<string, string>;
+    previousVersionForPreview?: PreviewPreviousVersionContext | null;
   }>;
   publishVersion(
     projectId: string,
@@ -1105,6 +1110,7 @@ export async function handleQuotePublishVerified(
         roundNo: number;
         proposalCode: string;
         documentNames: Map<string, string>;
+        previousVersionForPreview?: PreviewPreviousVersionContext | null;
       }
     | undefined;
 
@@ -1118,7 +1124,6 @@ export async function handleQuotePublishVerified(
         targetProposalId,
         input.quote,
         caller.actor,
-        { dryRun: input.mode === 'preview' },
       );
       dtoBase = res.compiled.dto;
       const cleanForHash: Record<string, unknown> = {};
@@ -1133,6 +1138,7 @@ export async function handleQuotePublishVerified(
         roundNo: res.roundNo,
         proposalCode: res.proposalCode,
         documentNames: res.documentNames,
+        previousVersionForPreview: res.previousVersionForPreview ?? null,
       };
     } catch (err: unknown) {
       mapServiceErrorToMcp(err, '报价审定数据校验失败，请核对设备编号、发函数量与原件摘录');
@@ -1195,6 +1201,7 @@ export async function handleQuotePublishVerified(
         receivedDocCount: lc.receivedDocCount,
         carriedDocCount: lc.carriedDocCount,
         documentNames: compiledMeta?.documentNames,
+        previousVersion: compiledMeta?.previousVersionForPreview ?? null,
       });
       return {
         structuredContent: {

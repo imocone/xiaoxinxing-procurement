@@ -262,3 +262,85 @@ test('v2.5 P0-01/P0-02：currentResponse=false 退出排名；未知 calcRuleVer
   assert.equal(degraded.combination.isCombinationValid, false);
   assert.equal(degraded.targetItems.length, 0);
 });
+
+test('20 项改 1 项只挡本项，S1、S2 认可互不影响，选满后落选厂无变更标签，Excel 回读一致', async () => {
+  const targets = Array.from({ length: 20 }, (_, index) => ({
+    ...itemA1, projectItemId: 'item-' + index, itemCode: 'P' + index, currentRevisionId: 'r2',
+  }));
+  const ids = targets.map((item) => item.projectItemId);
+  const columns = ['s1', 's2', 'other', 'waiting'].map((id) => {
+    const lines = targets.map((item, index) => {
+      const line = mkLine(id, '10000');
+      const lineId = id + '-' + index;
+      return { ...line, id: lineId, lineNo: index + 1, itemLinks: [{
+        ...line.itemLinks[0], id: 'link-' + lineId, quoteLineId: lineId,
+        projectItemId: item.projectItemId, itemCode: item.itemCode,
+      }] };
+    });
+    return mkCol(id, id.startsWith('s') ? 'winner' : id, id, '200000', {
+      lines, proposalId: id, currentResponse: true, currentScopeItemIds: ids, scopeItemIdsAtQuoteTime: ids,
+    });
+  });
+  const common = {
+    ...baseMeta, currentScopeItemIds: ids,
+    scopeRevisionByItemId: Object.fromEntries(ids.map((id, i) => [id, i ? 'r2' : 'r1'])),
+  };
+  const res = evaluateComparisonMatrix({
+    scopeMode: 'custom_items', targetItems: targets, columns,
+    columnMetaByVersionId: {
+      s1: { ...common, listChanges: { 'item-0': { accepted: true } } },
+      s2: { ...common, listChanges: { 'item-0': { requoteSent: true } } },
+      other: { ...common, listChanges: { 'item-0': { suppressed: true, requoteSent: true } } },
+      waiting: common,
+    },
+    selectedLines: [], comparisonCurrency: 'CNY', minorUnit: 2, exchangeRates: [],
+  });
+  const cells = res.targetItems[0].cellsByVersionId;
+  assert.equal(cells.s1.requirementChangedSinceScope, false);
+  assert.equal(cells.other.requirementChangedSinceScope, false);
+  assert.equal(cells.other.riskFlags?.some(f => f.code === 'REQUIREMENT_CHANGED') ?? false, false);
+  assert.equal(cells.s2.riskFlags?.find(f => f.code === 'REQUIREMENT_CHANGED')?.label, '已让重报');
+  assert.equal(cells.waiting.riskFlags?.find(f => f.code === 'REQUIREMENT_CHANGED')?.label, '清单有改');
+  assert.ok(cells.s2.awardBlockers?.length);
+  assert.equal(res.targetItems.filter(r => !r.cellsByVersionId.s2.awardBlockers?.length).length, 19);
+  assert.ok(res.targetItems.every(r => r.cellsByVersionId.s2.rankAmountMinor === '10000'));
+  const technical = evaluateComparisonMatrix({
+    scopeMode: 'custom_items', targetItems: targets,
+    columns: columns.slice(1, 2).map((column) => ({
+      ...column, coverTotalMinor: null, computedLinesTotalMinor: null,
+      lines: column.lines.map((line) => ({
+        ...line, unitPriceDecimal: null, supplierLineTotalMinor: null, computedLineTotalMinor: null,
+      })),
+    })),
+    columnMetaByVersionId: { s2: { ...common, listChanges: { 'item-0': { requoteSent: true } } } },
+    selectedLines: [], comparisonCurrency: 'CNY', minorUnit: 2, exchangeRates: [],
+  });
+  const masked = technical.targetItems[0].cellsByVersionId.s2;
+  assert.equal(masked.riskFlags?.find((flag) => flag.code === 'REQUIREMENT_CHANGED')?.label, '已让重报');
+  assert.ok(masked.lines?.length);
+  assert.ok(masked.rankAmountMinor == null);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await renderComparisonWorkbook('变更验证', res, { isLive: true }));
+  const text = JSON.stringify(workbook.worksheets[0].getSheetValues());
+  assert.equal(text.match(/已让重报/g)?.length, 1);
+  assert.equal(text.match(/清单有改/g)?.length, 1);
+});
+
+test('单厂只改询价数量也逐项标记并阻止组合，认可后恢复，原报价总额保持不变', () => {
+  const evaluate = (accepted: boolean) => evaluateComparisonMatrix({
+    scopeMode: 'custom_items', targetItems: [itemA1],
+    columns: [mkCol('v', 'supplier', '甲厂', '10000')],
+    columnMetaByVersionId: { v: {
+      ...baseMeta, quotedInquiryQuantities: { 'item-a1': '1' }, currentInquiryQuantities: { 'item-a1': '2' },
+      listChanges: { 'item-a1': { accepted } },
+    } },
+    selectedLines: [{ quoteLineId: 'ln-v' }], comparisonCurrency: 'CNY', minorUnit: 2, exchangeRates: [],
+  });
+  const pending = evaluate(false);
+  assert.equal(pending.targetItems[0].cellsByVersionId.v.requirementChangedSinceScope, true);
+  assert.equal(pending.combination.isCombinationValid, false);
+  const accepted = evaluate(true);
+  assert.equal(accepted.targetItems[0].cellsByVersionId.v.requirementChangedSinceScope, false);
+  assert.equal(accepted.combination.isCombinationValid, true);
+  assert.equal(accepted.columns[0].coverTotalMinor, '10000');
+});

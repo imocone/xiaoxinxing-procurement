@@ -8,6 +8,7 @@ import {
 import {
   compileSimpleVerifiedQuote,
   type CompiledQuoteResult,
+  type PreviewPreviousVersionContext,
   type QuoteCompilerScopeItem,
 } from '@server/domain/quote-compiler';
 import type { OriginalRegister } from '@shared/review';
@@ -300,7 +301,7 @@ export const hydrateProposalsFromBundle = (
       completeness,
       documentLinks: vDocs,
       lines: vLines,
-      integrityHold: canViewPrice ? attachEvidence(vLines,evidence?.[verId]) : undefined,
+      integrityHold: attachEvidence(vLines, evidence?.[verId]),
       createdAt: toIsoString(v.createdAt as string | Date | null),
     });
     versByProp.set(propId, list);
@@ -459,6 +460,38 @@ export class ResponsesService {
         lockVersion: Number(out.lockVersion ?? 1),
         versions: [],
         createdAt: toIsoString(out.createdAt as string | Date | null),
+      };
+    } catch (err: unknown) {
+      mapPgCommandError(err);
+    }
+  }
+
+  /** 安全删除 0 版本、0 草稿、无引用的空报价方案 */
+  async deleteEmptyProposal(
+    projectId: string,
+    proposalId: string,
+    actor: RequestActor,
+  ): Promise<{ deleted: true; projectId: string; proposalId: string; proposalCode: string; title: string }> {
+    await this.accessGuard.assertProjectAccess(projectId, actor, { requireWrite: true, requirePrice: true });
+    const payload = {
+      projectId,
+      proposalId,
+      actorId: actor.userId,
+    };
+    try {
+      const res = await this.db.execute(
+        sql`SELECT v2_cmd_delete_empty_proposal(${JSON.stringify(payload)}::jsonb) AS result`,
+      );
+      const out = (res as unknown as Array<{ result?: Record<string, unknown> }>)[0]?.result;
+      if (!out || out.deleted !== true) {
+        throw new InternalServerErrorException('删除空报价方案未返回有效回执');
+      }
+      return {
+        deleted: true,
+        projectId: String(out.projectId ?? projectId),
+        proposalId: String(out.proposalId ?? proposalId),
+        proposalCode: String(out.proposalCode ?? ''),
+        title: String(out.title ?? ''),
       };
     } catch (err: unknown) {
       mapPgCommandError(err);
@@ -1089,6 +1122,7 @@ export class ResponsesService {
       WHERE project_id = ${projectId}::uuid
         AND status NOT IN ('resolved', 'accepted_deviation')
         AND COALESCE(review_context->>'blocking', 'false') = 'true'
+        AND review_context->>'listChangeRequote' IS DISTINCT FROM 'true'
     `)) as unknown as Array<{
       invitation_id: string;
       version_id: string;
@@ -1226,9 +1260,8 @@ export class ResponsesService {
           // 兼容历史仅人工复核（无 originalKey）且无独立双读原表场景：hasOriginalReceipt 明确保持 false
           hasOriginalReceipt = false;
         }
-        // Align with v2_review_level: latest active version inherits unresolved blockers
-        // from earlier versions of the same proposal AND invitation-level carried blockers (proposalId IS NULL)
-        // whose scope applies (wholeOffer / unscoped / matching quoted lineIds or itemIds).
+        // Align with v2_review_level (0060): each version owns its own blockers;
+        // latest active version only inherits unscoped invitation-level carried blockers (versionId === '').
         const versionLineIds = new Set(v.lines.map((ln) => ln.id));
         const versionItemIds = new Set(
           v.lines.flatMap((ln) => (ln.itemLinks ?? []).map((il) => il.projectItemId)),
@@ -1238,12 +1271,12 @@ export class ResponsesService {
           if (b.invitationId !== p.invitationId) continue;
           const matchesProposal = b.proposalId === p.id || b.proposalId === '';
           if (!matchesProposal) continue;
-          if (!isLatest && b.versionId !== v.id) continue;
           if (b.versionId === v.id) {
             openBlockingIssueCount += 1;
             continue;
           }
-          // Latest version inheriting older-version or invitation-level carried blocker
+          if (!isLatest || b.versionId !== '') continue;
+          // Latest version inheriting unscoped invitation-level carried blocker (versionId === '')
           const scopeApplies =
             b.wholeOffer ||
             b.unscoped ||
@@ -1367,13 +1400,13 @@ export class ResponsesService {
     proposalId: string,
     quoteInput: unknown,
     actor: RequestActor,
-    options?: { dryRun?: boolean },
   ): Promise<{
     compiled: CompiledQuoteResult;
     supplierName: string;
     roundNo: number;
     proposalCode: string;
     documentNames: Map<string, string>;
+    previousVersionForPreview: PreviewPreviousVersionContext | null;
   }> {
     await this.accessGuard.assertProjectAccess(projectId, actor, {
       requireWrite: true,
@@ -1416,12 +1449,9 @@ export class ResponsesService {
     );
     const corrRows = (await this.db.execute(sql`
       SELECT c.id, c.event_type, c.request_id, c.based_on_scope_id,
-             COALESCE(c.occurred_at, c._created_at) AS corr_at,
-             COALESCE(req.occurred_at, req._created_at) AS req_at,
-             COALESCE(p.active_list_version_no, 1) AS active_list_version_no
+             req.event_type AS request_event_type
       FROM correspondence c
-      JOIN projects p ON p.id = c.project_id
-      LEFT JOIN correspondence req ON req.id = c.request_id AND req.project_id = c.project_id
+      LEFT JOIN correspondence req ON req.id = c.request_id
       WHERE c.project_id = ${projectId}::uuid
         AND c.invitation_id = ${meta.invitation_id}::uuid
         AND c.id = ${primaryCorrId}::uuid
@@ -1430,39 +1460,90 @@ export class ResponsesService {
       event_type: string;
       request_id: string | null;
       based_on_scope_id: string | null;
-      corr_at: string | Date | null;
-      req_at: string | Date | null;
-      active_list_version_no: number;
+      request_event_type: string | null;
     }>;
     const corr = corrRows[0];
     if (!corr) throw new BadRequestException('找不到对应的厂家来件记录');
-    let basedOnScopeId = corr.based_on_scope_id ?? meta.current_scope_correspondence_id;
 
-    // 当项目设备清单已升级至 V2+ 且厂家提交 v2+ 新版报价时，确保邀请发函范围已同步至当前激活清单，
-    // 仅在正式 commit 时写库同步，preview 预演阶段严禁改写正式发函范围。
-    if (
-      !options?.dryRun &&
-      rawObj.publishMode !== 'internal_revision' &&
-      meta.latest_version_id !== null &&
-      !corr.based_on_scope_id &&
-      Number(corr.active_list_version_no ?? 1) > 1
-    ) {
-      const syncRows = (await this.db.execute(sql`
-        SELECT v2_internal_sync_invitation_scope_to_active_list(
-          ${projectId}::uuid,
-          ${meta.invitation_id}::uuid,
-          LEAST(
-            COALESCE(${corr.req_at ? new Date(corr.req_at).toISOString() : null}::timestamptz, CURRENT_TIMESTAMP),
-            COALESCE(${corr.corr_at ? new Date(corr.corr_at).toISOString() : null}::timestamptz, CURRENT_TIMESTAMP),
-            CURRENT_TIMESTAMP
-          ) - interval '1 millisecond',
-          ${actor.userName}
-        ) AS scope_id
-      `)) as unknown as Array<{ scope_id: string | null }>;
-      if (syncRows[0]?.scope_id) {
-        basedOnScopeId = syncRows[0].scope_id;
+    const isInternalRevision = rawObj.publishMode === 'internal_revision';
+    const baseVerIdForLookup =
+      typeof rawObj.baseVersionId === 'string' && /^[0-9a-f-]{36}$/i.test(rawObj.baseVersionId)
+        ? rawObj.baseVersionId
+        : meta.latest_version_id;
+    let baseVerScopeId: string | null = null;
+    let baseVerPrimaryCorrId: string | null = null;
+    let previousVersionForPreview: PreviewPreviousVersionContext | null = null;
+    if (baseVerIdForLookup) {
+      const baseVerRows = (await this.db.execute(sql`
+        SELECT v.based_on_scope_correspondence_id,
+               v.primary_correspondence_id,
+               v.supplier_version_no,
+               v.delivery_terms,
+               v.valid_until,
+               v.tax_mode,
+               v.tax_rate,
+               v.currency,
+               v.minor_unit,
+               v.cover_total_minor,
+               v.commercial_terms_json,
+               v.commercial_conditions_json,
+               r.response_json->'snapshotFields' AS snapshot_fields_json
+        FROM proposal_versions v
+        LEFT JOIN command_receipts r
+          ON r.project_id = v.project_id
+         AND r.command_type = 'quote_verified'
+         AND r.idempotency_key = v.id::text
+        WHERE v.project_id = ${projectId}::uuid
+          AND v.proposal_id = ${proposalId}::uuid
+          AND v.id = ${baseVerIdForLookup}::uuid
+        LIMIT 1
+      `)) as unknown as Array<{
+        based_on_scope_correspondence_id: string | null;
+        primary_correspondence_id: string | null;
+        supplier_version_no: number | null;
+        delivery_terms: string | null;
+        valid_until: string | null;
+        tax_mode: string | null;
+        tax_rate: string | null;
+        currency: string | null;
+        minor_unit: number | null;
+        cover_total_minor: string | null;
+        commercial_terms_json: unknown;
+        commercial_conditions_json: unknown;
+        snapshot_fields_json: unknown;
+      }>;
+      const bRow = baseVerRows[0];
+      baseVerScopeId = bRow?.based_on_scope_correspondence_id ?? null;
+      baseVerPrimaryCorrId = bRow?.primary_correspondence_id ?? null;
+      if (bRow && !isInternalRevision) {
+        const taxStr = String(bRow.tax_mode ?? 'unknown');
+        previousVersionForPreview = {
+          supplierVersionNo: Number(bRow.supplier_version_no ?? 1),
+          deliveryTerms: bRow.delivery_terms ?? null,
+          validUntil: bRow.valid_until ?? null,
+          taxMode: isTaxMode(taxStr) ? taxStr : 'unknown',
+          taxRate: bRow.tax_rate != null ? normalizeDecimalText(String(bRow.tax_rate)) : null,
+          currency: String(bRow.currency ?? 'CNY'),
+          minorUnit: Number(bRow.minor_unit ?? 2),
+          coverTotalMinor: bRow.cover_total_minor != null ? String(bRow.cover_total_minor) : null,
+          computedLinesTotalMinor: null,
+          commercialTerms: isPlainRecord(bRow.commercial_terms_json)
+            ? (bRow.commercial_terms_json as CommercialTerms)
+            : {},
+          commercialConditions: readCommercialConditionsSafely(bRow.commercial_conditions_json),
+          snapshotFields: Array.isArray(bRow.snapshot_fields_json)
+            ? (bRow.snapshot_fields_json as import('@shared/review').ReviewField[])
+            : [],
+        };
       }
     }
+
+    // 内部修订/补技术协议严格沿用基准版本的发函范围，避免中途清单变更导致范围快照不匹配；
+    // 正式新版读取真实来件与已发范围。
+    const basedOnScopeId =
+      (isInternalRevision ? baseVerScopeId : null) ??
+      corr.based_on_scope_id ??
+      meta.current_scope_correspondence_id;
 
     const scopeRows = (await this.db.execute(sql`
       SELECT s.project_item_id,
@@ -1553,17 +1634,32 @@ export class ResponsesService {
     }
 
     let previousOriginal: OriginalRegister | null = null;
-    if (meta.latest_version_id) {
-      const origRecRows = (await this.db.execute(sql`
-        SELECT cr.response_json->'original' AS orig
-        FROM command_receipts cr
-        WHERE cr.project_id = ${projectId}::uuid
-          AND cr.command_type = 'quote_original'
-          AND cr.idempotency_key LIKE ${`${proposalId}:%`}
-        ORDER BY cr._created_at DESC
+    if (baseVerIdForLookup) {
+      const boundOrigRows = (await this.db.execute(sql`
+        SELECT orig.response_json->'original' AS orig
+        FROM command_receipts ver
+        JOIN command_receipts orig
+          ON orig.project_id = ver.project_id
+         AND orig.command_type = 'quote_original'
+         AND orig.idempotency_key = ver.response_json->>'originalKey'
+        WHERE ver.project_id = ${projectId}::uuid
+          AND ver.command_type = 'quote_verified'
+          AND ver.idempotency_key = ${baseVerIdForLookup}
         LIMIT 1
       `)) as unknown as Array<{ orig: OriginalRegister | null }>;
-      previousOriginal = origRecRows[0]?.orig ?? null;
+      previousOriginal = boundOrigRows[0]?.orig ?? null;
+      if (!previousOriginal) {
+        const origRecRows = (await this.db.execute(sql`
+          SELECT cr.response_json->'original' AS orig
+          FROM command_receipts cr
+          WHERE cr.project_id = ${projectId}::uuid
+            AND cr.command_type = 'quote_original'
+            AND cr.idempotency_key LIKE ${`${proposalId}:%`}
+          ORDER BY cr._created_at DESC
+          LIMIT 1
+        `)) as unknown as Array<{ orig: OriginalRegister | null }>;
+        previousOriginal = origRecRows[0]?.orig ?? null;
+      }
     }
 
     const closedIssueRows = (await this.db.execute(sql`
@@ -1609,10 +1705,12 @@ export class ResponsesService {
       invitationId: meta.invitation_id,
       invitationLockVersion: Number(meta.invitation_lock_version),
       basedOnScopeCorrespondenceId: basedOnScopeId,
+      baseVersionPrimaryCorrespondenceId: baseVerPrimaryCorrId,
       correspondence: {
         id: corr.id,
         eventType: corr.event_type,
         requestId: corr.request_id,
+        requestEventType: corr.request_event_type,
       },
       scopeItems,
       documentsById,
@@ -1626,6 +1724,7 @@ export class ResponsesService {
       roundNo: Number(meta.round_no),
       proposalCode: meta.proposal_code,
       documentNames,
+      previousVersionForPreview,
     };
   }
 }

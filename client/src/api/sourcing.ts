@@ -1,7 +1,8 @@
 import type {Follow,Notice} from '@shared/api.interface';
 import { axiosForBackend } from '@client/src/api/procurement-http';
 import type {
-  AcceptListChangeRequest,
+  ExplicitListChangeRequest,
+  RevokeListChangeRequest,
   AcceptListChangeResponse,
   ConfirmScopeChangeRequest,
   CorrespondenceDto,
@@ -33,8 +34,9 @@ export const getWorkbenchTree = async (projectId: string): Promise<WorkbenchSupp
 export const acceptListChange = async (
   projectId: string,
   invitationId: string,
-  data: AcceptListChangeRequest,
+  data: ExplicitListChangeRequest,
 ): Promise<AcceptListChangeResponse> => {
+  if (!data.items?.length || data.items.some((it) => !it.expectedRevisionId)) throw Error('请选择设备及修订');
   const res = await axiosForBackend<AcceptListChangeResponse>({
     url: `/api/sourcing/projects/${projectId}/invitations/${invitationId}/accept-list-change`,
     method: 'POST',
@@ -42,6 +44,19 @@ export const acceptListChange = async (
   });
   return res.data;
 };
+
+export async function revokeListChange(
+  projectId: string,
+  invitationId: string,
+  data: RevokeListChangeRequest,
+): Promise<AcceptListChangeResponse> {
+  if (!data.items?.length || data.items.some((it) => !it.expectedRevisionId)) throw Error('请选择已认可的设备及修订');
+  return (await axiosForBackend<AcceptListChangeResponse>({
+    url: `/api/sourcing/projects/${projectId}/invitations/${invitationId}/revoke-list-change`,
+    method: 'POST',
+    data,
+  })).data;
+}
 
 export const getInvitationWorkspace = async (
   projectId: string,

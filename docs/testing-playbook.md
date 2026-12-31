@@ -1,5 +1,13 @@
 # 小星星采购过程管理平台 V2 自动化与实测验收手册
 
+## 0059~0066 进阶场景验收要点
+
+本地执行 `npm test && npm run lint`。单测覆盖参数校验、MCP 转交、逐项比价、版本对比去重、左栏状态推导、Excel 回读和迁移源码约束；真实 PostgreSQL 回归执行 `npm run test:e2e` 及 `tests/e2e/` 专项套件：
+
+1. **显式单厂范围与逐项认可（0059）**：验证编译报价/登记更新不隐式改范围、合并发函只更新显式勾选设备、多方案分版认可与撤销、选满后定标厂家可继续换版且历史只读。
+2. **版本独立与补协议不升版（0060~0062）**：验证各版待办独立、激活版待办不混入历史旧版、补交技术协议通过 `internal_revision + doc_supplement` 直接补入当前版本且不误复活旧结论。
+3. **无价权限纵深隔离与原子导入（0061~0066）**：验证 6 角色 HTTP + 真实 PostgreSQL RLS 矩阵，确保无看价权成员看不到任何供应商名下文件、商务快照与报价细节；验证整表导入单事务原子回滚与幂等重放。
+
 ## 报价跨版本差异
 
 - 运行 `npm run lint`、`npm test` 和 `python3 -m unittest discover -s procurement-skills/tools/tests`。重点看 `version-provenance.test.ts`、`version-lifecycle.test.ts`、`ui-colors.test.ts` 以及 Excel 工作簿回读。

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Query, Req } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { extractActor } from '@server/common/utils/actor.util';
@@ -47,6 +47,16 @@ export class ResponsesController {
     @Body() dto: CreateProposalRequest,
   ): Promise<SupplierProposalDto> {
     return this.responsesService.createProposal(projectId, dto, extractActor(req));
+  }
+
+  @NeedLogin()
+  @Delete('projects/:projectId/proposals/:proposalId')
+  async deleteEmptyProposal(
+    @Req() req: Request,
+    @Param('projectId', ParseUuidNotFoundPipe) projectId: string,
+    @Param('proposalId', ParseUuidNotFoundPipe) proposalId: string,
+  ) {
+    return this.responsesService.deleteEmptyProposal(projectId, proposalId, extractActor(req));
   }
 
   @NeedLogin()

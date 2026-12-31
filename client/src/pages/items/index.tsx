@@ -888,7 +888,7 @@ const ItemsPage: React.FC = () => {
       {fields&&projectInfo&&<Fields project={projectInfo} items={items} close={()=>showFields(false)} select={ids=>setSelectedItemIds(old=>[...new Set([...old,...ids])])}/>}
       <h1 className="sr-only">设备清单与分包</h1>
       <div className="equipment-panel">
-        {!!affected.length&&<div className="px-3 py-2 bg-amber-50 text-sm">影响 {affected.length} 条询价，原函未变。<Link className="text-zinc-600 hover:text-zinc-950 hover:underline" to={'/projects/'+projectId+'/workbench?correct='+affected.join(',')}>核对修正函</Link></div>}
+        {!!affected.length&&<div className="px-3 py-2 bg-m-pending-bg text-m-pending text-sm">影响 {affected.length} 条询价，原函未变。<Link className="text-m-ink hover:underline" to={'/projects/'+projectId+'/workbench?correct='+affected.join(',')}>核对修正函</Link></div>}
         <div className="eq-toolbar">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -955,9 +955,8 @@ const ItemsPage: React.FC = () => {
               type="button"
               onClick={() => setListVersionsOpen(true)}
               title="查看设备清单版本历史与换版记录"
-              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100"
+              className="inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-m-positive-bg px-2.5 text-xs font-medium text-m-positive transition-colors hover:bg-m-positive-border/60"
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               <span>清单 V{activeListVersionNo} · 当前激活</span>
             </button>
           ) : null}
@@ -1087,7 +1086,7 @@ const ItemsPage: React.FC = () => {
               <Button
                 size="sm"
                 asChild
-                className="h-7 bg-white text-[var(--m-graphite-dark)] hover:bg-blue-50 text-xs font-semibold"
+                className="h-7 bg-white text-m-ink hover:bg-m-canvas text-xs font-semibold"
               >
                 <Link to={`/projects/${projectId}/workbench?packageId=${activeFilterPkg.id}`}>
                   <Scale className="mr-1 h-3 w-3" />
@@ -1108,7 +1107,7 @@ const ItemsPage: React.FC = () => {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-7 text-xs text-red-200 hover:bg-red-500/20 hover:text-white"
+                  className="h-7 text-xs text-m-danger-border hover:bg-m-danger/25 hover:text-white"
                   onClick={() => setConfirmDeletePkg(activeFilterPkg)}
                 >
                   <Trash2 className="mr-1 h-3 w-3" />
@@ -1128,7 +1127,7 @@ const ItemsPage: React.FC = () => {
         <div ref={listRef} className="eq-scroll" data-selection={selectedItemIds.length > 0}>
           {itemsError ? (
             <div className="p-12 text-center space-y-3">
-              <div className="text-sm font-semibold text-red-700">
+              <div className="text-sm font-semibold text-m-danger">
                 加载设备清单失败：{extractApiErrorMessage(itemsErr, '网络或服务异常')}
               </div>
               <div className="flex items-center justify-center gap-2">
@@ -1238,9 +1237,9 @@ const ItemsPage: React.FC = () => {
                                 </span>
                               ) : null}
                               {!showPackages ? null : group.unassignedCount > 0 ? (
-                                <span className="text-amber-700">未入包 {group.unassignedCount}</span>
+                                <span className="text-m-muted">未入包 {group.unassignedCount}</span>
                               ) : (
-                                <span className="text-emerald-700">全入包</span>
+                                <span className="text-m-positive">全入包</span>
                               )}
                             </div>
                           </div>
@@ -1397,7 +1396,7 @@ const ItemsPage: React.FC = () => {
               {workIds.length>0&&<>
                 {canWrite ? (
                   <Link
-                    className="inline-flex h-7 items-center rounded-md bg-white px-2.5 text-xs font-semibold text-[var(--m-graphite-dark)] transition-colors hover:bg-blue-50"
+                    className="inline-flex h-7 items-center rounded-md bg-white px-2.5 text-xs font-semibold text-m-ink transition-colors hover:bg-m-canvas"
                     to={'/projects/'+projectId+'/workbench?invite=1&items='+workIds.join(',')}
                   >
                     发起询价
@@ -1442,7 +1441,7 @@ const ItemsPage: React.FC = () => {
                   size="sm"
                   disabled={quickCreatePkgMutation.isPending}
                   onClick={() => quickCreatePkgMutation.mutate()}
-                  className="h-7 shrink-0 bg-white px-3 text-xs font-semibold text-[var(--m-graphite-dark)] hover:bg-blue-50"
+                  className="h-7 shrink-0 bg-white px-3 text-xs font-semibold text-m-ink hover:bg-m-canvas"
                 >
                   <PackagePlus className="mr-1 h-3.5 w-3.5" />
                   {quickCreatePkgMutation.isPending ? '建包中...' : '新建分包'}
@@ -1504,7 +1503,7 @@ const ItemsPage: React.FC = () => {
                       successMsg: `已从「${activeFilterPkg.name}」移出 ${selectedInActivePkgCount} 项`,
                     });
                   }}
-                  className="h-7 border border-amber-300/30 bg-amber-400/20 px-2.5 text-xs text-amber-100 hover:bg-amber-400/30"
+                  className="h-7 rounded bg-white/15 px-2.5 text-xs text-white hover:bg-white/25"
                 >
                   <Minus className="mr-1 h-3 w-3" />
                   移出本包 ({selectedInActivePkgCount})
@@ -1696,16 +1695,16 @@ const ItemsPage: React.FC = () => {
                   <div
                     key={ver.id}
                     className={`rounded-lg border p-3 text-xs space-y-1.5 ${
-                      isActive ? 'border-emerald-200 bg-emerald-50/40' : 'border-zinc-200 bg-zinc-50/60'
+                      isActive ? 'border-m-positive-border bg-m-positive-bg/50' : 'border-m-border bg-m-subheader'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-zinc-900">{ver.title}</span>
+                        <span className="font-semibold text-m-ink">{ver.title}</span>
                         {isActive ? (
-                          <Badge className="bg-emerald-600 text-white text-xs">当前激活</Badge>
+                          <Badge className="border-transparent bg-m-positive-bg text-m-positive text-xs font-medium">当前激活</Badge>
                         ) : (
-                          <Badge variant="outline" className="text-xs text-zinc-500">历史归档</Badge>
+                          <Badge variant="outline" className="text-xs text-m-muted">历史归档</Badge>
                         )}
                       </div>
                       <span className="text-zinc-500 tabular-nums">{ver.createdAt.slice(0, 16).replace('T', ' ')}</span>
@@ -1764,27 +1763,27 @@ const ItemsPage: React.FC = () => {
                 导入文件：<span className="font-medium text-zinc-900">{upgradePreview.fileName}</span>
               </div>
               <div className="grid grid-cols-4 gap-2">
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-center">
-                  <div className="text-zinc-500">新增设备</div>
-                  <div className="mt-0.5 text-base font-bold text-emerald-700 tabular-nums">
+                <div className="rounded-lg bg-m-positive-bg p-2.5 text-center">
+                  <div className="text-m-muted">新增设备</div>
+                  <div className="mt-0.5 text-base font-bold text-m-positive tabular-nums">
                     +{upgradePreview.versionDiff.addedCount}
                   </div>
                 </div>
-                <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 text-center">
-                  <div className="text-zinc-500">参数/数量修改</div>
-                  <div className="mt-0.5 text-base font-bold text-amber-700 tabular-nums">
+                <div className="rounded-lg bg-m-pending-bg p-2.5 text-center">
+                  <div className="text-m-muted">参数/数量修改</div>
+                  <div className="mt-0.5 text-base font-bold text-m-pending tabular-nums">
                     {upgradePreview.versionDiff.modifiedCount}
                   </div>
                 </div>
-                <div className="rounded-lg border border-red-200 bg-red-50/60 p-2.5 text-center">
-                  <div className="text-zinc-500">停用旧项</div>
-                  <div className="mt-0.5 text-base font-bold text-red-700 tabular-nums">
+                <div className="rounded-lg bg-m-danger-bg p-2.5 text-center">
+                  <div className="text-m-muted">停用旧项</div>
+                  <div className="mt-0.5 text-base font-bold text-m-danger tabular-nums">
                     {upgradePreview.versionDiff.deactivatedCount}
                   </div>
                 </div>
-                <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-2.5 text-center">
-                  <div className="text-zinc-500">未变（沿用）</div>
-                  <div className="mt-0.5 text-base font-bold text-zinc-700 tabular-nums">
+                <div className="rounded-lg bg-m-canvas p-2.5 text-center">
+                  <div className="text-m-muted">未变（沿用）</div>
+                  <div className="mt-0.5 text-base font-bold text-m-body tabular-nums">
                     {upgradePreview.versionDiff.unchangedCount}
                   </div>
                 </div>
@@ -1793,50 +1792,50 @@ const ItemsPage: React.FC = () => {
               {(upgradePreview.versionDiff.awardedImpactedItems?.length ?? 0) > 0 && (
                 <div
                   role="alert"
-                  className="rounded-lg border border-red-200 bg-red-50/80 p-3 space-y-1.5"
+                  className="rounded-lg bg-m-danger-bg p-3 space-y-1.5"
                 >
-                  <div className="font-semibold text-red-800">
+                  <div className="font-semibold text-m-danger">
                     重要提醒：本次变更涉及 {upgradePreview.versionDiff.awardedImpactedItems!.length} 项已锁定采购的设备
                   </div>
-                  <div className="max-h-32 space-y-1 overflow-auto pt-0.5 text-red-900">
+                  <div className="max-h-32 space-y-1 overflow-auto pt-0.5 text-m-body">
                     {upgradePreview.versionDiff.awardedImpactedItems!.map((aw) => (
                       <div key={aw.itemId} className="flex items-center justify-between gap-2">
                         <span className="truncate font-medium">
                           {aw.itemCode} {aw.name}（{aw.changeKind === 'deactivated' ? '拟停用' : '拟修订'}）
                         </span>
-                        <span className="shrink-0 text-red-700 tabular-nums">
+                        <span className="shrink-0 text-m-danger tabular-nums">
                           已锁：{aw.awardedSuppliers.join('、')} · {aw.awardedTotalQty}
                           {aw.unit ?? ''}
                         </span>
                       </div>
                     ))}
                   </div>
-                  <div className="text-red-700">
+                  <div className="text-m-danger">
                     请确认是否确需变更已定标设备；确认激活后请在定标与询价页同步核实原锁定结果。
                   </div>
                 </div>
               )}
 
-              <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 space-y-1.5">
-                <div className="font-semibold text-zinc-800">
+              <div className="rounded-lg border border-m-border bg-m-subheader p-3 space-y-1.5">
+                <div className="font-semibold text-m-ink">
                   供应商报价影响预判：预计提醒{' '}
-                  <span className="text-amber-700">{upgradePreview.versionDiff.impactedSuppliers.length} 家</span>
+                  <span className="text-m-pending">{upgradePreview.versionDiff.impactedSuppliers.length} 家</span>
                   ，未受影响免打扰{' '}
-                  <span className="text-emerald-700">{upgradePreview.versionDiff.unaffectedQuotedCount} 家</span>
+                  <span className="text-m-positive">{upgradePreview.versionDiff.unaffectedQuotedCount} 家</span>
                 </div>
                 {upgradePreview.versionDiff.impactedSuppliers.length > 0 ? (
                   <div className="max-h-36 space-y-1 overflow-auto pt-1">
                     {upgradePreview.versionDiff.impactedSuppliers.map((sup) => (
-                      <div key={sup.invitationId} className="flex items-center justify-between gap-2 text-zinc-600">
-                        <span className="font-medium text-zinc-800 truncate">{sup.supplierName}</span>
-                        <span className="shrink-0 text-amber-700 tabular-nums">
+                      <div key={sup.invitationId} className="flex items-center justify-between gap-2 text-m-graphite">
+                        <span className="font-medium text-m-ink truncate">{sup.supplierName}</span>
+                        <span className="shrink-0 text-m-pending tabular-nums">
                           涉及 {sup.affectedCount} 项变更
                         </span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-zinc-500">当前无已报价供应商受本次清单变动影响。</div>
+                  <div className="text-m-muted">当前无已报价供应商受本次清单变动影响。</div>
                 )}
               </div>
 

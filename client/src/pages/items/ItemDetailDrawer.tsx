@@ -156,7 +156,7 @@ export const ItemDetailDrawer: React.FC<ItemDetailDrawerProps> = ({
                         </span>
                       ))
                     ) : (
-                      <span className="text-amber-700 font-medium">未入包</span>
+                      <span className="text-m-pending font-medium">未入包</span>
                     )}
                   </div>
                 </div>

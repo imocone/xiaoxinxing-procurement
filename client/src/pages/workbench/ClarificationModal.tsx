@@ -498,7 +498,7 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
           {/* 2. Scrollable Clean Body */}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
             {closeGuard && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-m-pending-border bg-m-pending-bg px-3 py-2 text-xs text-m-pending">
                 <span>有尚未提交的内容，要怎么处理？</span>
                 <div className="flex items-center gap-1.5">
                   {mode === 'send' && (
@@ -506,7 +506,7 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
                       存草稿退出
                     </Button>
                   )}
-                  <Button type="button" size="sm" variant="ghost" className="h-7 text-xs text-red-700" onClick={discardAndClose}>
+                  <Button type="button" size="sm" variant="ghost" className="h-7 text-xs text-m-danger" onClick={discardAndClose}>
                     放弃
                   </Button>
                   <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setCloseGuard(false)}>
@@ -624,7 +624,7 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
                               <span
                                 aria-hidden="true"
                                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                                  isDeviation ? 'bg-red-600' : 'bg-amber-500'
+                                  isDeviation ? 'bg-m-danger' : 'bg-m-pending'
                                 }`}
                               />
                               <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs leading-none text-slate-600">
@@ -676,7 +676,7 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
                       <li key={`${idx}-${q.slice(0, 12)}`} className="cm-tree-item">
                         <div className="cm-tree-row is-checked justify-between text-xs">
                           <span className="flex min-w-0 items-center gap-2">
-                            <span className="shrink-0 rounded bg-blue-100/80 px-1.5 py-0.5 text-xs font-medium leading-none text-[var(--m-graphite-dark)]">
+                            <span className="shrink-0 rounded bg-m-accent-bg/80 px-1.5 py-0.5 text-xs font-medium leading-none text-[var(--m-graphite-dark)]">
                               新增
                             </span>
                             <span className="truncate text-slate-900">{q}</span>
@@ -764,7 +764,7 @@ export const ClarificationModal: React.FC<ClarificationModalProps> = ({
               }}
               className={`rounded-lg border px-3 py-2 text-xs transition-colors ${
                 dragging
-                  ? 'border-[var(--m-graphite-dark)] bg-blue-50/60'
+                  ? 'border-[var(--m-graphite-dark)] bg-m-accent-bg/60'
                   : channel === 'letter' && stagedFiles.length === 0
                     ? 'border-dashed border-slate-300 bg-slate-50/70'
                     : 'border-slate-200 bg-slate-50/40'

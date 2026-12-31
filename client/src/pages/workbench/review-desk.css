@@ -493,8 +493,8 @@
 }
 
 .rd-desk .rd-row.is-lit {
-  background: var(--m-pending-bg);
-  outline: 1px solid var(--m-pending-border);
+  background: var(--m-accent-bg);
+  outline: 1px solid var(--m-accent-border);
   border-radius: 6px;
   padding-inline: 6px;
   animation: rd-lit 3s forwards;
@@ -502,8 +502,8 @@
 
 @keyframes rd-lit {
   70% {
-    background: var(--m-pending-bg);
-    outline-color: var(--m-pending-border);
+    background: var(--m-accent-bg);
+    outline-color: var(--m-accent-border);
   }
   100% {
     background: transparent;
@@ -1225,7 +1225,7 @@
 /* Smooth highlight pulse on target quote line when jumped from task desk */
 @keyframes quote-jump-pulse {
   0% { background-color: var(--m-accent-bg); }
-  70% { background-color: var(--m-pending-bg); }
+  70% { background-color: var(--m-accent-bg); }
   100% { background-color: transparent; }
 }
 

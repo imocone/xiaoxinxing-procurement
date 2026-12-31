@@ -125,7 +125,7 @@ export function RemoveVendorButton({
   return (
     <button
       type="button"
-      className="no-print grid size-5 shrink-0 place-items-center rounded text-zinc-300 transition-colors hover:bg-white/15 hover:text-white [@media(pointer:coarse)]:size-10"
+      className="no-print grid size-5 shrink-0 place-items-center rounded text-white/55 transition-colors hover:bg-white/15 hover:text-white [@media(pointer:coarse)]:size-10"
       title={`从比价表移除${vendor.name}`}
       aria-label={'移除' + vendor.name}
       onClick={() => onRemove(vendor.id)}
@@ -359,7 +359,7 @@ export function UnifiedComparisonTable({
                           {formatProposalVersion(c,true)}
                         </div>
                       )}
-                      <div className={`flex flex-wrap items-center gap-1 font-semibold ${isOutOfList ? 'text-amber-800' : ''}`}>
+                      <div className={`flex flex-wrap items-center gap-1 font-semibold ${isOutOfList ? 'text-m-pending' : ''}`}>
                         <span>
                           {isOutOfList && origin?.code ? `原报 ${origin.code} · ` : ''}
                           {formatOfferTitle(row.supplierItemName, row.supplierSpecText)}
@@ -377,13 +377,13 @@ export function UnifiedComparisonTable({
                           </span>
                         )}
                       </div>
-                      <div className={`flex flex-wrap justify-between gap-2 ${isOutOfList ? 'text-amber-800' : 'text-zinc-600'}`}>
+                      <div className={`flex flex-wrap justify-between gap-2 ${isOutOfList ? 'text-m-pending' : 'text-m-graphite'}`}>
                         <span>
                           {line ? quantity(line) : formatQtyWithUnit(row.quantityRaw, null)}
                           {exFeeMode === 'normal' && line?.unitPriceDecimal != null &&
                             ` · 单价 ${formatUnitPriceDisplay(line.unitPriceDecimal)}`}
                         </span>
-                        <strong className={exFeeMode !== 'normal' ? 'text-xs font-normal italic text-zinc-500' : isOutOfList ? 'text-amber-800 tabular-nums' : 'text-zinc-950 tabular-nums'}>
+                        <strong className={exFeeMode !== 'normal' ? 'text-xs font-normal italic text-m-muted' : isOutOfList ? 'text-m-pending tabular-nums' : 'text-m-ink tabular-nums'}>
                           {exFeeMode === 'rolled_up_in_scope'
                             ? '已并入主机组价'
                             : exFeeMode === 'bound_host_outside_scope'
@@ -406,7 +406,7 @@ export function UnifiedComparisonTable({
                                 focusTaskId: t.id,
                               })
                             }
-                            className="block w-full text-left text-xs text-amber-800 hover:underline"
+                            className="block w-full text-left text-xs text-m-pending hover:underline"
                           >
                             待澄清：{t.context?.title || t.question}
                           </button>
@@ -428,7 +428,7 @@ export function UnifiedComparisonTable({
   return (
     <div className="m-print-sheet rounded-lg border border-slate-200 bg-white shadow-2xs overflow-hidden">
       {!compactSpecs && reviews.isError && (
-        <button type="button" className="no-print p-2 text-xs text-amber-800" onClick={() => void reviews.refetch()}>
+        <button type="button" className="no-print p-2 text-xs text-m-pending" onClick={() => void reviews.refetch()}>
           协议摘录读取失败，当前仅显示报价原文。点击重试
         </button>
       )}
@@ -450,16 +450,16 @@ export function UnifiedComparisonTable({
           ])}
         </colgroup>
 
-        {/* 冻结顶表头（保留经典沉稳深色压阵块 × 紧凑 2 行高密度布局） */}
-        <thead className="sticky top-0 z-30">
+        {/* 冻结顶表头（Ramp 暖炭黑 #1E201E 压阵表头 × 零黄半透语义胶囊 × 紧凑 2 行高密度布局） */}
+        <thead className="sticky top-0 z-20">
           <tr>
             <th
               data-empty={vendorCount === 0}
-              className="m-sticky-col sticky left-0 top-0 z-40 border-r border-slate-700/80 border-b-2 border-slate-900 bg-slate-800 px-2.5 py-1.5 text-left align-middle text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06),2px_0_6px_-2px_rgba(15,23,42,0.22)]"
+              className="m-sticky-col sticky left-0 top-0 z-20 border-r border-white/12 border-b border-b-m-primary bg-m-primary px-2.5 py-2 text-left align-middle text-xs font-semibold text-white shadow-[2px_0_8px_-3px_rgba(0,0,0,0.28)]"
             >
               <div className="flex items-baseline justify-between gap-2 leading-5">
                 <span className="truncate text-[13px] font-semibold tracking-tight text-white" title="点击下方任意设备行即可勾选，按所选设备汇总各厂小计">我方清单基准</span>
-                <span className="shrink-0 whitespace-nowrap text-xs font-normal text-slate-300 tabular-nums">
+                <span className="shrink-0 whitespace-nowrap text-xs font-normal text-white/60 tabular-nums">
                   {visible !== rows ? `${visible.length}/` : ''}
                   {vendorCount ? `${rows.length} 项` : '暂无报价'}
                 </span>
@@ -469,7 +469,7 @@ export function UnifiedComparisonTable({
                   {hasCollapsibleHierarchy ? (
                     <button
                       type="button"
-                      className="no-print rounded border border-white/15 bg-white/10 px-1.5 py-0 text-xs font-normal leading-5 text-slate-100 transition-colors hover:bg-white/20"
+                      className="no-print rounded bg-white/12 px-1.5 py-0 text-xs font-normal leading-5 text-white/85 transition-colors hover:bg-white/20 hover:text-white"
                       onClick={toggleAllHierarchy}
                     >
                       {anyCollapsed
@@ -480,7 +480,7 @@ export function UnifiedComparisonTable({
                     </button>
                   ) : <span />}
                   {scopeMode !== 'none' ? (
-                    <span className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/10 px-1.5 py-0 text-xs font-medium leading-5 text-white tabular-nums">
+                    <span className="inline-flex items-center gap-1 rounded bg-m-accent/35 px-1.5 py-0 text-xs font-medium leading-5 text-m-accent-border tabular-nums">
                       <span>
                         {scopeMode === 'picked'
                           ? `已选 ${scopeTargetRows.length} 项`
@@ -489,7 +489,7 @@ export function UnifiedComparisonTable({
                       {scopeMode === 'picked' && onClearPicked ? (
                         <button
                           type="button"
-                          className="no-print text-xs font-normal text-slate-200 underline underline-offset-2 hover:text-white"
+                          className="no-print text-xs font-normal text-m-accent-border underline underline-offset-2 hover:text-white"
                           onClick={onClearPicked}
                         >
                           清选
@@ -517,10 +517,10 @@ export function UnifiedComparisonTable({
                   : '';
               return (
                 <ColumnPair key={v.id}>
-                  <th className="bg-[var(--m-canvas)] border-0 p-0 sticky top-0 z-30" />
+                  <th className="bg-[var(--m-canvas)] border-0 p-0 sticky top-0 z-10" />
                   <th
                     data-col-id={v.id}
-                    className="sticky top-0 z-30 h-px border-b-2 border-slate-900 bg-slate-800 px-2.5 py-1.5 text-left align-top text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                    className="sticky top-0 z-10 h-px border-b border-b-m-primary bg-m-primary px-2.5 py-2 text-left align-top text-white"
                   >
                     <div className="flex h-full flex-col justify-between gap-1">
                     {/* 第 1 行：厂家名优先保证完整展示，版本标 + 找同报/同报数 + 移除并排 */}
@@ -546,12 +546,12 @@ export function UnifiedComparisonTable({
                         {v.columns.length === 1 ? (
                           <span
                             title={versionSourceHint(c)}
-                            className="cmp-header-badge shrink-0 rounded border border-white/15 bg-white/10 px-1 py-0 font-mono text-xs leading-4 text-slate-200"
+                            className="cmp-header-badge shrink-0 rounded bg-white/12 px-1.5 py-0 font-mono text-xs leading-4 text-white/80"
                           >
                             {formatRoundVersion(c.roundNo ?? 1, c)}
                           </span>
                         ) : (
-                          <span className="cmp-header-badge shrink-0 whitespace-nowrap rounded border border-white/15 bg-white/10 px-1 py-0 text-xs font-normal leading-4 text-slate-200 tabular-nums">
+                          <span className="cmp-header-badge shrink-0 whitespace-nowrap rounded bg-white/12 px-1.5 py-0 text-xs font-normal leading-4 text-white/80 tabular-nums">
                             {v.columns.length} 份报价
                           </span>
                         )}
@@ -561,10 +561,10 @@ export function UnifiedComparisonTable({
                           type="button"
                           className={`cmp-header-action no-print shrink-0 whitespace-nowrap rounded px-1.5 py-0 text-xs font-normal leading-5 tabular-nums transition-colors [@media(pointer:coarse)]:min-h-9 ${
                             anchor?.id === v.id
-                              ? 'bg-white/20 font-medium text-white'
+                              ? 'bg-white font-medium text-m-ink'
                               : peerOverlapLabel
-                                ? 'bg-white/10 text-slate-200 hover:bg-white/18 hover:text-white'
-                                : 'text-slate-300 hover:bg-white/12 hover:text-white'
+                                ? 'bg-white/14 text-white/90 hover:bg-white/24 hover:text-white'
+                                : 'text-white/65 hover:bg-white/14 hover:text-white'
                           }`}
                           title={
                             anchor?.id === v.id
@@ -654,16 +654,15 @@ export function UnifiedComparisonTable({
                                   pickPopupFocusForRisk(colTasks, { headerKind: 'docs' }),
                                 )
                               }
-                              className="rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0 font-medium text-amber-200 transition-colors hover:bg-amber-500/25 hover:underline"
+                              className="rounded bg-m-pending/30 px-1.5 py-0 font-medium text-m-pending-border transition-colors hover:bg-m-pending/45 hover:underline"
                             >
                               {docStatus.label.replace(/^资料：/, '')}
                             </button>
                           ) : (
                             <span
                               title="资料已齐"
-                              className="inline-flex items-center gap-1 text-slate-300"
+                              className="inline-flex items-center text-white/55"
                             >
-                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
                               <span>{wholeLevel ? '资料齐' : '资料已齐'}</span>
                             </span>
                           )}
@@ -682,31 +681,28 @@ export function UnifiedComparisonTable({
                                   }),
                                 )
                               }
-                              className={`rounded border px-1.5 py-0 font-medium transition-colors hover:underline ${
+                              className={`rounded px-1.5 py-0 font-medium transition-colors hover:underline ${
                                 wholeLevel === 'major_deviation'
-                                  ? 'border-red-400/45 bg-red-500/20 text-red-100 hover:bg-red-500/30'
-                                  : 'border-amber-400/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+                                  ? 'bg-m-danger/35 text-m-danger-border hover:bg-m-danger/50'
+                                  : 'bg-m-pending/30 text-m-pending-border hover:bg-m-pending/45'
                               }`}
                             >
                               {wholeLevel === 'major_deviation' ? '有偏差' : '待澄清'}
                             </button>
                           ) : pending && v.columns.length === 1 ? (
-                            <>
-                              <span className="text-slate-500">·</span>
-                              <button
-                                type="button"
-                                title="有待澄清项 · 点击弹窗定位当前版本待办"
-                                onClick={() =>
-                                  openColumnFocus(
-                                    column,
-                                    pickPopupFocusForRisk(colTasks, { headerKind: 'clarify' }),
-                                  )
-                                }
-                                className="text-amber-200 hover:text-amber-100 hover:underline"
-                              >
-                                有澄清
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              title="有待澄清项 · 点击弹窗定位当前版本待办"
+                              onClick={() =>
+                                openColumnFocus(
+                                  column,
+                                  pickPopupFocusForRisk(colTasks, { headerKind: 'clarify' }),
+                                )
+                              }
+                              className="rounded bg-m-pending/30 px-1.5 py-0 font-medium text-m-pending-border transition-colors hover:bg-m-pending/45 hover:underline"
+                            >
+                              有澄清
+                            </button>
                           ) : null}
                         </span>
                       );
@@ -724,14 +720,14 @@ export function UnifiedComparisonTable({
                                 onClick={() => onSource(column)}
                               >
                                 {v.columns.length > 1 && (
-                                  <span className="font-mono text-zinc-300">{formatProposalVersion(column, true)}</span>
+                                  <span className="font-mono text-white/60">{formatProposalVersion(column, true)}</span>
                                 )}
-                                <span className="text-slate-300">
+                                <span className="text-white/80">
                                   {scopedSum
                                     ? `${scopeLabel}覆盖 ${scopedSum.coveredCount}/${scopedSum.totalCount}`
                                     : `已报 ${v.items.size} 项`}
                                 </span>
-                                <ChevronRight size={12} className="no-print self-center text-slate-400 group-hover:text-white" />
+                                <ChevronRight size={12} className="no-print self-center text-white/45 group-hover:text-white" />
                               </button>
                               {statusLine}
                             </div>
@@ -740,16 +736,16 @@ export function UnifiedComparisonTable({
                               <div
                                 title={scopedTooltip}
                                 data-scoped-total={scopedSum.amountMinor ?? ''}
-                                className="rounded bg-white/12 px-1.5 py-0.5"
+                                className="rounded bg-white/[0.09] px-1.5 py-0.5"
                               >
                                 <div className="flex items-baseline justify-between gap-1.5">
                                   <span
                                     className={
                                       scopedSum.hold || scopedSum.coveredCount === 0
-                                        ? 'shrink-0 text-zinc-400'
+                                        ? 'shrink-0 text-white/45'
                                         : scopedFull
-                                          ? 'shrink-0 font-medium text-emerald-300'
-                                          : 'shrink-0 font-medium text-amber-200'
+                                          ? 'shrink-0 font-medium text-m-positive-border'
+                                          : 'shrink-0 font-medium text-m-pending-border'
                                     }
                                   >
                                     {v.columns.length > 1 ? `${column.proposalCode} ` : ''}
@@ -766,21 +762,21 @@ export function UnifiedComparisonTable({
                                             pickPopupFocusForRisk(colTasks, { headerKind: 'integrity' }),
                                           )
                                         }
-                                        className="font-medium text-red-300 hover:text-red-200 hover:underline"
+                                        className="font-medium text-m-danger-border hover:underline"
                                       >
                                         原表待核
                                       </button>
                                     ) : scopedSum.coveredCount === 0 ? (
-                                      <span className="text-zinc-400">未报</span>
+                                      <span className="text-white/45">未报</span>
                                     ) : scopedSum.amountMinor == null ? (
-                                      <span className="text-amber-200">待核价</span>
+                                      <span className="text-m-pending-border">待核价</span>
                                     ) : (
                                       <strong className="text-[13px] font-bold text-white">
                                         {money(scopedSum.amountMinor, column)}
                                       </strong>
                                     )}
                                     {scopedCaveat ? (
-                                      <span className="rounded bg-amber-400/25 px-1 py-0 text-xs font-medium text-amber-100">
+                                      <span className="rounded bg-m-pending/30 px-1 py-0 text-xs font-medium text-m-pending-border">
                                         {scopedCaveat}
                                       </span>
                                     ) : null}
@@ -789,7 +785,7 @@ export function UnifiedComparisonTable({
                                 {!scopedSum.hold &&
                                   scopedSum.addonAmountMinor != null &&
                                   scopedSum.hostAmountMinor != null && (
-                                    <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs text-amber-200">
+                                    <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs text-white/60">
                                       <span className="whitespace-nowrap">
                                         主项 {money(scopedSum.hostAmountMinor, column)}
                                       </span>
@@ -802,19 +798,19 @@ export function UnifiedComparisonTable({
                               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                                 <button
                                   type="button"
-                                  className="group inline-flex items-baseline gap-1 whitespace-nowrap text-left text-zinc-200 hover:text-white hover:underline"
+                                  className="group inline-flex items-baseline gap-1 whitespace-nowrap text-left text-white/75 hover:text-white hover:underline"
                                   aria-label={'查看' + v.name + '整单 ' + column.proposalCode}
                                   title={[wholeTooltip, versionSourceHint(column)].filter(Boolean).join('\n')}
                                   onClick={() => onSource(column)}
                                 >
                                   {v.columns.length > 1 && (
-                                    <span className="font-mono text-zinc-300">{formatProposalVersion(column, true)}</span>
+                                    <span className="font-mono text-white/55">{formatProposalVersion(column, true)}</span>
                                   )}
-                                  <span className="text-zinc-300">整单</span>
-                                  <b className="font-semibold text-zinc-100">
+                                  <span className="text-white/55">整单</span>
+                                  <b className="font-semibold text-white">
                                     {quote.amount != null ? money(quote.amount, column) : '未列总价'}
                                   </b>
-                                  <ChevronRight size={12} className="no-print self-center text-zinc-400 group-hover:text-white" />
+                                  <ChevronRight size={12} className="no-print self-center text-white/45 group-hover:text-white" />
                                 </button>
                                 {statusLine}
                               </div>
@@ -830,19 +826,19 @@ export function UnifiedComparisonTable({
                                 onClick={() => onSource(column)}
                               >
                                 {v.columns.length > 1 && (
-                                  <span className="font-mono text-zinc-300">{formatProposalVersion(column, true)}</span>
+                                  <span className="font-mono text-white/60">{formatProposalVersion(column, true)}</span>
                                 )}
                                 <b className="cmp-header-price text-[14px] font-bold tracking-tight text-white">
                                   {quote.amount != null ? money(quote.amount, column) : '未列总价'}
                                 </b>
-                                <ChevronRight size={12} className="no-print self-center text-slate-400 group-hover:text-white" />
+                                <ChevronRight size={12} className="no-print self-center text-white/45 group-hover:text-white" />
                               </button>
                               <div className="flex flex-wrap items-center gap-1">
                                 {statusLine}
                                 {quoteAddons.hasAddons && quoteAddons.addonMinor && (
                                   <span
                                     title={[wholeTooltip, versionSourceHint(column)].filter(Boolean).join('\n')}
-                                    className="shrink-0 whitespace-nowrap text-xs text-amber-200"
+                                    className="shrink-0 whitespace-nowrap text-xs text-white/60"
                                   >
                                     含{quoteAddons.addonLabel} {money(quoteAddons.addonMinor, column)}
                                   </span>
@@ -853,7 +849,7 @@ export function UnifiedComparisonTable({
                           {hold && (
                             <div
                               role="alert"
-                              className="rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-xs font-medium text-red-800 whitespace-normal"
+                              className="rounded bg-m-danger/35 px-1.5 py-0.5 text-xs font-medium text-m-danger-border whitespace-normal"
                             >
                               不可比·不可锁：{hold}
                             </div>
@@ -1059,7 +1055,7 @@ export function UnifiedComparisonTable({
                                 onClick={() => onToggleItems(agIds)}
                                 className={`no-print rounded px-1.5 py-0 text-xs transition-colors ${
                                   allAgPicked
-                                    ? 'bg-blue-100 font-medium text-blue-800 hover:bg-blue-200'
+                                    ? 'bg-m-accent-bg font-medium text-m-accent hover:bg-m-accent-border/60'
                                     : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                                 }`}
                               >
@@ -1127,21 +1123,21 @@ export function UnifiedComparisonTable({
                                     )}
                                     {canViewPrice ? (
                                       agSum.hold ? (
-                                        <span className="font-medium text-red-700">原表待核</span>
+                                        <span className="font-medium text-m-danger">原表待核</span>
                                       ) : agSum.amountMinor != null ? (
-                                        <span className="text-[13px] font-bold text-slate-950">
+                                        <span className="text-[13px] font-bold text-m-ink">
                                           {money(agSum.amountMinor, column)}
                                         </span>
                                       ) : (
-                                        <span className="font-medium text-amber-800">待核价</span>
+                                        <span className="font-medium text-m-pending">待核价</span>
                                       )
                                     ) : (
-                                      <span className="text-[13px] font-semibold text-slate-800">
+                                      <span className="text-[13px] font-semibold text-m-body">
                                         {fullCovered ? '整组齐套' : `覆盖 ${agSum.coveredCount}/${agSum.totalCount}`}
                                       </span>
                                     )}
                                     {canViewPrice && isAgLowest && (
-                                      <span className="inline-block rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0 text-xs font-medium text-emerald-800">
+                                      <span className="inline-block rounded bg-m-positive-bg px-1.5 py-0 text-xs font-medium text-m-positive">
                                         {agEval.lowestIds.size > 1 ? '并列最低' : '整组最低'}
                                       </span>
                                     )}
@@ -1150,8 +1146,8 @@ export function UnifiedComparisonTable({
                                     <span
                                       className={
                                         fullCovered
-                                          ? 'text-slate-500'
-                                          : 'font-medium text-amber-700'
+                                          ? 'text-m-muted'
+                                          : 'font-medium text-m-pending'
                                       }
                                     >
                                       {fullCovered
@@ -1163,7 +1159,7 @@ export function UnifiedComparisonTable({
                                             : `缺 ${agSum.totalCount - agSum.coveredCount} 项 (${agSum.coveredCount}/${agSum.totalCount})`}
                                     </span>
                                     {canViewPrice && agSum.hasCrossItemBundle && (
-                                      <span className="rounded border border-amber-200 bg-amber-50 px-1 py-0 text-xs text-amber-800">
+                                      <span className="rounded bg-m-pending-bg px-1 py-0 text-xs font-medium text-m-pending">
                                         含跨组合报
                                       </span>
                                     )}
@@ -1202,7 +1198,7 @@ export function UnifiedComparisonTable({
                         aria-pressed={picked.includes(id)}
                         aria-label={'选择设备 ' + row.itemCode + ' ' + row.name}
                         onClick={() => onToggleItem(id)}
-                        className="w-full text-left space-y-0.5 min-h-11 rounded px-1 py-0.5 -mx-1 transition-colors hover:bg-slate-50 aria-pressed:bg-blue-50/90 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-blue-300"
+                        className="w-full text-left space-y-0.5 min-h-11 rounded px-1 py-0.5 -mx-1 transition-colors hover:bg-m-subheader aria-pressed:bg-m-selected aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-m-accent-border"
                       >
                         <span className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 font-mono text-xs text-zinc-500 leading-tight">
                           <span className="break-words">
@@ -1211,7 +1207,7 @@ export function UnifiedComparisonTable({
                             {row.itemCode}
                           </span>
                           {picked.includes(id) ? (
-                            <span className="no-print shrink-0 rounded bg-blue-100 px-1 py-0 font-sans text-xs font-medium text-blue-800">
+                            <span className="no-print shrink-0 rounded bg-m-accent-bg px-1 py-0 font-sans text-xs font-medium text-m-accent">
                               已选
                             </span>
                           ) : sharedAcc ? (
@@ -1232,7 +1228,7 @@ export function UnifiedComparisonTable({
                         </span>
                         <span className="min-h-6 pr-10 text-xs text-zinc-500 flex items-center gap-1.5 flex-wrap tabular-nums">
                           {quantity(row)}{' '}
-                          <span className={`min-w-0 whitespace-normal ${n === 0 ? 'text-red-700' : n === 1 ? 'text-amber-700' : ''}`}>
+                          <span className={`min-w-0 whitespace-normal ${(projectCount.get(id) ?? n) === 0 ? 'text-m-danger' : (projectCount.get(id) ?? n) === 1 ? 'text-m-pending' : ''}`}>
                             {(projectCount.get(id) ?? 0) > n
                               ? <span className="inline-flex flex-wrap gap-x-1">
                                   <span>所选 {n} 家</span><span>项目 {projectCount.get(id)} 家</span>
@@ -1301,22 +1297,22 @@ export function UnifiedComparisonTable({
                                     <div className="flex flex-wrap items-baseline justify-between gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs tabular-nums">
                                       <span className="text-slate-600">
                                         成套含配
-                                        <span className={isSetFull ? 'ml-1 text-slate-500' : 'ml-1 font-medium text-amber-700'}>
+                                        <span className={isSetFull ? 'ml-1 text-m-muted' : 'ml-1 font-medium text-m-pending'}>
                                           ({setSum.coveredCount}/{setSum.totalCount})
                                         </span>
                                       </span>
                                       <span className="inline-flex items-baseline gap-1.5">
                                         {setSum.hold ? (
-                                          <span className="font-medium text-red-700">原表待核</span>
+                                          <span className="font-medium text-m-danger">原表待核</span>
                                         ) : setSum.amountMinor != null ? (
-                                          <strong className="text-[13px] font-bold text-slate-950">
+                                          <strong className="text-[13px] font-bold text-m-ink">
                                             {money(setSum.amountMinor, c)}
                                           </strong>
                                         ) : (
-                                          <span className="text-amber-800">待核价</span>
+                                          <span className="text-m-pending">待核价</span>
                                         )}
                                         {isSetLowest && (
-                                          <span className="inline-block rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0 text-xs font-medium text-emerald-800">
+                                          <span className="inline-block rounded bg-m-positive-bg px-1.5 py-0 text-xs font-medium text-m-positive">
                                             {standaloneSetEval!.lowestIds.size > 1 ? '并列最低' : '成套最低'}
                                           </span>
                                         )}
@@ -1561,7 +1557,7 @@ export function UnifiedComparisonTable({
                                                     <span className="mr-1 text-slate-400">+</span>
                                                     <span>{item.line.supplierItemName}</span>
                                                     {item.partKind === 'accessory' ? (
-                                                      <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-amber-50 px-1 py-0 text-xs font-medium text-amber-800">
+                                                      <span className="ml-1.5 inline-block whitespace-nowrap rounded bg-m-canvas px-1 py-0 text-xs font-medium text-m-graphite">
                                                         配套
                                                       </span>
                                                     ) : (
@@ -1646,7 +1642,7 @@ export function UnifiedComparisonTable({
                                                   <button
                                                     type="button"
                                                     title="点击弹窗定位到报价单对应偏差与核实依据"
-                                                    className={'mt-1 block text-left text-xs font-medium hover:underline underline-offset-2 ' + (line.deviationLevel === 'major_deviation' ? 'text-red-700' : 'text-amber-800')}
+                                                    className={'mt-1 block text-left text-xs font-medium hover:underline underline-offset-2 ' + (line.deviationLevel === 'major_deviation' ? 'text-m-danger' : 'text-m-pending')}
                                                     onClick={() =>
                                                       openColumnFocus(
                                                         c,
@@ -1671,15 +1667,6 @@ export function UnifiedComparisonTable({
                                                 )}
                                                 {(k === 0 && ((canViewPrice && !suppressRowRankBadge && (isLowest || (cell.rank && cell.rank > 1))) || cellRiskFlags.length > 0)) && (
                                                   <div className="mt-1 flex flex-wrap items-center gap-1">
-                                                    {canViewPrice && !suppressRowRankBadge && isLowest ? (
-                                                      <span className="inline-block rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0 text-xs font-medium text-emerald-800">
-                                                        {lowest.length > 1 ? '并列最低' : '最低'}
-                                                      </span>
-                                                    ) : canViewPrice && !suppressRowRankBadge && cell.rank && cell.rank > 1 ? (
-                                                      <span className="inline-block rounded border border-zinc-200 bg-zinc-50 px-1 py-0 text-xs font-medium text-zinc-600 tabular-nums">
-                                                        第{cell.rank}名
-                                                      </span>
-                                                    ) : null}
                                                     {cellRiskFlags.map((flag) => {
                                                       const displayLabel = flag.label;
                                                       return (
@@ -1703,6 +1690,15 @@ export function UnifiedComparisonTable({
                                                       </button>
                                                       );
                                                     })}
+                                                    {canViewPrice && !suppressRowRankBadge && isLowest ? (
+                                                      <span className="inline-block rounded bg-m-positive-bg px-1.5 py-0 text-xs font-medium text-m-positive">
+                                                        {lowest.length > 1 ? '并列最低' : '最低'}
+                                                      </span>
+                                                    ) : canViewPrice && !suppressRowRankBadge && cell.rank && cell.rank > 1 ? (
+                                                      <span className="inline-block rounded bg-m-canvas px-1.5 py-0 text-xs text-m-muted tabular-nums">
+                                                        第{cell.rank}名
+                                                      </span>
+                                                    ) : null}
                                                   </div>
                                                 )}
                                                 {(originMeta.partLabel || originMeta.costLabel) && (
@@ -1843,7 +1839,7 @@ export function UnifiedComparisonTable({
                                 }),
                               )
                             }
-                            className="mr-2 rounded border border-red-200 bg-red-50 px-1.5 py-0 text-xs font-medium text-red-700 hover:bg-red-100/80 hover:underline"
+                            className="mr-2 rounded bg-m-danger-bg px-1.5 py-0 text-xs font-medium text-m-danger hover:bg-m-danger-border/60 hover:underline"
                           >
                             整单待核
                           </button>
@@ -1878,7 +1874,7 @@ export function UnifiedComparisonTable({
                 <div className="flex items-center justify-between gap-1 flex-wrap">
                   <span className="font-medium text-zinc-800">{v.name}</span>
                   {(v.columns?.length ?? 0) >= 2 && (
-                    <span className="text-xs text-amber-700 bg-amber-50 px-1.5 py-0 rounded border border-amber-200">
+                    <span className="text-xs font-medium text-m-pending bg-m-pending-bg px-1.5 py-0 rounded">
                       跨 {v.columns?.length} 份回函
                     </span>
                   )}
@@ -1887,18 +1883,18 @@ export function UnifiedComparisonTable({
             ])}
           </tr>
           {anyIntegrityHold && (
-            <tr className="m-print-block bg-red-50/50">
-              <td className="m-sticky-col sticky left-0 z-10 bg-red-50 px-2.5 shadow-[2px_0_6px_-3px_rgba(0,0,0,0.08)] py-2.5 text-xs font-semibold text-red-800 border-b border-red-200 border-r">
+            <tr className="m-print-block bg-m-danger-bg/50">
+              <td className="m-sticky-col sticky left-0 z-10 bg-m-danger-bg px-2.5 shadow-[2px_0_6px_-3px_rgba(28,27,25,0.06)] py-2.5 text-xs font-semibold text-m-danger border-b border-m-danger-border border-r">
                 整单完整性核验
               </td>
               {vendors.map((v) => (
                 <ColumnPair key={`hold-${v.id}`}>
                   {gap}
-                  <td className="px-3 py-2 align-top text-xs leading-relaxed border-b border-red-200 whitespace-pre-wrap break-words">
+                  <td className="px-3 py-2 align-top text-xs leading-relaxed border-b border-m-danger-border whitespace-pre-wrap break-words">
                     {v.columns.map((c) => {
                       const hold = readIntegrityHold(c);
                       return (
-                        <div key={c.proposalVersionId} className={hold ? 'font-medium text-red-800' : 'text-zinc-600'}>
+                        <div key={c.proposalVersionId} className={hold ? 'font-medium text-m-danger' : 'text-m-graphite'}>
                           {v.columns.length > 1 && c.proposalCode + ' '}
                           {hold ? `不可比·不可锁：${hold}` : '已通过完整性核验'}
                         </div>

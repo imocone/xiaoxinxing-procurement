@@ -5,21 +5,21 @@
 ## 1. Overview
 - **产品类型与主体系**：高密度工业/选矿厂设备采购比价工作台（React 19 + Tailwind v4 + shadcn/ui），主参考 **IBM Carbon 表格密度与行下展开 + 4px 间距刻度 + Microsoft List-Details + SAP Fiori 桌面/触控密度切换**。
 - **核心使用者**：熟悉 Excel 的采购员与项目负责人，在电脑（`1272×787` / `1440×900`）与平板（`820×1024`）高频核对多厂报价、原件与澄清待办。
-- **视觉基调（Precision Atelier · 精工深钢蓝）**：白底冷灰画布承担层次，单一深钢蓝（`#1E3A5F`）与交互蓝（`#1D4ED8`）承担主锚点与可点击链接，采用**风险优先语义色**；主比价表保留深石板压阵表头（`bg-slate-800`）配通透微描边徽章，打印态保持财务双底线。
+- **视觉基调（Ramp Warm Stone · 暖石精工）**：以温润暖石米灰画布（`#F4F2F0`）托起纯净纸白卡片与表格（`#FFFFFF`），暖炭墨黑（`#1E201E`）承担主锚点、核心操作与比价表压阵表头，柔冰蓝（`#365DA6` / `#E6EBF5`）承担交互与页码出处（默认无底框细下划线），全站**零黄色点缀**——常态待办/澄清/权限退隐为暖灰无描边微胶囊，真正缺件/待核/偏高采用柔蜜桃赤陶（`#B5501C` / `#F4E5DA`），最低价用柔鼠尾草绿（`#2C7A4B` / `#E6F1E6`），重大偏差/阻断用暖砖红（`#B82E2E` / `#FBECEC`）；主比价表与全景矩阵采用暖炭黑冻结压阵表头（`#1E201E` 配半透低饱和语义胶囊），打印态保持财务双底线。
 
 ## 2. Colors
-所有自有界面色值严格来自 [client/src/index.css](./client/src/index.css) 的 35 个 `--m-*` 令牌及受控 `slate` / `zinc` / `blue` / `emerald` / `amber` / `red` 色阶（由 [tests/domain/ui-colors.test.ts](./tests/domain/ui-colors.test.ts) 强约束，禁止杂色与 `rose-*`）。
+所有自有界面彩色值严格来自 [client/src/index.css](./client/src/index.css) 的 35 个 `--m-*` 令牌及 [client/src/tailwind-theme.css](./client/src/tailwind-theme.css) `@theme inline` 暴露的 `m-*` 业务色阶（彻底隔离 `@lark-apaas/client-toolkit` 对 Tailwind 原生 `amber` / `blue` / `red` 的覆写；由 [tests/domain/ui-colors.test.ts](./tests/domain/ui-colors.test.ts) 强约束，禁止裸用 `amber-*` / `yellow-*` / `blue-*` / `emerald-*` / `red-*` / `rose-*`）。自有工作台与弹层内 `slate-*` / `zinc-*` 中性灰阶统一映射至暖石阶梯。
 
 | 语义角色 | CSS 变量 | 色值 | 唯一用途 |
 | --- | --- | --- | --- |
-| 页面画布 / 卡片表面 | `--m-canvas` / `--m-surface` | `#F8FAFC` / `#FFFFFF` | 页面底色 / 卡片与表格表面 |
-| 次表头与悬停 / 选中微底 | `--m-subheader` / `--m-selected` | `#F1F5F9` / `#EFF6FF` | 表头、悬停态 / 激活行与卡片 |
-| 细边线 / 结构引导线 | `--m-border` / `--m-rule` | `#E2E8F0` / `#CBD5E1` | 卡片细框 / 设备树线与左栏双级树线 |
-| 主文字 / 正文 / 辅助 | `--m-ink` / `--m-body` / `--m-muted` | `#0F172A` / `#1E293B` / `#64748B` | 标题 / 表格正文 / 元数据与出处前缀 |
-| 品牌主色 / 交互蓝 | `--m-graphite-dark` / `--m-accent` | `#1E3A5F` / `#1D4ED8` | 主按钮、当前选中态 / 链接与原件页码出处 |
-| 比价表压阵深色表头 | `bg-slate-800` | `#1E293B` | 主比价表冻结表头（配通透微描边语义徽章） |
-| 正向 / 待澄清 / 重大偏差 | `--m-positive` / `--m-pending` / `--m-danger` | `#047857` / `#B45309` / `#B91C1C` | 最低价或资料齐 / 待澄清 / 重大偏差与阻断 |
-| 厂家分解 / 厂家配套来源专色 | `--m-origin-split` / `--m-origin-accessory` | `#1E40AF` / `#6B21A8` | 仅标示明细来源，禁止挪作状态色 |
+| 页面画布 / 卡片表面 | `--m-canvas` / `--m-surface` | `#F4F2F0` / `#FFFFFF` | 暖石米灰页面底色 / 纯白卡片与表格表面 |
+| 轻表头与悬停 / 选中微底 | `--m-subheader` / `--m-selected` | `#F9F8F6` / `#F2F5FA` | 轻盈表头、悬停态 / 激活行与卡片 |
+| 细边线 / 结构引导线 | `--m-border` / `--m-rule` | `#E8E5E0` / `#D6D2CB` | 柔和暖石细框 / 设备树线与左栏双级树线 |
+| 主文字 / 正文 / 辅助 | `--m-ink` / `--m-body` / `--m-muted` | `#1C1B19` / `#2F2E2B` / `#706D67` | 标题与核心金额 / 表格正文 / 元数据与出处前缀 |
+| 主锚点 / 柔冰蓝交互 | `--m-graphite-dark` / `--m-accent` | `#1E201E` / `#365DA6` | 暖炭主按钮与当前版本实底 / 链接与原件页码出处 |
+| 比价表压阵深色表头 | `bg-m-primary` | `#1E201E` | 主比价表与全景矩阵冻结压阵表头（暖炭黑底 + 半透零黄状态胶囊） |
+| 最低价 / 待核赤陶 / 重大偏差 | `--m-positive` / `--m-pending` / `--m-danger` | `#2C7A4B` / `#B5501C` / `#B82E2E` | 柔鼠尾草最低价 / 无黄柔蜜桃赤陶缺件待核 / 重大偏差与阻断 |
+| 厂家分解 / 厂家配套来源专色 | `--m-origin-split` / `--m-origin-accessory` | `#365DA6` / `#5E5476` | 仅标示明细来源，禁止挪作状态色 |
 
 ## 3. Typography
 - **字体族**：系统无衬线中英混排（`PingFang SC` / `Helvetica Neue` / `-apple-system`，与文档侧 `m-doc-style` 视觉同源）；所有价格、数量、编号与计数强制 `tabular-nums`。
@@ -47,8 +47,8 @@
   - `@media (pointer: coarse)`：所有核心按钮与行操作最小点击高度 `40px`，关键操作不藏在 `hover` 后。
 
 ## 5. Elevation and Depth
-- **表面层次**：以 `1px` 细冷灰边框（`--m-border`）区分层次，避免卡片滥用重阴影；仅停靠抽屉、自由浮窗与弹窗使用克制阴影。
-- **语义 `z-index`**：表内冻结列 `10` / 冻结表头 `30` / 停靠抽屉 `28`（全屏下 `45`） / 全局顶栏 `30` / 全屏放大容器 `40` / 自由浮窗 `48` / 模态弹窗与弹出层 `50`（新增层禁止乱写 `90` / `120` / `999`）。
+- **表面层次**：以 `1px` 细暖灰边框（`--m-border`）区分层次，避免卡片滥用重阴影；仅停靠抽屉、自由浮窗与弹窗使用克制阴影。
+- **语义 `z-index`**：表内冻结列 `10` / 冻结表头 `20` / 停靠抽屉 `28`（全屏下 `45`） / 全局顶栏 `30` / 全屏放大容器 `40` / 自由浮窗 `48` / 模态弹窗与弹出层 `50`（新增层禁止乱写 `90` / `120` / `999`）。
 
 ## 6. Shapes
 - **标准圆角 4 档 + 全圆**：行内微标签 `4px` · 按钮/输入框/分段外壳 `6px` · 常规卡片与工具条 `8px` · 弹窗/抽屉/报价壳 `12px` · 纯计数徽章 `999px`。全站已清零 `3px / 5px / 7px / 9px / 10px / 18px` 杂散圆角并由单测锁定。
@@ -64,6 +64,6 @@
 | 超长说明与原位放大 | [OneLine.tsx](./client/src/components/OneLine.tsx) + [PaneControls.tsx](./client/src/components/PaneControls.tsx) | 仅溢出显示「展开」，全屏放大支持 Esc 层级回退与打印复位 |
 
 ## 8. Do's and Don'ts
-- **Do**：每次改 UI 前先读本文件与 `docs/UI-COLORS.md`；保持同一工具栏控件高度/边框统一；常态状态用低饱和灰/微点，把红/琥珀留给逾期、阻断与重大偏差；改完必跑 `npm run lint && npm test` 并真机复核 `1272×787` 与 `820×1024`。
-- **Don't**：禁止引入白名单外杂色或 `rose-*`；禁止任何 `< 12px` 字号（含 CSS）；禁止恢复遮挡表格的右下角浮球；禁止在单行截断容器里直接用 `<button>` 导致字符被刀切；禁止改表列数后忘记同步窄屏 `nth-child` 网格规则；禁止动 `client/src/components/business-ui/**`。
+- **Do**：每次改 UI 前先读本文件与 `docs/UI-COLORS.md`；保持同一工具栏控件高度/边框统一；常态状态与权限全部退隐为暖石中性灰，把柔蜜桃赤陶与砖红留给真正的缺件、待核、逾期与重大偏差；改完必跑 `npm run lint && npm test` 并真机复核 `1272×787` 与 `820×1024`。
+- **Don't**：禁止引入裸 `amber-* / yellow-* / blue-* / emerald-* / red-* / rose-*`（防妙搭套件覆写导致荧光黄复发）；禁止任何 `< 12px` 字号（含 CSS）；禁止恢复遮挡表格的右下角浮球；禁止在单行截断容器里直接用 `<button>` 导致字符被刀切；禁止改表列数后忘记同步窄屏 `nth-child` 网格规则；禁止动 `client/src/components/business-ui/**`。
 - **自动化防回归护栏**：[ui-colors.test.ts](./tests/domain/ui-colors.test.ts)（色彩与出处归口）+ [ui-design-tokens.test.ts](./tests/domain/ui-design-tokens.test.ts)（零 `<12px` 小字 + 非色彩令牌棘轮上限 + `DESIGN.md` 完整性）。

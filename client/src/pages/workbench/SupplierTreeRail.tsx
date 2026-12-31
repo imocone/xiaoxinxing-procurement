@@ -304,70 +304,84 @@ export const SupplierTreeRail: React.FC<Props> = ({
         ? selected.invitationId
         : defaultRound(matches)?.invitation.id;
 
+    const handleCardClick = (): void => {
+      if (isSupSelected && expanded) {
+        setExpandedSups((prev) => ({ ...prev, [ps.supplierId]: false }));
+        return;
+      }
+      pickDefaultRound();
+    };
+
     const supplierActionMenu = !canWrite ? null : isGreyed ? (
       <Button
         type="button"
         size="sm"
         variant="outline"
-        className="h-6 shrink-0 border-emerald-200 bg-white px-2 text-xs text-emerald-700 hover:bg-emerald-50"
-        onClick={() => onRestoreSupplier(node)}
+        className="h-6 shrink-0 border-m-positive-border bg-white px-2 text-xs text-m-positive hover:bg-m-positive-bg"
+        onClick={(e) => {
+          e.stopPropagation();
+          onRestoreSupplier(node);
+        }}
       >
         <RotateCcw className="mr-1 h-2.5 w-2.5" />
         恢复
       </Button>
     ) : (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            aria-label="供应商操作"
-            className={`h-5 w-5 shrink-0 transition-opacity ${
-              isCardActive
-                ? 'text-slate-400 opacity-80 hover:bg-slate-200/70 hover:text-slate-900 hover:opacity-100'
-                : 'text-slate-400 opacity-0 group-hover/sup:opacity-100 group-focus-within/sup:opacity-100 hover:bg-slate-200/70 hover:text-slate-900 focus-visible:opacity-100'
-            }`}
-          >
-            <MoreHorizontal className="h-3.5 w-3.5" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44 text-xs">
-          <DropdownMenuItem onClick={pickDefaultRound}>
-            <FileText className="mr-2 h-3.5 w-3.5 text-zinc-500" />
-            查看单厂报价单
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {hasMultiEvents ? (
-            <>
-              {node.distinctEventKeys.map((ek: string) => {
-                const rSample = node.rounds.find((r) => r.invitation.eventKey === ek);
-                if (!rSample || rSample.eventStage === 'eliminated') return null;
-                return (
-                  <DropdownMenuItem key={ek} onClick={() => onEliminateSupplier(node, ek)}>
-                    <Ban className="mr-2 h-3.5 w-3.5 text-zinc-500" />
-                    只淘汰「{rSample.invitation.roundTitle}」
-                  </DropdownMenuItem>
-                );
-              })}
-              <DropdownMenuSeparator />
-            </>
-          ) : null}
-          <DropdownMenuItem
-            className="text-red-700 focus:text-red-700"
-            onClick={() => onEliminateSupplier(node)}
-          >
-            <Ban className="mr-2 h-3.5 w-3.5" />
-            {hasMultiEvents ? '整项目淘汰（变灰）' : '淘汰此厂家（变灰）'}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <div className="inline-flex shrink-0" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              aria-label="供应商操作"
+              className={`h-5 w-5 shrink-0 transition-opacity ${
+                isCardActive
+                  ? 'text-slate-400 opacity-80 hover:bg-slate-200/70 hover:text-slate-900 hover:opacity-100'
+                  : 'text-slate-400 opacity-0 group-hover/sup:opacity-100 group-focus-within/sup:opacity-100 hover:bg-slate-200/70 hover:text-slate-900 focus-visible:opacity-100'
+              }`}
+            >
+              <MoreHorizontal className="h-3.5 w-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44 text-xs">
+            <DropdownMenuItem onClick={pickDefaultRound}>
+              <FileText className="mr-2 h-3.5 w-3.5 text-zinc-500" />
+              查看单厂报价单
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            {hasMultiEvents ? (
+              <>
+                {node.distinctEventKeys.map((ek: string) => {
+                  const rSample = node.rounds.find((r) => r.invitation.eventKey === ek);
+                  if (!rSample || rSample.eventStage === 'eliminated') return null;
+                  return (
+                    <DropdownMenuItem key={ek} onClick={() => onEliminateSupplier(node, ek)}>
+                      <Ban className="mr-2 h-3.5 w-3.5 text-zinc-500" />
+                      只淘汰「{rSample.invitation.roundTitle}」
+                    </DropdownMenuItem>
+                  );
+                })}
+                <DropdownMenuSeparator />
+              </>
+            ) : null}
+            <DropdownMenuItem
+              className="text-m-danger focus:text-m-danger"
+              onClick={() => onEliminateSupplier(node)}
+            >
+              <Ban className="mr-2 h-3.5 w-3.5" />
+              {hasMultiEvents ? '整项目淘汰（变灰）' : '淘汰此厂家（变灰）'}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     );
 
     return (
       <div key={ps.supplierId}>
-        {/* Level 1（最宽独立记录主卡）：柔和钢蓝激活态 + 精工白底未选态，展开子节点不包进外框 */}
+        {/* Level 1（最宽独立记录主卡）：整卡点击即选中并手风琴展开/收起，展开子节点不包进外框 */}
         <div
+          onClick={handleCardClick}
           onPointerEnter={() => {
             const invId = defaultOpenRoundId ?? defaultRound(matches)?.invitation.id;
             scheduleHoverPrefetch(invId);
@@ -377,11 +391,11 @@ export const SupplierTreeRail: React.FC<Props> = ({
             const invId = defaultOpenRoundId ?? defaultRound(matches)?.invitation.id;
             if (invId) onPrefetchInvitation?.(invId);
           }}
-          className={`group/sup overflow-hidden rounded-xl border py-2 pr-2.5 transition-all ${
+          className={`group/sup cursor-pointer overflow-hidden rounded-xl border py-2 pr-2.5 transition-all ${
             isGreyed
               ? 'border-slate-200/80 bg-slate-100/75 pl-1.5 text-slate-500 opacity-75'
               : isCardActive
-                ? 'border-blue-200/90 border-l-[3px] border-l-[var(--m-graphite-dark)] bg-blue-50/40 pl-1 text-slate-950 shadow-[0_2px_10px_rgba(30,58,95,0.08)]'
+                ? 'border-m-ink/75 bg-white pl-1.5 text-m-ink shadow-[0_2px_10px_rgba(28,27,25,0.08)]'
                 : 'border-slate-200/95 bg-white pl-1.5 text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-[0_2px_6px_rgba(15,23,42,0.06)]'
           }`}
         >
@@ -391,10 +405,13 @@ export const SupplierTreeRail: React.FC<Props> = ({
               aria-expanded={expanded}
               title="展开或收起轮次与往来版本"
               aria-label="展开或收起供应商"
-              onClick={() => setExpandedSups((prev) => ({ ...prev, [ps.supplierId]: !expanded }))}
+              onClick={(e: React.MouseEvent) => {
+                e.stopPropagation();
+                setExpandedSups((prev) => ({ ...prev, [ps.supplierId]: !expanded }));
+              }}
               className={`mt-0.5 flex h-5 w-4 shrink-0 items-center justify-center rounded transition-colors ${
                 isCardActive
-                  ? 'text-[var(--m-graphite-dark)] hover:bg-blue-50'
+                  ? 'text-m-ink hover:bg-m-canvas'
                   : 'text-slate-400 hover:bg-slate-100 hover:text-slate-800'
               }`}
             >
@@ -410,8 +427,12 @@ export const SupplierTreeRail: React.FC<Props> = ({
               <div className="flex w-full min-w-0 items-center gap-1">
                 <button
                   type="button"
-                  onClick={pickDefaultRound}
+                  onClick={(e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    handleCardClick();
+                  }}
                   aria-current={isSupSelected ? true : undefined}
+                  aria-expanded={expanded}
                   className={`min-w-0 truncate text-left text-sm leading-5 tracking-tight ${
                     isGreyed
                       ? 'font-medium text-slate-400 line-through'
@@ -423,58 +444,47 @@ export const SupplierTreeRail: React.FC<Props> = ({
                 >
                   {displayName}
                 </button>
-                <button
-                  type="button"
-                  onClick={(e: React.MouseEvent) => {
-                    e.stopPropagation();
-                    if (cardStatus.opensTasks) {
-                      handleOpenTodos(e);
-                    } else {
-                      pickDefaultRound();
-                    }
-                  }}
+                <span
                   title={cardStatus.title}
+                  onClick={
+                    isCardActive && cardStatus.opensTasks
+                      ? (e: React.MouseEvent) => handleOpenTodos(e)
+                      : undefined
+                  }
                   className="inline-flex shrink-0 items-center text-xs leading-none"
                 >
                   {cardStatus.tone === 'danger' ? (
-                    <span className="inline-flex items-center rounded border border-red-200/90 bg-red-50/85 px-1 py-0.5 text-xs font-semibold text-red-800">
+                    <span className="inline-flex items-center rounded bg-m-danger-bg px-1.5 py-0.5 text-xs font-medium text-m-danger">
                       {cardStatus.label}
                     </span>
                   ) : cardStatus.tone === 'action' ? (
-                    <span className="inline-flex items-center rounded border border-amber-300/90 bg-amber-50/90 px-1 py-0.5 text-xs font-semibold text-amber-900">
+                    <span className="inline-flex items-center rounded bg-m-pending-bg px-1.5 py-0.5 text-xs font-medium text-m-pending">
                       {cardStatus.label}
                     </span>
                   ) : cardStatus.tone === 'waiting' ? (
-                    <span className="inline-flex items-center rounded border border-slate-200/95 bg-slate-100/90 px-1 py-0.5 text-xs font-medium text-slate-700">
+                    <span className="inline-flex items-center rounded bg-m-canvas px-1.5 py-0.5 text-xs font-normal text-m-graphite">
                       {cardStatus.label}
                     </span>
                   ) : cardStatus.tone === 'locked' ? (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-1 py-0.5 text-xs font-medium text-slate-700">
-                      <Lock className="h-3 w-3 text-slate-500" />
+                    <span className="inline-flex items-center gap-0.5 rounded bg-m-canvas px-1.5 py-0.5 text-xs font-medium text-m-graphite">
+                      <Lock className="h-3 w-3 text-m-muted" />
                       <span>{cardStatus.label}</span>
                     </span>
                   ) : cardStatus.tone === 'ready' ? (
-                    <span className="inline-flex items-center gap-1 px-0.5 py-0.5 text-xs text-emerald-700/85">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    <span className="inline-flex items-center px-0.5 py-0.5 text-xs text-m-muted">
                       <span>{cardStatus.label}</span>
                     </span>
                   ) : cardStatus.tone === 'pending_review' ? (
-                    <span className="inline-flex items-center gap-1 rounded px-0.5 py-0.5 text-xs text-slate-600 transition-colors hover:bg-amber-50 hover:text-amber-800">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500/85" />
+                    <span className="inline-flex items-center rounded px-0.5 py-0.5 text-xs text-m-graphite transition-colors hover:text-m-ink">
                       <span>{cardStatus.label}</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-0.5 py-0.5 text-xs text-slate-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                    <span className="inline-flex items-center px-0.5 py-0.5 text-xs text-m-hint">
                       <span>{cardStatus.label}</span>
                     </span>
                   )}
-                </button>
-                <button
-                  type="button"
-                  onClick={pickDefaultRound}
-                  className="ml-auto shrink-0 whitespace-nowrap text-right text-xs"
-                >
+                </span>
+                <span className="ml-auto shrink-0 whitespace-nowrap text-right text-xs">
                   {hasMultiEvents ? (
                     <span className="text-slate-500">{node.distinctEventKeys.length} 件询价</span>
                   ) : !showPrice && allVers.length ? (
@@ -497,40 +507,27 @@ export const SupplierTreeRail: React.FC<Props> = ({
                       )}
                     </span>
                   ) : null}
-                </button>
+                </span>
               </div>
 
               {/* Row 2：待办数与清单变更项数等次级计数 + 折叠态轮次/版本右齐摘要 + 悬停微动作 */}
               <div className="mt-1 flex items-center justify-between gap-1 text-xs leading-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (showTodoBadge || listChangeCount > 0) {
-                      handleOpenTodos();
-                    } else {
-                      pickDefaultRound();
-                    }
-                  }}
-                  className="flex min-w-0 flex-wrap items-center gap-1.5 text-left tabular-nums"
-                >
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-left tabular-nums">
                   {showTodoBadge ? (
                     isCardActive ? (
-                      <span
+                      <button
+                        type="button"
+                        onClick={(e: React.MouseEvent) => handleOpenTodos(e)}
                         title={`点击查看未完待办 ${node.openClarificationCount} 项`}
-                        className="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2 py-0 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100/80"
+                        className="inline-flex items-center gap-1 rounded bg-m-canvas px-1.5 py-0 text-xs font-medium text-m-body transition-colors hover:bg-m-border"
                       >
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                         <span>待办 {node.openClarificationCount}</span>
-                      </span>
+                      </button>
                     ) : (
-                      <span
-                        title={`点击查看未完待办 ${node.openClarificationCount} 项`}
-                        className="inline-flex items-center gap-1.5 text-xs text-slate-500 transition-colors hover:text-amber-800"
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500/85" />
+                      <span className="inline-flex items-center gap-1 text-xs text-m-muted">
                         <span>
                           待办{' '}
-                          <span className="font-medium text-slate-700">
+                          <span className="font-medium text-m-body">
                             {node.openClarificationCount}
                           </span>
                         </span>
@@ -538,29 +535,40 @@ export const SupplierTreeRail: React.FC<Props> = ({
                     )
                   ) : null}
                   {listChangeCount > 0 ? (
-                    <span
-                      title={`设备清单变更待处理 ${listChangeCount} 项`}
-                      className="text-xs font-medium text-amber-800"
-                    >
-                      变更 {listChangeCount} 项
-                    </span>
+                    isCardActive ? (
+                      <button
+                        type="button"
+                        onClick={(e: React.MouseEvent) => handleOpenTodos(e)}
+                        title={`设备清单变更待处理 ${listChangeCount} 项`}
+                        className="rounded bg-m-pending-bg px-1.5 py-0 text-xs font-medium text-m-pending transition-colors hover:bg-m-pending-border/60"
+                      >
+                        变更 {listChangeCount} 项
+                      </button>
+                    ) : (
+                      <span
+                        title={`设备清单变更待处理 ${listChangeCount} 项`}
+                        className="rounded bg-m-pending-bg px-1.5 py-0 text-xs font-medium text-m-pending"
+                      >
+                        变更 {listChangeCount} 项
+                      </span>
+                    )
                   ) : listChangeSentCount > 0 ? (
                     <span
                       title={`已向厂家发出 ${listChangeSentCount} 项清单变更重报要求`}
-                      className="text-xs text-slate-400"
+                      className="text-xs text-m-hint"
                     >
                       重报 {listChangeSentCount} 项
                     </span>
                   ) : null}
                   {unquotedDocHint ? (
-                    <span className="text-xs text-amber-700">{unquotedDocHint}</span>
+                    <span className="rounded bg-m-pending-bg px-1.5 py-0 text-xs font-medium text-m-pending">{unquotedDocHint}</span>
                   ) : null}
                   {hasMultiProposals && !hasMultiEvents && !isGreyed && (
                     <span className="rounded bg-slate-100 px-1 font-medium text-slate-600">
                       多方案
                     </span>
                   )}
-                </button>
+                </div>
 
                 <div
                   className={`relative flex shrink-0 items-center justify-end gap-0.5 ${
@@ -592,7 +600,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
                       }}
                       className={`inline-flex h-5 w-5 items-center justify-center rounded transition-opacity ${
                         isCardActive
-                          ? 'text-slate-500 opacity-90 hover:bg-blue-50 hover:text-[var(--m-graphite-dark)] hover:opacity-100'
+                          ? 'text-m-muted opacity-90 hover:bg-m-canvas hover:text-m-ink hover:opacity-100'
                           : 'text-slate-400 opacity-0 group-hover/sup:opacity-100 group-focus-within/sup:opacity-100 hover:bg-slate-200/70 hover:text-[var(--m-graphite-dark)] focus-visible:opacity-100'
                       }`}
                     >
@@ -651,7 +659,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
                     onPointerLeave={clearHoverPrefetch}
                     className={`round-head group flex items-center justify-between gap-1 rounded-lg border py-1 pl-1.5 pr-2 text-xs transition-colors ${
                       isRdSelected
-                        ? 'border-blue-300/90 bg-blue-50/70 font-semibold text-slate-950 shadow-[0_1px_2px_rgba(30,58,95,0.06)]'
+                        ? 'border-m-rule bg-m-subheader font-semibold text-m-ink shadow-[0_1px_2px_rgba(28,27,25,0.05)]'
                         : isCurrentRound
                           ? 'border-slate-300/90 bg-slate-100/90 font-semibold text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
                           : isRdLocked
@@ -706,7 +714,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
                           <span
                             title="当前轮有效版本"
                             aria-label="当前轮有效版本"
-                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600"
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-m-positive"
                           />
                         ) : null}
                         <span className="shrink-0 text-xs font-normal text-slate-500">
@@ -851,10 +859,8 @@ export const SupplierTreeRail: React.FC<Props> = ({
                             paired,
                           }) => {
                             const cardBorder = hasActive
-                              ? 'border-blue-300/95 shadow-[0_2px_6px_rgba(30,58,95,0.08)]'
-                              : groupState === 'pending'
-                                ? 'border-amber-200/90 shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
-                                : 'border-slate-200/95 shadow-[0_1px_2px_rgba(15,23,42,0.03)]';
+                              ? 'border-m-rule shadow-[0_2px_6px_rgba(28,27,25,0.06)]'
+                              : 'border-m-border shadow-[0_1px_2px_rgba(28,27,25,0.02)]';
 
                             return (
                               <div
@@ -922,18 +928,12 @@ export const SupplierTreeRail: React.FC<Props> = ({
                                       .join(' ');
 
                                     const rowSurface = active
-                                      ? 'bg-[var(--m-graphite-dark)] text-white font-semibold'
+                                      ? 'bg-m-primary text-white font-semibold'
                                       : isOurs
-                                        ? paired
-                                          ? 'bg-slate-50/90 text-slate-600 hover:bg-slate-100/90 hover:text-slate-900'
-                                          : groupState === 'pending'
-                                            ? 'bg-amber-50/35 text-slate-700 hover:bg-amber-50/70'
-                                            : 'bg-slate-50/80 text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                                        ? 'bg-m-subheader text-m-graphite hover:bg-m-canvas hover:text-m-ink'
                                         : version && isEffective
-                                          ? 'bg-blue-50/70 text-slate-900 font-medium hover:bg-blue-100/70'
-                                          : !version && status
-                                            ? 'bg-white text-slate-800 hover:bg-amber-50/50'
-                                            : 'bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-950';
+                                          ? 'bg-m-selected text-m-ink font-medium hover:bg-m-accent-bg'
+                                          : 'bg-white text-m-body hover:bg-m-subheader hover:text-m-ink';
 
                                     return (
                                       <button
@@ -957,20 +957,12 @@ export const SupplierTreeRail: React.FC<Props> = ({
                                           aria-hidden="true"
                                           className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                                             active
-                                              ? version
-                                                ? 'bg-blue-300'
-                                                : isOurs
-                                                  ? 'bg-slate-300'
-                                                  : 'bg-amber-300'
+                                              ? 'bg-white/70'
                                               : version && isEffective
-                                                ? 'bg-emerald-600'
+                                                ? 'bg-m-positive'
                                                 : !isOurs && !version && status
-                                                  ? 'bg-amber-500'
-                                                  : isOurs
-                                                    ? groupState === 'pending'
-                                                      ? 'bg-amber-400'
-                                                      : 'bg-slate-300'
-                                                    : 'bg-slate-300'
+                                                  ? 'bg-m-pending'
+                                                  : 'bg-m-rule'
                                           }`}
                                         />
                                         <span
@@ -998,10 +990,10 @@ export const SupplierTreeRail: React.FC<Props> = ({
                                             <span
                                               className={`shrink-0 font-mono font-semibold ${
                                                 active
-                                                  ? 'text-blue-200'
+                                                  ? 'text-white/90'
                                                   : isEffective
-                                                    ? 'text-[var(--m-accent)]'
-                                                    : 'text-slate-700'
+                                                    ? 'text-m-accent'
+                                                    : 'text-m-body'
                                               }`}
                                             >
                                               {versionTag}
@@ -1015,8 +1007,8 @@ export const SupplierTreeRail: React.FC<Props> = ({
                                             className={`ml-auto shrink-0 tabular-nums ${
                                               version?.integrityHold
                                                 ? active
-                                                  ? 'font-medium text-red-200'
-                                                  : 'font-medium text-red-700'
+                                                  ? 'font-medium text-m-danger-border'
+                                                  : 'font-medium text-m-danger'
                                                 : 'font-mono'
                                             }`}
                                           >
@@ -1027,8 +1019,8 @@ export const SupplierTreeRail: React.FC<Props> = ({
                                           <span
                                             className={`ml-auto shrink-0 rounded px-1.5 py-0 text-xs ${
                                               active
-                                                ? 'bg-white/15 text-amber-200'
-                                                : 'border border-amber-200/70 bg-amber-50 text-amber-800'
+                                                ? 'bg-white/15 text-white'
+                                                : 'bg-m-pending-bg font-medium text-m-pending'
                                             }`}
                                           >
                                             {status}
@@ -1160,8 +1152,8 @@ export const SupplierTreeRail: React.FC<Props> = ({
                 title={`状态筛选：全部 ${activeAll.length} · 已报价 ${quotedCount} · 待回函 ${waitingCount}`}
                 className={`relative inline-flex h-7 shrink-0 items-center gap-1 rounded-md border px-1.5 text-xs font-medium shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors ${
                   statusFilter !== 'all'
-                    ? 'border-blue-200 bg-blue-50 text-[var(--m-accent)]'
-                    : 'border-slate-200/95 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'border-m-accent-border bg-m-accent-bg text-m-accent'
+                    : 'border-m-border bg-white text-m-graphite hover:bg-m-subheader hover:text-m-ink'
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -1171,7 +1163,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
                   <span>待回</span>
                 ) : null}
                 {statusFilter === 'all' && waitingCount > 0 ? (
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-m-pending" />
                 ) : null}
               </button>
             </DropdownMenuTrigger>
@@ -1204,7 +1196,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 shrink-0 border-slate-200/95 bg-white px-2 text-xs text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-blue-200 hover:bg-blue-50/70 hover:text-[var(--m-graphite-dark)]"
+              className="h-7 shrink-0 border-m-border bg-white px-2 text-xs text-m-body shadow-[0_1px_2px_rgba(28,27,25,0.02)] hover:border-m-rule hover:bg-m-canvas hover:text-m-ink"
               title={hasInviteDraft ? '继续编辑未完成的发询草稿' : '发起新的询价'}
               aria-label={hasInviteDraft ? '继续发询草稿' : '发起新的询价'}
               onClick={onOpenInvite}
@@ -1213,7 +1205,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
               {hasInviteDraft ? (
                 <span className="inline-flex items-center gap-1">
                   <span>草稿</span>
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-m-pending" aria-hidden="true" />
                 </span>
               ) : (
                 <span className="ml-0.5 hidden xl:inline">询价</span>

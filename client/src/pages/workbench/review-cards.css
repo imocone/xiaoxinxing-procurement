@@ -369,16 +369,16 @@
 
 /* Focus jump highlight animation */
 .rc-root .is-lit {
-  background: var(--m-pending-bg);
-  outline: 1px solid var(--m-pending-border);
+  background: var(--m-accent-bg);
+  outline: 1px solid var(--m-accent-border);
   border-radius: 6px;
   animation: rc-loc 3s forwards;
 }
 
 @keyframes rc-loc {
   70% {
-    background: var(--m-pending-bg);
-    outline-color: var(--m-pending-border);
+    background: var(--m-accent-bg);
+    outline-color: var(--m-accent-border);
   }
 
   100% {

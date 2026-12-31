@@ -24,7 +24,7 @@ export function ListImpactInlineBadge({
     <span
       title={`清单 V${activeListVersionNo} · 展开查看新旧对照`}
       className={`shrink-0 rounded border px-1.5 text-xs font-medium ${label === '清单有改'
-        ? 'border-amber-200 bg-amber-50 text-amber-900'
+        ? 'border-m-pending-border bg-m-pending-bg text-m-pending'
         : 'border-slate-200 bg-slate-50 text-slate-600'}`}
     >{label}</span>
   );
@@ -246,7 +246,7 @@ export function ListChangeDiffCard({
                 ? 'border-slate-200 bg-slate-50/80'
                 : a.isDeactivated
                   ? 'border-slate-300 bg-slate-100/80'
-                  : 'border-amber-200 bg-amber-50/45'
+                  : 'border-m-pending-border bg-m-pending-bg/45'
             }`}
           >
             <div className={`flex flex-wrap items-center justify-between gap-2 ${isCollapsed ? '' : 'pb-2'}`}>
@@ -254,7 +254,7 @@ export function ListChangeDiffCard({
                 {isAccepted ? (
                   <>
                     <span
-                      className="inline-flex shrink-0 items-center text-emerald-700 font-semibold"
+                      className="inline-flex shrink-0 items-center text-m-positive font-semibold"
                       title={acceptedMetaTitle || undefined}
                     >
                       ✓
@@ -270,7 +270,7 @@ export function ListChangeDiffCard({
                   </>
                 ) : a.isDeactivated ? (
                   <>
-                    <span className="inline-flex shrink-0 items-center rounded bg-red-700 px-1.5 py-0.5 text-xs font-semibold text-white">
+                    <span className="inline-flex shrink-0 items-center rounded bg-m-danger px-1.5 py-0.5 text-xs font-semibold text-white">
                       ✕ 已取消采购
                     </span>
                     <strong className="font-semibold text-slate-800">
@@ -279,8 +279,8 @@ export function ListChangeDiffCard({
                   </>
                 ) : (
                   <>
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
-                    <strong className="font-semibold text-amber-950">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-m-pending" />
+                    <strong className="font-semibold text-m-pending">
                       我方清单变更对照（旧版 {revFrom} → 新版 V{activeListVersionNo} · {revTo}）
                     </strong>
                   </>
@@ -306,7 +306,7 @@ export function ListChangeDiffCard({
                     {onRevoke && (
                       <button
                         type="button"
-                        className="min-h-7 text-xs text-blue-700 hover:underline"
+                        className="min-h-7 text-xs text-m-accent hover:underline"
                         disabled={busy}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -318,7 +318,7 @@ export function ListChangeDiffCard({
                     )}
                   </>
                 ) : it.requoteSent ? <span className="text-xs text-slate-500">已让重报</span>
-                  : onHandle && <button type="button" className="min-h-8 rounded-md bg-blue-50 px-2 text-xs text-blue-700 hover:underline"
+                  : onHandle && <button type="button" className="min-h-8 rounded-md bg-m-accent-bg px-2 text-xs text-m-accent hover:underline"
                     onClick={(e) => { e.stopPropagation(); onHandle(it.projectItemId); }}>去右侧处理 →</button>}
               </div>
             </div>
@@ -342,10 +342,10 @@ export function ListChangeDiffCard({
                       →
                     </div>
                     <div className="min-w-0 border-t border-slate-100 pt-1.5 @md:border-t-0 @md:pt-0">
-                      <div className="mb-0.5 text-xs text-red-700 font-semibold">
+                      <div className="mb-0.5 text-xs text-m-danger font-semibold">
                         现在状态（清单 V{activeListVersionNo}）
                       </div>
-                      <div className="font-semibold text-red-700">
+                      <div className="font-semibold text-m-danger">
                         不再采购此设备
                       </div>
                       <div className="mt-0.5 text-slate-500">

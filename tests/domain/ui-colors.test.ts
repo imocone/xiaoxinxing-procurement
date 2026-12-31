@@ -5,40 +5,40 @@ import { join } from 'node:path';
 
 const root = 'client/src';
 const palette = {
-  ink: '#0f172a',
-  body: '#1e293b',
-  graphite: '#475569',
-  'graphite-dark': '#1e3a5f',
-  muted: '#64748b',
+  ink: '#1c1b19',
+  body: '#2f2e2b',
+  graphite: '#575550',
+  'graphite-dark': '#1e201e',
+  muted: '#706d67',
   surface: '#ffffff',
-  subheader: '#f1f5f9',
-  border: '#e2e8f0',
-  canvas: '#f8fafc',
-  rule: '#cbd5e1',
-  hover: '#f1f5f9',
-  selected: '#eff6ff',
-  hint: '#94a3b8',
-  accent: '#1d4ed8',
-  'accent-hover': '#1e40af',
-  'accent-bg': '#eff6ff',
-  'accent-border': '#bfdbfe',
+  subheader: '#f9f8f6',
+  border: '#e8e5e0',
+  canvas: '#f4f2f0',
+  rule: '#d6d2cb',
+  hover: '#f4f2f0',
+  selected: '#f2f5fa',
+  hint: '#9a968f',
+  accent: '#365da6',
+  'accent-hover': '#284988',
+  'accent-bg': '#e6ebf5',
+  'accent-border': '#cbd6ea',
   link: 'var(--m-accent)',
-  positive: '#047857',
-  'positive-bg': '#ecfdf5',
-  'positive-border': '#a7f3d0',
-  pending: '#b45309',
-  'pending-bg': '#fffbeb',
-  'pending-border': '#fde68a',
-  unsaved: '#d97706',
-  danger: '#b91c1c',
-  'danger-bg': '#fef2f2',
-  'danger-border': '#fecaca',
-  'origin-split': '#1e40af',
-  'origin-split-bg': '#eaf2ff',
-  'origin-accessory': '#6b21a8',
-  'origin-accessory-bg': '#f3eaff',
+  positive: '#2c7a4b',
+  'positive-bg': '#e6f1e6',
+  'positive-border': '#c4dfc7',
+  pending: '#b5501c',
+  'pending-bg': '#f4e5da',
+  'pending-border': '#e8cbb7',
+  unsaved: '#b5501c',
+  danger: '#b82e2e',
+  'danger-bg': '#fbecec',
+  'danger-border': '#f1c8c8',
+  'origin-split': '#365da6',
+  'origin-split-bg': '#e6ebf5',
+  'origin-accessory': '#5e5476',
+  'origin-accessory-bg': '#f0eef5',
 };
-test('精工深钢蓝设计令牌体系保持唯一对齐', () => {
+test('Ramp 暖石精工设计令牌体系保持唯一对齐', () => {
   const css = readFileSync(join(root, 'index.css'), 'utf8');
   const tokens = [...css.matchAll(/--m-([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2]]);
   assert.equal(tokens.length, Object.keys(palette).length);
@@ -54,13 +54,16 @@ test('厂家分解与配套标记各用独立来源色，不能复用成状态�
   }
 });
 
-test('自有界面限定中性灰阶、单一深钢蓝品牌主色及业务状态色，禁用杂色', () => {
+test('自有界面禁用被妙搭套件劫持的裸彩色阶（amber/blue/emerald/red/rose/yellow），全部收口至自有 m-* 令牌', () => {
   const invalid: string[] = [];
   const allowed = new Set([
     ...Object.values(palette),
     '#fff',
     '#000',
     '#000000',
+    '#141311',
+    '#292825',
+    '#3d3b37',
     '#3f3f46',
     '#1a1a1a',
     '#333333',
@@ -77,7 +80,7 @@ test('自有界面限定中性灰阶、单一深钢蓝品牌主色及业务状�
     for (const m of text.matchAll(
       /\b(?:text|bg|border|ring|shadow|outline|accent|fill|stroke|from|via|to|decoration|divide|placeholder|caret|color)(?:-[xytrbl])?-([a-z]+)-(?:50|[1-9]00|950)\b/g,
     )) {
-      if (!['neutral', 'zinc', 'slate', 'blue', 'red', 'rose', 'emerald', 'amber'].includes(m[1]))
+      if (!['neutral', 'zinc', 'slate'].includes(m[1]))
         invalid.push(path + ' ' + m[0]);
     }
     // Recharts uses an attribute selector to replace the library default stroke.
@@ -86,8 +89,8 @@ test('自有界面限定中性灰阶、单一深钢蓝品牌主色及业务状�
     }
     for (const m of text.matchAll(/\b(?:rgba?|hsla?|oklch|oklab|hwb|lch|lab|color)\(([^)]+)\)/gi)) {
       if (/^rgba?\(\s*(\d+)[,\s]+\1[,\s]+\1\b/i.test(m[0])) continue;
-      if (/^rgba?\(\s*(?:15|30),\s*(?:23|58),\s*(?:42|95)\b/i.test(m[0])) continue;
-      if (path === 'tailwind-theme.css' && /^hsl\((?:from |(?:0|2|32|142|210|214|215|217|222|240) )/.test(m[0])) continue;
+      if (/^rgba?\(\s*(?:15|28|30),\s*(?:23|27|58),\s*(?:25|42|95)\b/i.test(m[0])) continue;
+      if (path === 'tailwind-theme.css' && /^hsl\((?:from |(?:0|2|20|30|36|38|40|120|144|219) )/.test(m[0])) continue;
       invalid.push(path + ' ' + m[0]);
     }
   }

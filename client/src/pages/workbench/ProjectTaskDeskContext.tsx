@@ -445,14 +445,14 @@ export const ProjectTaskNavButton: React.FC = () => {
       } ${
         ctx.open
           ? 'border-[var(--m-graphite-dark)] bg-[var(--m-graphite-dark)] text-white'
-          : 'border-slate-200 bg-white text-[var(--m-graphite-dark)] hover:border-blue-200 hover:bg-blue-50/70'
+          : 'border-m-border bg-white text-m-ink hover:border-m-rule hover:bg-m-canvas'
       }`}
     >
       <MessageSquareText className="h-4 w-4 shrink-0" aria-hidden="true" />
       {hasCount ? (
         <span
           className={`text-xs font-semibold leading-none tabular-nums ${
-            ctx.open ? 'text-white' : 'text-amber-800'
+            ctx.open ? 'text-white' : 'text-m-ink font-semibold'
           }`}
         >
           {count}

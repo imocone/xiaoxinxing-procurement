@@ -1,7 +1,8 @@
 /* ============================================================================
  * 原件出处跳链按钮唯一样式真源（review-citation.css）
- * 统一管辖全站所有点击查看/重选原件出处的交互蓝胶囊按钮（.review-citation / .price-source）。
- * 严禁在 review-cards.css、review-desk.css 或其他样式表重复定义出处胶囊皮肤（颜色/背景/内边距/圆角）。
+ * 统一管辖全站所有点击查看/重选原件出处的出处按钮（.review-citation / .price-source）。
+ * 默认无框无底色柔冰蓝文字配细下划线（不与金额抢视线），悬停/聚焦浮现无描边柔冰蓝微底。
+ * 严禁在 review-cards.css、review-desk.css 或其他样式表重复定义出处皮肤。
  * ============================================================================ */
 
 .rc-root button.review-citation,
@@ -11,19 +12,21 @@ button.review-citation {
   align-items: center;
   vertical-align: baseline;
   white-space: nowrap;
-  margin-inline-start: 5px;
-  padding: 0 5px;
+  margin-inline-start: 4px;
+  padding: 0 3px;
   border-radius: 4px;
   color: var(--m-accent);
-  background: var(--m-accent-bg);
-  border: 1px solid transparent;
+  background: transparent;
+  border: 0;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 450;
   line-height: 19px;
   font-variant-numeric: tabular-nums;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--m-accent-border);
+  text-underline-offset: 2px;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, color 120ms ease, text-decoration-color 120ms ease;
 }
 
 .rc-root button.review-citation:is(:hover, :focus-visible):not(:disabled),
@@ -31,7 +34,7 @@ button.review-citation {
 button.review-citation:is(:hover, :focus-visible):not(:disabled) {
   color: var(--m-accent-hover);
   background: var(--m-accent-bg);
-  border-color: var(--m-accent-border);
+  text-decoration-color: transparent;
 }
 
 button.review-citation:disabled {

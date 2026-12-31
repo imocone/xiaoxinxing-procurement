@@ -979,7 +979,7 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                 <TableRow key={row.localKey}
                   className={`align-top transition-colors ${
                     isFlashed
-                      ? 'bg-emerald-50/80'
+                      ? 'bg-m-positive-bg/80'
                       : selectedSet.has(row.localKey)
                         ? 'bg-zinc-50/40'
                         : ''
@@ -1041,7 +1041,7 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                           <>
                             <span
                               title={row.groupReconfirmReason}
-                              className="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-800"
+                              className="rounded border border-m-pending-border bg-m-pending-bg px-1.5 py-0.5 text-xs font-medium text-m-pending"
                             >
                               合报需重选
                             </span>
@@ -1057,7 +1057,7 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                                 setEditingCovRowKey(row.localKey);
                                 setCovSearch('');
                               }}
-                              className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-xs text-amber-800 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
+                              className="inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-xs text-m-pending hover:bg-m-pending-bg disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               <Link2 className="h-2.5 w-2.5" />
                               重选设备
@@ -1263,7 +1263,7 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                                 className={`flex-1 rounded px-1 py-0.5 text-xs font-medium transition-colors ${
                                   row.feeBindingMode === mode
                                     ? mode === 'mandatory'
-                                      ? 'border border-blue-200 bg-blue-50 text-blue-800'
+                                      ? 'border border-m-accent-border bg-m-accent-bg text-m-accent'
                                       : 'bg-zinc-100 text-zinc-800'
                                     : 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
                                 }`}
@@ -1335,7 +1335,7 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                       data-grid-col={4}
                       disabled={isNoPrice}
                       className={`h-8 font-mono text-xs ${
-                        unitInvalid ? 'border-red-400 bg-red-50 text-red-700' : ''
+                        unitInvalid ? 'border-m-danger-border bg-m-danger-bg text-m-danger' : ''
                       }`}
                       placeholder={isNoPrice ? '—' : '单价'}
                       value={isNoPrice ? '' : row.unitPriceDecimal}
@@ -1348,7 +1348,7 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                       }
                     />
                     {unitInvalid ? (
-                      <div className="text-xs text-red-600">请填纯数字</div>
+                      <div className="text-xs text-m-danger">请填纯数字</div>
                     ) : null}
                   </TableCell>
 
@@ -1363,9 +1363,9 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                       disabled={isNoPrice}
                       className={`h-8 font-mono text-xs font-semibold ${
                         totalInvalid
-                          ? 'border-red-400 bg-red-50 text-red-700'
+                          ? 'border-m-danger-border bg-m-danger-bg text-m-danger'
                           : hasCalcMismatch
-                            ? 'border-amber-400 bg-amber-50/70'
+                            ? 'border-m-pending-border bg-m-pending-bg/70'
                             : row.totalAutoFilled
                               ? 'border-zinc-300 bg-zinc-50/60 text-zinc-950'
                               : ''
@@ -1384,7 +1384,7 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                       }
                     />
                     {totalInvalid ? (
-                      <div className="text-xs text-red-600">请填纯数字</div>
+                      <div className="text-xs text-m-danger">请填纯数字</div>
                     ) : row.totalAutoFilled ? (
                       <div className="inline-flex items-center gap-0.5 text-xs text-zinc-700">
                         <Sparkles className="h-2.5 w-2.5" />
@@ -1413,7 +1413,7 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                             totalAutoFilled: false,
                           })
                         }
-                        className="inline-flex items-center gap-0.5 text-xs text-amber-700 hover:underline"
+                        className="inline-flex items-center gap-0.5 text-xs text-m-pending hover:underline"
                       >
                         <AlertTriangle className="h-2.5 w-2.5" />
                         算得 {expectedTotal.toLocaleString()}
@@ -1476,7 +1476,7 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
                           return rest.length > 0 ? rest : [makeGridRow()];
                         })
                       }
-                      className="rounded p-1 text-zinc-500 hover:bg-red-50 hover:text-red-700"
+                      className="rounded p-1 text-zinc-500 hover:bg-m-danger-bg hover:text-m-danger"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1516,10 +1516,10 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
       <div
         className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
           invalidCount > 0
-            ? 'border-red-200 bg-red-50 text-red-700'
+            ? 'border-m-danger-border bg-m-danger-bg text-m-danger'
             : coverDiff !== null && coverDiff!==0n
-              ? 'border-amber-200 bg-amber-50/90 text-amber-900'
-              : 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+              ? 'border-m-pending-border bg-m-pending-bg/90 text-m-pending'
+              : 'border-m-positive-border bg-m-positive-bg/70 text-m-positive'
         }`}
       >
         <div className="flex flex-wrap items-center gap-3">
@@ -1532,19 +1532,19 @@ export const QuoteLineEditorGrid: React.FC<Props> = ({
           </span>
 
           {invalidCount > 0 ? (
-            <span className="inline-flex items-center gap-1 font-medium text-red-700">
+            <span className="inline-flex items-center gap-1 font-medium text-m-danger">
               <AlertTriangle className="h-3.5 w-3.5" />
               有 {invalidCount} 行数字格式异常（标红），请修正
             </span>
           ) : missing>0||!pricedCount ? <span>{missing?'有 '+missing+' 项未填合价，暂列已知小计':'尚无计价明细'}</span> : coverNum === null ? (
             <span className="text-zinc-600">原件未列总价时留空，另核原表合计</span>
           ) : coverDiff===0n ? (
-            <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+            <span className="inline-flex items-center gap-1 font-medium text-m-positive">
               <CheckCircle2 className="h-3.5 w-3.5" />
               明细合计与封面总价一致
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 font-medium text-amber-800">
+            <span className="inline-flex items-center gap-1 font-medium text-m-pending">
               <AlertTriangle className="h-3.5 w-3.5" />
               封面总价与明细合计相差 {formatMinorMoney(coverDiff?.toString().replace('-',''),minorUnit,currency)}（请确认是否存在总价优惠或漏行）
             </span>

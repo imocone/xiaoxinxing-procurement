@@ -254,7 +254,7 @@
 }
 .eq-code mark,
 .eq-section mark {
-  background: var(--m-pending-border);
+  background: var(--m-accent-bg);
   border-radius: 2px;
   color: inherit;
 }
@@ -846,12 +846,12 @@
     grid-row: auto;
     padding-block: 2px 5px;
     padding-inline-end: 12px;
-    color: var(--m-pending);
+    color: var(--m-muted);
     order: 2;
   }
   .eq-line .eq-remark::before {
     content: '备注　';
-    color: var(--m-pending);
+    color: var(--m-graphite);
     font-weight: 500;
   }
 }

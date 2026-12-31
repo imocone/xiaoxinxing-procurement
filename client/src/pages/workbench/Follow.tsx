@@ -268,7 +268,7 @@ export function FollowList({
                   />
                 </div>
               )}
-              <span className={overdue ? 'text-red-700' : 'text-zinc-600'}>
+              <span className={overdue ? 'text-m-danger' : 'text-zinc-600'}>
                 {label} {overdue ? '已逾期' : ''}
               </span>
               {select ? (
@@ -375,7 +375,7 @@ export function FollowList({
               </div>
             )}
             {r.drafts.map((d) => (
-              <p key={d.id} className="py-0.5 text-xs text-amber-800">
+              <p key={d.id} className="py-0.5 text-xs text-m-pending">
                 {d.label}{' '}
                 {canWrite && projectId && (
                   <button

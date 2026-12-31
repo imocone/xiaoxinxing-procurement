@@ -104,7 +104,7 @@ function ListChangeActions({
   const awarded = (it: ListChangeImpactItemDto) => it.awardedToThisSupplier &&
     <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">已选定</span>;
   const rowClass = (id: string) => 'flex flex-wrap items-center gap-1.5 rounded-md px-1.5 py-1 ' +
-    (id === focusId ? 'bg-blue-50' : '');
+    (id === focusId ? 'bg-m-accent-bg' : '');
   if (!covered.size && !pending.length && !requoteSent.length && !accepted.length) return null;
   return (
     <section aria-label="清单变更" className="mb-3 space-y-1 border-b border-slate-200 pb-3 text-[13px] tabular-nums">
@@ -3081,7 +3081,7 @@ export function ReviewDesk(props: ReviewDeskProps): React.ReactElement | null {
                         {canUndoGroup ? (
                           <button
                             type="button"
-                            className="rd-link-action text-red-700"
+                            className="rd-link-action text-m-danger"
                             disabled={isLocked}
                             title="回函前可整轮撤销，所含偏差全部解锁退回待处理"
                             onClick={() => void handleUndoOutbound(group.corr.id)}

@@ -202,7 +202,7 @@ export function CompareLineHint({
     <div className="mt-0.5 text-xs font-normal text-slate-500">
       <span>{parts.join(' · ')}</span>
       {hasExpandableDetails && (
-        <span className="ml-1.5 whitespace-nowrap text-blue-700">{expanded ? '收起对照' : '展开对照'}</span>
+        <span className="ml-1.5 whitespace-nowrap text-m-accent">{expanded ? '收起对照' : '展开对照'}</span>
       )}
     </div>
   );
@@ -397,7 +397,7 @@ export function LineDetailDiffPanel({
             e.stopPropagation();
             onPreviewDoc(first.documentId);
           }}
-          className="text-xs text-blue-700 hover:underline"
+          className="text-xs text-m-accent hover:underline"
           title={doc ? `${doc.fileName} 第 ${first.page} 页` : undefined}
         >
           {label}
@@ -502,7 +502,7 @@ export function VersionCompareBar({
                 aria-label="选择对比的历史基准版本"
                 value={diff.previousVersionId}
                 onChange={(e) => onChangeBaseVersion(e.target.value)}
-                className="quote-compare-select h-7 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none"
+                className="quote-compare-select h-7 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-900 focus:border-m-accent focus:outline-none"
               >
                 {diff.comparableBaseVersions.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -572,7 +572,7 @@ export function VersionCompareBar({
             <button
               type="button"
               onClick={() => onJumpToLine(topPrice.lineId)}
-              className="text-blue-700 hover:underline"
+              className="text-m-accent hover:underline"
               title="定位到可比金额变动最大的设备"
             >
               金额变动最大 {topPrice.label}{' '}
@@ -594,7 +594,7 @@ export function VersionCompareBar({
                 setSpecIdx((n) => n + 1);
                 onJumpToLine(target);
               }}
-              className="text-blue-700 hover:underline"
+              className="text-m-accent hover:underline"
               title="点击依次定位改型设备"
             >
               改型 {diff.highlights.specChangedLineIds.length} 项
@@ -604,7 +604,7 @@ export function VersionCompareBar({
             <button
               type="button"
               onClick={() => onJumpToLine(diff.highlights.supplyChangedLineIds[0])}
-              className="text-blue-700 hover:underline"
+              className="text-m-accent hover:underline"
             >
               供货范围变化 {diff.highlights.supplyChangedLineIds.length} 项
             </button>
@@ -613,7 +613,7 @@ export function VersionCompareBar({
             <button
               type="button"
               onClick={onJumpToRemoved}
-              className="text-blue-700 hover:underline"
+              className="text-m-accent hover:underline"
             >
               本版未再列 {diff.highlights.removedCount} 项
             </button>
@@ -650,7 +650,7 @@ export function TermDiffPanel({
         <button
           type="button"
           onClick={() => onPreviewDoc(first.documentId)}
-          className="text-xs text-blue-700 hover:underline"
+          className="text-xs text-m-accent hover:underline"
           title={doc ? `${doc.fileName} 第 ${first.page} 页` : undefined}
         >
           {label}
@@ -665,7 +665,7 @@ export function TermDiffPanel({
       const notes: React.ReactNode[] = [];
       if (t.conflict) {
         notes.push(
-          <span key="conflict" className="text-amber-800">
+          <span key="conflict" className="text-m-pending">
             表头与摘录不一致：表头写「{t.conflict.headerValue}」，摘录写「{t.conflict.extractValue}」
           </span>,
         );
@@ -777,7 +777,7 @@ export function FileDiffPanel({
                   <button
                     type="button"
                     onClick={() => onPreviewDoc(doc.documentId)}
-                    className="text-left break-all text-blue-700 hover:underline"
+                    className="text-left break-all text-m-accent hover:underline"
                   >
                     {doc.fileName}
                   </button>

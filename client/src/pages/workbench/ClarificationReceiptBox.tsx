@@ -423,8 +423,8 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
               <span
                 className={`rounded border px-1.5 py-0.5 font-medium ${
                   allDone
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                    ? 'border-m-positive-border bg-m-positive-bg text-m-positive'
+                    : 'border-m-pending-border bg-m-pending-bg text-m-pending'
                 }`}
               >
                 {allDone
@@ -444,7 +444,7 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
               {canUndoLetter && (
                 <button
                   type="button"
-                  className="rounded border border-red-200 bg-red-50 px-2 py-1 font-medium text-red-700 hover:bg-red-100"
+                  className="rounded border border-m-danger-border bg-m-danger-bg px-2 py-1 font-medium text-m-danger hover:bg-m-danger-bg"
                   onClick={() => setConfirmUndoLetter((v) => !v)}
                 >
                   撤销本次澄清
@@ -469,7 +469,7 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
         </div>
 
         {confirmUndoLetter && canUndoLetter && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-m-danger-border bg-m-danger-bg px-3 py-2 text-xs text-m-danger">
             <span>
               回函前可整轮撤销：本次澄清记录将作废，所锁定的{' '}
               <strong>{linkedIssues.length} 项偏差</strong> 立即全部解锁退回「待处理」，可自由修改或取消。
@@ -487,7 +487,7 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
               <Button
                 type="button"
                 size="sm"
-                className="h-7 bg-red-700 text-xs text-white hover:bg-red-800"
+                className="h-7 bg-m-danger text-xs text-white hover:bg-m-danger"
                 disabled={undoMutation.isPending}
                 onClick={() =>
                   undoMutation.mutate({
@@ -692,7 +692,7 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
 
             {pendingVerifyIssues.length > 0 && (
               <div className="space-y-1.5">
-                <div className="font-medium text-amber-800">
+                <div className="font-medium text-m-pending">
                   已收回复 · 待复核（{pendingVerifyIssues.length}）
                 </div>
                 {pendingVerifyIssues.map((issue) => {
@@ -703,7 +703,7 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
                   return (
                     <div
                       key={issue.id}
-                      className="space-y-1.5 rounded-lg border border-amber-200 bg-white px-2.5 py-2"
+                      className="space-y-1.5 rounded-lg border border-m-pending-border bg-white px-2.5 py-2"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1 space-y-0.5">
@@ -1116,7 +1116,7 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
                         {canUndoReply && (
                           <button
                             type="button"
-                            className="text-zinc-500 hover:text-red-700 hover:underline"
+                            className="text-zinc-500 hover:text-m-danger hover:underline"
                             onClick={() =>
                               setConfirmUndoReplyId(confirmUndoReplyId === rep.id ? null : rep.id)
                             }
@@ -1145,7 +1145,7 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
                         </div>
                       )}
                       {confirmUndoReplyId === rep.id && canUndoReply && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-red-800">
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-m-danger-border bg-m-danger-bg px-2.5 py-1.5 text-m-danger">
                           <span>无痕撤销本次误收件，关联问题恢复为「等回复」？</span>
                           <div className="flex items-center gap-1.5">
                             <Button
@@ -1160,7 +1160,7 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
                             <Button
                               type="button"
                               size="sm"
-                              className="h-6 bg-red-700 px-2 text-xs text-white"
+                              className="h-6 bg-m-danger px-2 text-xs text-white"
                               disabled={undoMutation.isPending}
                               onClick={() =>
                                 undoMutation.mutate({
@@ -1194,7 +1194,7 @@ export const ClarificationReceiptBox: React.FC<ClarificationReceiptBoxProps> = (
                     className="space-y-0.5 rounded-lg border border-zinc-200/80 bg-white/80 px-2.5 py-2"
                   >
                     <div className="flex items-center gap-1.5 text-zinc-800">
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-m-positive" />
                       <span className="whitespace-pre-wrap break-words">{issue.title || issue.question}</span>
                     </div>
                     {issue.resolutionNote && (

@@ -16,8 +16,8 @@ import {
 
 test('待澄清与重大偏离的文案和颜色分开，未评级的说明不推断结论', () => {
   assert.equal(notePresentation('pending_clarify').label, '待澄清');
-  assert.match(deviationStyle.pending_clarify, /amber/);
-  assert.match(deviationStyle.major_deviation, /red/);
+  assert.match(deviationStyle.pending_clarify, /m-pending/);
+  assert.match(deviationStyle.major_deviation, /m-danger/);
   assert.equal(notePresentation().label, '说明');
   assert.equal(notePresentation('minor_deviation').label, '一般偏离');
 });

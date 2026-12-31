@@ -700,13 +700,13 @@ export function CoverageTable({
               type="button"
               className={`cmp-scope-btn inline-flex items-center gap-1 rounded-md border font-medium transition-colors shrink-0 ${
                 defaultScope
-                  ? 'border-slate-200 bg-white text-slate-800 hover:border-blue-200 hover:bg-blue-50 hover:text-[var(--m-graphite-dark)]'
-                  : 'border-blue-200 bg-blue-50 text-[var(--m-graphite-dark)] hover:bg-blue-100/70'
+                  ? 'border-slate-200 bg-white text-slate-800 hover:border-m-accent-border hover:bg-m-accent-bg hover:text-[var(--m-graphite-dark)]'
+                  : 'border-m-accent-border bg-m-accent-bg text-[var(--m-graphite-dark)] hover:bg-m-accent-bg/70'
               }`}
               title={`设备范围：${defaultScope ? '厂家报价范围' : scopeTitle}（${scopeCount} 项）`}
             >
               {scopeBadgeText && (
-                <span className="cmp-scope-kind px-1 py-0 rounded bg-blue-100/80 text-blue-800 text-xs font-medium shrink-0">
+                <span className="cmp-scope-kind px-1 py-0 rounded bg-m-accent-bg/80 text-m-accent text-xs font-medium shrink-0">
                   {scopeBadgeText}
                 </span>
               )}
@@ -951,7 +951,7 @@ export function CoverageTable({
                           type="button"
                           aria-label={`移出 ${v.name}`}
                           onClick={() => removeVendor(v.id)}
-                          className="h-7 w-7 inline-flex items-center justify-center rounded text-zinc-500 hover:bg-red-50 hover:text-red-600"
+                          className="h-7 w-7 inline-flex items-center justify-center rounded text-zinc-500 hover:bg-m-danger-bg hover:text-m-danger"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -1143,7 +1143,7 @@ export function CoverageTable({
                     <span>{label}</span>
                     <b
                       className={
-                        'tabular-nums ' + ['text-red-700', 'text-amber-700', 'text-zinc-900'][i]
+                        'tabular-nums ' + ['text-m-danger', 'text-m-pending', 'text-zinc-900'][i]
                       }
                     >
                       {coverageCounts[i]}
@@ -1324,9 +1324,9 @@ export function CoverageTable({
       {data.columns.filter(c => !c.hasNewerVersion && readIntegrityHold(c)).map(c =>
         <div
           key={c.proposalVersionId}
-          className="mb-2 shrink-0 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50/80 px-3 py-1.5 text-xs text-red-700"
+          className="mb-2 shrink-0 flex items-center gap-2 rounded-lg border border-m-danger-border bg-m-danger-bg/80 px-3 py-1.5 text-xs text-m-danger"
         >
-          <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-red-600" />
+          <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-m-danger" />
           <span>
             <strong className="font-semibold">{c.supplierName}</strong> 原表待核，未纳入本次比价 · {readIntegrityHold(c)}
           </span>
@@ -1500,13 +1500,13 @@ export function CoverageTable({
                     {panScopeMode === 'picked' ? (
                       <button
                         type="button"
-                        className="no-print rounded bg-white/15 px-1.5 py-0 text-xs font-normal text-zinc-100 hover:bg-white/25"
+                        className="no-print rounded bg-white/15 px-1.5 py-0 text-xs font-normal text-white/90 hover:bg-white/25"
                         onClick={clearPicked}
                       >
                         已选 {pickedRows.length} · 清选
                       </button>
                     ) : panScopeMode === 'filtered' ? (
-                      <span className="rounded bg-white/15 px-1.5 py-0 text-xs font-normal text-zinc-100">
+                      <span className="rounded bg-white/15 px-1.5 py-0 text-xs font-normal text-white/90">
                         当前 {panTargetRows.length} 项
                       </span>
                     ) : null}
@@ -1540,11 +1540,11 @@ export function CoverageTable({
                             {v.name}
                             {held ? ' · 待核' : ''}
                             {v.columns.length === 1 && (
-                              <span className="ml-1 text-xs font-normal text-zinc-200">{formatRoundVersion(v.columns[0].roundNo ?? 1, v.columns[0])}</span>
+                              <span className="ml-1 font-mono text-xs font-normal text-white/65">{formatRoundVersion(v.columns[0].roundNo ?? 1, v.columns[0])}</span>
                             )}
                           </div>
                           {!canViewPrice ? (
-                            <div className="mt-0.5 text-xs font-normal text-zinc-200 tabular-nums">
+                            <div className="mt-0.5 text-xs font-normal text-white/70 tabular-nums">
                               {panScoped
                                 ? `${panLabel} ${panScoped.coveredCount}/${panScoped.totalCount} 项`
                                 : `${v.items.size} 项已报`}
@@ -1555,12 +1555,12 @@ export function CoverageTable({
                                 <span
                                   className={
                                     panScoped.hold || panScoped.coveredCount === 0
-                                      ? 'text-zinc-400 font-normal'
+                                      ? 'text-white/50 font-normal'
                                       : panScoped.coveredCount === panScoped.totalCount &&
                                           !panScoped.hasUnpriced &&
                                           !panScoped.hasCrossItemBundle
-                                        ? 'text-emerald-300 font-medium'
-                                        : 'text-amber-200 font-medium'
+                                        ? 'text-m-positive-border font-medium'
+                                        : 'text-m-pending-border font-medium'
                                   }
                                 >
                                   {panLabel} {panScoped.coveredCount}/{panScoped.totalCount}
@@ -1576,19 +1576,19 @@ export function CoverageTable({
                               {!panScoped.hold &&
                                 panScoped.addonAmountMinor != null &&
                                 panScoped.hostAmountMinor != null && (
-                                  <div className="text-amber-200">
+                                  <div className="text-m-pending-border">
                                     主 {compactMoney(panScoped.hostAmountMinor, v.columns[0])} + 另{' '}
                                     {compactMoney(panScoped.addonAmountMinor, v.columns[0])}
                                   </div>
                                 )}
                               {primaryQuote ? (
-                                <div className="text-zinc-300">
+                                <div className="text-white/70">
                                   整单 {compactMoney(primaryQuote.amount, v.columns[0])}
                                 </div>
                               ) : null}
                             </div>
                           ) : (
-                            <div className="text-xs font-normal text-zinc-200 tabular-nums">
+                            <div className="text-xs font-normal text-white/75 tabular-nums">
                               {primaryQuote
                                 ? `整单 ${compactMoney(primaryQuote.amount, v.columns[0])}`
                                 : `${v.columns.length} 份报价`}
@@ -1762,7 +1762,7 @@ export function CoverageTable({
                                   {subTxt ? (
                                     <span className="flex flex-col items-end leading-tight">
                                       <span>{txt}</span>
-                                      <span className="text-xs font-normal text-amber-800">{subTxt}</span>
+                                      <span className="text-xs font-normal text-m-pending">{subTxt}</span>
                                     </span>
                                   ) : (
                                     txt
@@ -1780,7 +1780,7 @@ export function CoverageTable({
                         <td
                           className={
                             isPickedRow
-                              ? '!bg-blue-50/90'
+                              ? '!bg-m-accent-bg/90'
                               : agName
                                 ? isSub
                                   ? '!bg-slate-100/75'
@@ -1815,7 +1815,7 @@ export function CoverageTable({
                                 </span>
                               )}
                               {isPickedRow ? (
-                                <span className="ml-1.5 inline-block rounded bg-blue-100 px-1 py-0 text-xs font-medium text-blue-800">
+                                <span className="ml-1.5 inline-block rounded bg-m-accent-bg px-1 py-0 text-xs font-medium text-m-accent">
                                   已选
                                 </span>
                               ) : null}
@@ -1824,9 +1824,9 @@ export function CoverageTable({
                               className={
                                 'shrink-0 tabular-nums font-semibold ' +
                                 (cov === 0
-                                  ? 'text-red-700'
+                                  ? 'text-m-danger'
                                   : cov === 1
-                                    ? 'text-amber-700'
+                                    ? 'text-m-pending'
                                     : 'text-zinc-500')
                               }
                             >
@@ -1873,7 +1873,7 @@ export function CoverageTable({
                                 {info.subtext ? (
                                   <span className="flex flex-col items-end leading-tight">
                                     <span>{info.text}</span>
-                                    <span className="text-xs font-normal text-amber-800">{info.subtext}</span>
+                                    <span className="text-xs font-normal text-m-pending">{info.subtext}</span>
                                   </span>
                                 ) : (
                                   info.text
@@ -1939,7 +1939,7 @@ export function CoverageTable({
               {selected.some((v) => v.columns.some((c) => Boolean(readIntegrityHold(c)))) && (
                 <div
                   role="alert"
-                  className="rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-800"
+                  className="rounded border border-m-danger-border bg-m-danger-bg px-2.5 py-1.5 text-xs text-m-danger"
                 >
                   以下报价未通过整单完整性核验，进入锁定后将自动拦截不可选：
                   {selected

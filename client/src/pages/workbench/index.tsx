@@ -961,7 +961,7 @@ const ProjectWorkbench: React.FC = () => {
       {visit && mainTab === 'sourcing' && (
         <button
           type="button"
-          className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 hover:bg-blue-50 hover:text-[var(--m-graphite-dark)]"
+          className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 hover:bg-m-accent-bg hover:text-[var(--m-graphite-dark)]"
           onClick={() => window.history.back()}
         >
           <ArrowLeft size={14} />
@@ -971,7 +971,7 @@ const ProjectWorkbench: React.FC = () => {
       {mainTab === 'sourcing' && treeNodes.length > 0 && (
         <button
           type="button"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-[var(--m-graphite-dark)]"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-m-accent-border hover:bg-m-accent-bg hover:text-[var(--m-graphite-dark)]"
           title={railOpen ? '收起供应商列表' : '展开供应商列表'}
           aria-label={railOpen ? '收起列表' : '展开列表'}
           aria-expanded={railOpen}
@@ -1010,7 +1010,7 @@ const ProjectWorkbench: React.FC = () => {
         {(!visit || mainTab !== 'sourcing') && (
           <button
             type="button"
-            className="work-bar-global-action inline-flex h-7 items-center rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+            className="work-bar-global-action inline-flex h-7 items-center rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-m-accent-border hover:bg-m-accent-bg hover:text-m-accent"
             onClick={openFollow}
           >
             询价跟进
@@ -1021,7 +1021,7 @@ const ProjectWorkbench: React.FC = () => {
 
       {/* 从设备清单变更跳转过来时，展示受影响厂家快捷定位条 */}
       {correctInvIds.length > 0 && treeNodes.length > 0 && mainTab === 'sourcing' && (
-        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-m-pending-border bg-m-pending-bg px-3 py-2 text-xs text-m-pending">
           <span className="font-medium">
             清单修订影响了以下 {correctInvIds.length} 条询价（点击切换核对）：
           </span>
@@ -1046,8 +1046,8 @@ const ProjectWorkbench: React.FC = () => {
                 }
                 className={`rounded border px-2 py-0.5 text-xs transition-colors ${
                   isCurrent
-                    ? 'border-amber-600 bg-amber-600 text-white font-medium'
-                    : 'border-amber-300 bg-white text-amber-900 hover:bg-amber-100'
+                    ? 'border-m-pending bg-m-pending text-white font-medium'
+                    : 'border-m-pending-border bg-white text-m-pending hover:bg-m-pending-bg'
                 }`}
               >
                 {hitNode.projectSupplier.supplierShortName || hitNode.projectSupplier.supplierName} · R
@@ -1057,7 +1057,7 @@ const ProjectWorkbench: React.FC = () => {
           })}
           <button
             type="button"
-            className="ml-auto text-amber-800 underline hover:text-amber-950"
+            className="ml-auto text-m-pending underline hover:text-m-pending"
             onClick={() => {
               const next = new URLSearchParams(searchParams);
               next.delete('correct');
@@ -1071,8 +1071,8 @@ const ProjectWorkbench: React.FC = () => {
 
       {/* 主体双栏工作台：左侧供应商列表固定常驻，右侧按开关切换「单厂报价」/「并排比价」 */}
       {treeError ? (
-        <div className="rounded-xl border border-red-200 bg-red-50/70 p-10 text-center space-y-3">
-          <div className="text-sm font-semibold text-red-700">
+        <div className="rounded-xl border border-m-danger-border bg-m-danger-bg/70 p-10 text-center space-y-3">
+          <div className="text-sm font-semibold text-m-danger">
             加载工作台供应商列表失败：{extractApiErrorMessage(treeErr, '网络或服务异常')}
           </div>
           <div className="flex items-center justify-center gap-2">
@@ -1260,7 +1260,7 @@ const ProjectWorkbench: React.FC = () => {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label className="text-xs">
-                  询价名称 <span className="text-red-500">*</span>
+                  询价名称 <span className="text-m-danger">*</span>
                 </Label>
                 <Input
                   className="h-8 text-xs"
@@ -1282,7 +1282,7 @@ const ProjectWorkbench: React.FC = () => {
 
             <div className="space-y-1.5">
               <Label className="text-xs">
-                选择供应商 <span className="text-red-500">*</span>（已选 {selectedSupIds.length} 家）
+                选择供应商 <span className="text-m-danger">*</span>（已选 {selectedSupIds.length} 家）
               </Label>
               <SearchChoice multiple label="选择供应商" className="w-full bg-white text-sm min-h-10"
                 placeholder="输入供应商名称、拼音首字母或编号，可多选"

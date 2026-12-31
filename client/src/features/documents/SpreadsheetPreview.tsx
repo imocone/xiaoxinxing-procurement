@@ -40,7 +40,7 @@ function sheetRows(sheet: Worksheet, target?: number) {
     }
     return (
       <tr key={i} aria-current={i + 1 === target ? 'location' : undefined}
-        className={i + 1 === target ? 'bg-amber-100 font-medium text-zinc-950' : 'even:bg-zinc-50'}>
+        className={i + 1 === target ? 'bg-m-accent-bg font-medium text-m-ink' : 'even:bg-m-subheader'}>
         <th className="sticky left-0 border bg-zinc-100 px-1 font-normal text-zinc-500">{i + 1}</th>
         {cells}
       </tr>

@@ -461,7 +461,7 @@ const SuppliersPage: React.FC = () => {
                       }}
                       className={`supplier-row block w-full border-l-[3px] px-3.5 py-2.5 text-left transition-colors ${
                         isSelected
-                          ? 'border-l-[var(--m-graphite-dark)] bg-blue-50/75'
+                          ? 'border-l-[var(--m-graphite-dark)] bg-m-accent-bg/75'
                           : 'border-l-transparent hover:bg-slate-50'
                       } ${isArchived ? 'opacity-60' : ''}`}
                     >
@@ -472,7 +472,7 @@ const SuppliersPage: React.FC = () => {
                             <span
                               className={`shrink-0 rounded px-1.5 py-0 text-xs font-medium ${
                                 isSelected
-                                  ? 'bg-blue-100/80 text-[var(--m-graphite-dark)]'
+                                  ? 'bg-m-accent-bg/80 text-[var(--m-graphite-dark)]'
                                   : 'bg-slate-100 text-slate-600'
                               }`}
                             >
@@ -530,7 +530,7 @@ const SuppliersPage: React.FC = () => {
                         {selected.code}
                       </span>
                       {selected.shortName ? (
-                        <span className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-[var(--m-graphite-dark)]">
+                        <span className="rounded border border-m-accent-border bg-m-accent-bg px-2 py-0.5 text-xs font-medium text-[var(--m-graphite-dark)]">
                           简称：{selected.shortName}
                         </span>
                       ) : null}
@@ -576,7 +576,7 @@ const SuppliersPage: React.FC = () => {
                           variant="outline"
                           aria-label="编辑供应商"
                           title="编辑供应商"
-                          className="h-8 w-8 border-slate-200 text-slate-600 hover:border-blue-200 hover:bg-blue-50/70 hover:text-[var(--m-graphite-dark)]"
+                          className="h-8 w-8 border-slate-200 text-slate-600 hover:border-m-accent-border hover:bg-m-accent-bg/70 hover:text-[var(--m-graphite-dark)]"
                           onClick={() => openEditDialog(selected)}
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -586,7 +586,7 @@ const SuppliersPage: React.FC = () => {
                           variant="outline"
                           aria-label="删除或归档供应商"
                           title="删除或归档供应商"
-                          className="h-8 w-8 border-slate-200 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                          className="h-8 w-8 border-slate-200 text-slate-500 hover:border-m-danger-border hover:bg-m-danger-bg hover:text-m-danger"
                           onClick={() => setConfirmDelete(selected)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -632,7 +632,7 @@ const SuppliersPage: React.FC = () => {
                 <div className="space-y-3 border-t border-slate-100 pt-5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-m-positive" />
                       企业资质证照档案
                       <span className="rounded bg-slate-100 px-1.5 py-0 font-normal text-slate-500 tabular-nums">
                         跨项目复用 · {qualifications.length}
@@ -670,7 +670,7 @@ const SuppliersPage: React.FC = () => {
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 font-medium text-slate-900">
-                                <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                                <FileCheck2 className="h-3.5 w-3.5 shrink-0 text-m-positive" />
                                 <OneLine text={doc.fileName} />
                               </div>
                               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums">
@@ -691,7 +691,7 @@ const SuppliersPage: React.FC = () => {
                                   to={previewUrl}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-[var(--m-accent)]"
+                                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-m-accent-border hover:bg-m-accent-bg hover:text-[var(--m-accent)]"
                                 >
                                   查看
                                   <ExternalLink className="h-3 w-3" />
@@ -703,7 +703,7 @@ const SuppliersPage: React.FC = () => {
                                   size="icon"
                                   variant="ghost"
                                   aria-label={`删除证照 ${doc.fileName}`}
-                                  className="h-7 w-7 text-slate-400 hover:bg-red-50 hover:text-red-700"
+                                  className="h-7 w-7 text-slate-400 hover:bg-m-danger-bg hover:text-m-danger"
                                   onClick={() => setConfirmDeleteDoc(doc)}
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -737,9 +737,9 @@ const SuppliersPage: React.FC = () => {
                           ] ?? h.status;
                         const statusTone =
                           h.status === 'quoted' || h.status === 'awarded' || h.status === 'replied'
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            ? 'border-m-positive-border bg-m-positive-bg text-m-positive'
                             : h.status === 'clarifying' || h.status === 'sent'
-                              ? 'border-amber-200 bg-amber-50 text-amber-700'
+                              ? 'border-m-pending-border bg-m-pending-bg text-m-pending'
                               : 'border-slate-200 bg-slate-100 text-slate-600';
                         return (
                           <div
@@ -761,7 +761,7 @@ const SuppliersPage: React.FC = () => {
                             </div>
                             <Link
                               to={`/projects/${h.projectId}/workbench?invitationId=${h.invitationId}`}
-                              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--m-accent)] transition-colors hover:bg-blue-50"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-[var(--m-accent)] transition-colors hover:bg-m-accent-bg"
                             >
                               进入记录
                               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -812,7 +812,7 @@ const SuppliersPage: React.FC = () => {
                 type="button"
                 disabled={uploadingQual}
                 onClick={() => qualInputRef.current?.click()}
-                className="flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-xs text-slate-600 transition-colors hover:border-blue-300 hover:bg-blue-50/40 hover:text-[var(--m-graphite-dark)]"
+                className="flex w-full flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-xs text-slate-600 transition-colors hover:border-m-accent-border hover:bg-m-accent-bg/40 hover:text-[var(--m-graphite-dark)]"
               >
                 <FileUp className="h-5 w-5 text-slate-400" />
                 <span className="font-medium">点击选择本地文件</span>
@@ -912,7 +912,7 @@ const SuppliersPage: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="sup-code">
-                  供应商编号 <span className="text-red-500">*</span>
+                  供应商编号 <span className="text-m-danger">*</span>
                 </Label>
                 <Input
                   id="sup-code"
@@ -936,7 +936,7 @@ const SuppliersPage: React.FC = () => {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="sup-name">
-                供应商全称 <span className="text-red-500">*</span>
+                供应商全称 <span className="text-m-danger">*</span>
               </Label>
               <Input
                 id="sup-name"

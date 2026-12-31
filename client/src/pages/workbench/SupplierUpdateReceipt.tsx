@@ -211,10 +211,10 @@ export function SupplierUpdateReceipt({
             </label>
           </div>
           {Date.parse(time) < earliest && (
-            <p className="text-xs text-amber-800">收件时间不能早于已发范围、主件或上一版来件。</p>
+            <p className="text-xs text-m-pending">收件时间不能早于已发范围、主件或上一版来件。</p>
           )}
           {Date.parse(time) > Date.now() && (
-            <p className="text-xs text-amber-800">收件时间不能晚于现在。</p>
+            <p className="text-xs text-m-pending">收件时间不能晚于现在。</p>
           )}
           {!bilateral && !candidates.length && <p>当前轮次没有可更新的有效报价。</p>}
           <label>
@@ -231,7 +231,7 @@ export function SupplierUpdateReceipt({
             <input
               type="file"
               multiple
-              className="mt-2 block w-full cursor-pointer rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3.5 file:mr-2 file:cursor-pointer file:font-medium file:text-blue-700"
+              className="mt-2 block w-full cursor-pointer rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-3.5 file:mr-2 file:cursor-pointer file:font-medium file:text-m-accent"
               onChange={(e) => {
                 const added = Array.from(e.target.files ?? []);
                 setFiles((prev) => prev.concat(added));

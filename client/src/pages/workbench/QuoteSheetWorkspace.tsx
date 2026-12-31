@@ -2187,7 +2187,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
                 <Input
                   className={`h-8 bg-white font-mono text-xs font-semibold ${
                     isDecimalMoneyInputInvalid(coverYuanText)
-                      ? 'border-red-400 bg-red-50 text-red-700'
+                      ? 'border-m-danger-border bg-m-danger-bg text-m-danger'
                       : ''
                   }`}
                   placeholder="照抄报价单封面总价"
@@ -2425,7 +2425,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
                 {openClars.map((cl) => (
                   <label
                     key={cl.id}
-                    className="flex cursor-pointer items-center gap-1.5 rounded bg-white px-2 py-1 text-xs text-zinc-700 border border-amber-200/70"
+                    className="flex cursor-pointer items-center gap-1.5 rounded bg-white px-2 py-1 text-xs text-zinc-700 border border-m-pending-border/70"
                   >
                     <Checkbox
                       checked={answeredClarIds.includes(cl.id)}
@@ -2452,7 +2452,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
             );
             if (!activeEditorScopeBlockedReason && retryableSourceScopeIds.length === 0) return null;
             return (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-m-pending-border bg-m-pending-bg px-3 py-2 text-xs text-m-pending">
               <span>
                 {activeEditorScopeBlockedReason ??
                   '部分历史合报依赖的原发函冻结快照加载失败或返回为空，请点击重试加载以还原设备归属'}
@@ -2544,7 +2544,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
                 取消编辑
               </Button>
               {lastDraftSavedAt ? (
-                <span className="text-emerald-700">已暂存 {lastDraftSavedAt}</span>
+                <span className="text-m-positive">已暂存 {lastDraftSavedAt}</span>
               ) : null}
             </div>
 
@@ -2642,12 +2642,12 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
             </p>
           </div>
           {noteText ? (
-            <div className="mx-auto max-w-xl rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-left text-xs leading-5 text-amber-900">
-              <div className="mb-1 flex items-center gap-1.5 font-semibold text-amber-900">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+            <div className="mx-auto max-w-xl rounded-lg border border-m-pending-border bg-m-pending-bg px-4 py-3 text-left text-xs leading-5 text-m-pending">
+              <div className="mb-1 flex items-center gap-1.5 font-semibold text-m-pending">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-m-pending" />
                 <span>{isIntercepted ? '暂停录入 / 拦截说明' : '跟进备注'}</span>
               </div>
-              <p className="whitespace-pre-wrap break-words text-amber-900">{noteText}</p>
+              <p className="whitespace-pre-wrap break-words text-m-pending">{noteText}</p>
             </div>
           ) : null}
           {!isLocked && <div className="flex flex-wrap justify-center gap-2">
@@ -2702,7 +2702,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
             {!isLocked && quoteActions(true)}
           </div>
         )}
-        {popup?.exclusion && <p className="text-xs text-amber-800">{popup.exclusion}</p>}
+        {popup?.exclusion && <p className="text-xs text-m-pending">{popup.exclusion}</p>}
         <QuoteRead
           canViewPrice={canViewPrice}
           diff={diff}
@@ -2917,7 +2917,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
             </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            {needsAction && <span className="w-full text-amber-800">{scopeEvent ? '请在左栏选择实际回复，厂家主动改报请点「收件」。' : '请先关联已发询价。'}</span>}
+            {needsAction && <span className="w-full text-m-pending">{scopeEvent ? '请在左栏选择实际回复，厂家主动改报请点「收件」。' : '请先关联已发询价。'}</span>}
             <label className="flex min-w-0 max-w-full flex-1 items-center gap-2">
               <span className="shrink-0 text-slate-600">对应我方要求</span>
               <select
@@ -3163,13 +3163,13 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
   const historical = isViewingHistorical || viewingProposal?.status !== 'active' || !latestVersion || historicalRound;
   const versionBadge = viewingVersion ? (
     <span className={`inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-semibold ${
-      historical ? 'border-slate-200 bg-slate-100 text-slate-600' : 'border-blue-200/80 bg-blue-50 text-[var(--m-graphite-dark)]'
+      historical ? 'border-transparent bg-m-canvas text-m-graphite' : 'border-transparent bg-m-accent-bg text-m-accent'
     }`}>
-      <span className={`size-1.5 rounded-full ${historical ? 'bg-slate-400' : 'bg-blue-700'}`} />
+      <span className={`size-1.5 rounded-full ${historical ? 'bg-m-hint' : 'bg-m-accent'}`} />
       {formatVersionTag(viewingVersion)} {historical ? '历史' : '当前有效'}
     </span>
   ) : !blocked && readOnlyQuote && (
-    <span className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800">
+    <span className="rounded bg-m-pending-bg px-1.5 py-0.5 text-xs font-medium text-m-pending">
       {ambiguous ? '待选方案' : context.episodeKind === 'supplier_update' ? '待录新版'
         : context.episodeKind === 'oral_only' ? '已回复' : viewingProposal?.hasDraft ? '报价草稿'
           : root ? latestVersion ? '待录新版' : '待录首报' : request ? '待回复' : '待发询'}
@@ -3395,7 +3395,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
 
           {showFiling && triggerAction?.type === 'reply' && filing}
           {docsLoading && <Skeleton className="h-20" />}
-          {docsError && <p className="text-sm text-amber-800">文件列表加载失败，请刷新后重试。</p>}
+          {docsError && <p className="text-sm text-m-pending">文件列表加载失败，请刷新后重试。</p>}
           {subView==='files' && !docsLoading && !docsError &&
             <QuoteFiles key={viewingVersion?.id ?? root?.id ?? request?.id} groups={files.groups} onPreview={setFilePreview}/>}
           {showFiling && triggerAction?.type !== 'reply' && filing}
@@ -3408,14 +3408,14 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
             !invitation.currentScopeCorrespondenceId &&
             (activeDraft.documentIds?.length ?? 0) === 0;
           return (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-m-pending-border bg-m-pending-bg px-4 py-2 text-xs text-m-pending">
               <span className="inline-flex items-center gap-1.5">
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
+                <AlertTriangle className="h-3.5 w-3.5 text-m-pending" />
                 有 {pendingDraftCorrs.length} 条待发询价范围草稿尚未标记发出：{activeDraft.summary}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 {needsLetterAttachment && (
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-amber-300 bg-white px-2 py-1 text-xs text-amber-900 hover:bg-amber-50">
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-m-pending-border bg-white px-2 py-1 text-xs text-m-pending hover:bg-m-pending-bg">
                     <Upload className="h-3 w-3" />
                     <span>{draftLetterFile ? draftLetterFile.name : '上传实发询价函（必填）'}</span>
                     <input
@@ -3456,7 +3456,7 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
                     <>
                       {showLetter(root)}
                       {latestVersion && (
-                        <button type="button" className="text-xs text-blue-700 hover:underline" onClick={() => onSelectVersion(latestVersion.id)}>
+                        <button type="button" className="text-xs text-m-accent hover:underline" onClick={() => onSelectVersion(latestVersion.id)}>
                           查看当前报价 {formatVersionTag(latestVersion)}
                         </button>
                       )}
@@ -3481,14 +3481,14 @@ export const QuoteSheetWorkspace: React.FC<Props> = ({
                 {!root && !clarification && !viewingProposal?.hasDraft && filing}
               </ExchangeActions>}
               {!viewingVersion && !root && clarification && (
-                <button type="button" onClick={() => setSubView('ours')} className="text-xs text-blue-700 hover:underline">
+                <button type="button" onClick={() => setSubView('ours')} className="text-xs text-m-accent hover:underline">
                   等待厂家回复，去我方澄清信息收件
                 </button>
               )}
               {!viewingVersion && root && canViewPrice && !!context.receivedDocs.length && (
                 <div className="mt-3">
                   {docsLoading ? <Skeleton className="h-20" /> : docsError
-                    ? <p className="text-xs text-amber-800">文件列表加载失败，请刷新后重试。</p>
+                    ? <p className="text-xs text-m-pending">文件列表加载失败，请刷新后重试。</p>
                     : <QuoteFiles searchable={false} groups={[{name: '本次来件', docs: contextDocs.filter((d) => context.receivedDocs.includes(d.id))}]} onPreview={setFilePreview} />}
                 </div>
               )}

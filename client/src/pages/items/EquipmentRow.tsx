@@ -318,7 +318,7 @@ export function EquipmentRow({
                 <DropdownMenuItem
                   disabled={busy}
                   onSelect={changeStatus}
-                  className={inactive ? '' : 'text-red-700'}
+                  className={inactive ? '' : 'text-m-danger'}
                 >
                   {inactive ? (
                     <>

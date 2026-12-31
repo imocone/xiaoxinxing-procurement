@@ -258,15 +258,15 @@ export interface ComparisonPopupFocusTarget {
   focusListChange?: boolean;
 }
 
-/** 唯一真源：比价表红/黄/灰风险标签按钮样式（实时比价与指定版比价共用） */
+/** 唯一真源：比价表高风险/待核/中性风险标签按钮样式（实时比价与指定版比价共用，无黄无硬描边） */
 export function riskFlagButtonClass(severity: string): string {
   const tone =
     severity === 'red'
-      ? 'border-red-200 bg-red-50 font-medium text-red-700 hover:bg-red-100/80'
+      ? 'bg-m-danger-bg font-medium text-m-danger hover:bg-m-danger-border/60'
       : severity === 'yellow'
-        ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100/80'
-        : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:bg-zinc-100';
-  return `inline-block cursor-pointer rounded border px-1 py-0 text-xs transition-colors hover:underline ${tone}`;
+        ? 'bg-m-pending-bg font-medium text-m-pending hover:bg-m-pending-border/60'
+        : 'bg-m-canvas text-m-graphite hover:bg-m-border';
+  return `inline-block cursor-pointer rounded px-1.5 py-0 text-xs transition-colors hover:underline ${tone}`;
 }
 
 export interface ComparisonFieldTaskInfo {

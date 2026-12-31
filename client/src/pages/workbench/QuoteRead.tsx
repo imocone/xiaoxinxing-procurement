@@ -905,7 +905,7 @@ export function QuoteRead({
         </td>
         {canViewPrice && <td className="quote-price-cell text-right font-mono text-xs">
           <div className="quote-price">
-            <div className={`quote-price-primary flex flex-wrap items-baseline justify-end font-semibold ${isRowDeactivated ? 'text-slate-400' : originMeta.isOutside ? 'text-amber-800' : 'text-zinc-900'}`}>
+            <div className={`quote-price-primary flex flex-wrap items-baseline justify-end font-semibold ${isRowDeactivated ? 'text-slate-400' : originMeta.isOutside ? 'text-m-pending' : 'text-zinc-900'}`}>
               {node.sharedLine
                 ? '合价见 ' + shortItemCode(node.related![0])
                 : ln.responseType === 'not_offered'
@@ -967,7 +967,7 @@ export function QuoteRead({
                   {(!treeExpanded || (!annotation && !info.pricing)) && originLink(ln)}
                   {pricing.optionalItems.length > 0 && pricing.optionalMinor != null ? (
                     <div
-                      className="w-full text-right font-normal text-amber-800 break-words"
+                      className="w-full text-right font-normal text-m-pending break-words"
                       title={pricing.optionalItems
                         .map((it) => `${it.line.supplierItemName} ${money(it.amountMinor)}`)
                         .join(' + ')}
@@ -1005,7 +1005,7 @@ export function QuoteRead({
               )}
             </div>
             {isRowDeactivated && (
-              <div className="quote-unit font-sans font-medium text-red-700">待核减</div>
+              <div className="quote-unit font-sans font-medium text-m-danger">待核减</div>
             )}
             {onlyDevicesCompare && diff && !node.sharedLine && (
               <ComparePriceDelta
@@ -1279,7 +1279,7 @@ export function QuoteRead({
                   </span>
                 )}
                 {!expanded && branchImpactCount > 0 && (
-                  <span className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0 text-xs font-medium text-amber-900">
+                  <span className="shrink-0 rounded border border-m-pending-border bg-m-pending-bg px-1.5 py-0 text-xs font-medium text-m-pending">
                     含 {branchImpactCount} 项清单变更
                   </span>
                 )}
@@ -1383,7 +1383,7 @@ export function QuoteRead({
                 ].filter(Boolean).join(' · ')}
               >
                 {viewingVersion.coverTotalMinor == null ? '已录' : '原单'} {originalCount} 行 ·{' '}
-                <span className={docStatus.complete ? '' : 'text-amber-800'}>
+                <span className={docStatus.complete ? '' : 'text-m-pending'}>
                   {docStatus.complete ? '资料已附' : docStatus.label}
                 </span>
               </span>
@@ -1549,8 +1549,8 @@ export function QuoteRead({
                 className={`h-7 rounded-md border px-2 text-xs font-medium tabular-nums transition-colors ${
                   isAmber
                     ? onlyListChanged
-                      ? 'border-amber-400 bg-amber-100 text-amber-950'
-                      : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100/80'
+                      ? 'border-m-pending-border bg-m-pending-bg text-m-pending'
+                      : 'border-m-pending-border bg-m-pending-bg text-m-pending hover:bg-m-pending-bg/80'
                     : onlyListChanged
                       ? 'border-slate-400 bg-slate-100 text-slate-900'
                       : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -1614,7 +1614,7 @@ export function QuoteRead({
               }}
             >
               {canViewPrice ? '条款' : '技术条款'}
-              {termsTaskCount > 0 && <span className="font-medium text-amber-700">{termsTaskCount}</span>}
+              {termsTaskCount > 0 && <span className="font-medium text-m-pending">{termsTaskCount}</span>}
               <ChevronDown size={13} className="text-slate-400" />
             </button>
           )}
@@ -1635,7 +1635,7 @@ export function QuoteRead({
       {canViewPrice && integrityHold && (
         <div
           role="alert"
-          className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800"
+          className="rounded-md border border-m-danger-border bg-m-danger-bg px-3 py-2 text-xs text-m-danger"
         >
           <strong className="font-semibold">整单待核　</strong>
           <span>{integrityHold}</span>
@@ -1668,7 +1668,7 @@ export function QuoteRead({
             </span>
           ) : canViewPrice ? (
             <span
-              className="rounded border border-amber-200 bg-amber-50 px-1.5 py-0 text-xs font-normal text-amber-800"
+              className="rounded border border-m-pending-border bg-m-pending-bg px-1.5 py-0 text-xs font-normal text-m-pending"
               title="未填写报价日期，可在「更多 → 更正本版」中补充"
             >
               报价日未注明
@@ -1808,7 +1808,7 @@ export function QuoteRead({
       })()}
       {canViewPrice && (hasCoverDiff ||
         viewingVersion.completeness.missingPurposes.length > 0) && (
-        <div className="flex flex-wrap gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <div className="flex flex-wrap gap-2 rounded-md bg-m-pending-bg px-3 py-2 text-xs text-m-pending">
           {hasCoverDiff && (
             <span>
               原单与明细不符，明细合计{' '}

@@ -5,40 +5,74 @@
 
 @config "../../tailwind.config.ts";
 
-/* Precision Atelier · 精工深钢蓝设计令牌（详见 docs/UI-COLORS.md） */
+/* Ramp Warm Stone · 暖石精工设计令牌（源自 Ramp Procurement 视觉基准，详见 DESIGN.md 与 docs/UI-COLORS.md） */
 :root {
-  --m-graphite: #475569;
-  --m-graphite-dark: #1e3a5f;
-  --m-ink: #0f172a;
-  --m-body: #1e293b;
-  --m-muted: #64748b;
+  --m-graphite: #575550;
+  --m-graphite-dark: #1e201e;
+  --m-ink: #1c1b19;
+  --m-body: #2f2e2b;
+  --m-muted: #706d67;
   --m-surface: #ffffff;
-  --m-subheader: #f1f5f9;
-  --m-border: #e2e8f0;
-  --m-canvas: #f8fafc;
-  --m-hover: #f1f5f9;
-  --m-selected: #eff6ff;
-  --m-rule: #cbd5e1;
-  --m-hint: #94a3b8;
-  --m-accent: #1d4ed8;
-  --m-accent-hover: #1e40af;
-  --m-accent-bg: #eff6ff;
-  --m-accent-border: #bfdbfe;
+  --m-subheader: #f9f8f6;
+  --m-border: #e8e5e0;
+  --m-canvas: #f4f2f0;
+  --m-hover: #f4f2f0;
+  --m-selected: #f2f5fa;
+  --m-rule: #d6d2cb;
+  --m-hint: #9a968f;
+  --m-accent: #365da6;
+  --m-accent-hover: #284988;
+  --m-accent-bg: #e6ebf5;
+  --m-accent-border: #cbd6ea;
   --m-link: var(--m-accent);
-  --m-positive: #047857;
-  --m-positive-bg: #ecfdf5;
-  --m-positive-border: #a7f3d0;
-  --m-pending: #b45309;
-  --m-pending-bg: #fffbeb;
-  --m-pending-border: #fde68a;
-  --m-unsaved: #d97706;
-  --m-danger: #b91c1c;
-  --m-danger-bg: #fef2f2;
-  --m-danger-border: #fecaca;
-  --m-origin-split: #1e40af;
-  --m-origin-split-bg: #eaf2ff;
-  --m-origin-accessory: #6b21a8;
-  --m-origin-accessory-bg: #f3eaff;
+  --m-positive: #2c7a4b;
+  --m-positive-bg: #e6f1e6;
+  --m-positive-border: #c4dfc7;
+  --m-pending: #b5501c;
+  --m-pending-bg: #f4e5da;
+  --m-pending-border: #e8cbb7;
+  --m-unsaved: #b5501c;
+  --m-danger: #b82e2e;
+  --m-danger-bg: #fbecec;
+  --m-danger-border: #f1c8c8;
+  --m-origin-split: #365da6;
+  --m-origin-split-bg: #e6ebf5;
+  --m-origin-accessory: #5e5476;
+  --m-origin-accessory-bg: #f0eef5;
+}
+
+/* 统一自有工作台与弹层的暖石中性灰阶（消除 slate/zinc 冷暖混用，不波及平台 business-ui） */
+@layer base {
+  .proc-app,
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="select-content"] {
+    --color-slate-50: #f9f8f6;
+    --color-slate-100: #f4f2f0;
+    --color-slate-200: #e8e5e0;
+    --color-slate-300: #d6d2cb;
+    --color-slate-400: #9a968f;
+    --color-slate-500: #706d67;
+    --color-slate-600: #575550;
+    --color-slate-700: #3d3b37;
+    --color-slate-800: #292825;
+    --color-slate-900: #1c1b19;
+    --color-slate-950: #141311;
+    --color-zinc-50: #f9f8f6;
+    --color-zinc-100: #f4f2f0;
+    --color-zinc-200: #e8e5e0;
+    --color-zinc-300: #d6d2cb;
+    --color-zinc-400: #9a968f;
+    --color-zinc-500: #706d67;
+    --color-zinc-600: #575550;
+    --color-zinc-700: #3d3b37;
+    --color-zinc-800: #292825;
+    --color-zinc-900: #1c1b19;
+    --color-zinc-950: #141311;
+  }
 }
 
 body {
@@ -188,9 +222,9 @@ body {
   display: inline-block;
   color: var(--m-pending);
   background: var(--m-pending-bg);
-  border: 1px solid var(--m-pending-border);
+  border: 0;
   border-radius: 4px;
-  padding: 0 5px;
+  padding: 0 6px;
   width: fit-content;
   justify-self: start;
   font-size: 12px;

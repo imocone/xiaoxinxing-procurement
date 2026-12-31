@@ -633,7 +633,7 @@ export function SheetEditor({
           </div>
         )}
         {!!unresolved.length && (
-          <details open className="p-2 bg-amber-50 max-h-52 overflow-auto">
+          <details open className="p-2 bg-m-pending-bg max-h-52 overflow-auto">
             <summary>需核对 {unresolved.length} 行，未确认的行将跳过</summary>
             {rows.map(
               (r, i) =>

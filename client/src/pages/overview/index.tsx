@@ -187,8 +187,8 @@ const OverviewPage: React.FC = () => {
 
   if (isError) {
     return (
-      <div className="rounded-lg border border-red-200 bg-red-50/70 p-8 text-center space-y-3">
-        <div className="text-sm font-semibold text-red-800">
+      <div className="rounded-lg border border-m-danger-border bg-m-danger-bg/70 p-8 text-center space-y-3">
+        <div className="text-sm font-semibold text-m-danger">
           加载项目总控进度失败：{extractApiErrorMessage(error, '网络或服务异常')}
         </div>
         <div className="flex items-center justify-center gap-2">
@@ -242,19 +242,25 @@ const OverviewPage: React.FC = () => {
 
   const blockerBadgeClass = (row: InvitationProgressRow): string => {
     const label = row.waitingOnLabel || '';
-    if (row.isOverdue || label.includes('待核') || label.includes('驳回') || label.includes('阻塞')) {
-      return 'border-red-200 bg-red-50 text-red-700 font-medium';
+    if (
+      row.isOverdue ||
+      row.originalStatus === 'held' ||
+      label.includes('原表待核') ||
+      label.includes('驳回') ||
+      label.includes('阻塞')
+    ) {
+      return 'border-transparent bg-m-danger-bg text-m-danger font-medium';
     }
-    if (label.includes('澄清')) {
-      return 'border-slate-200 bg-slate-50 text-slate-700 font-medium';
+    if (label.includes('澄清') || row.waitingOn === 'none') {
+      return 'border-transparent bg-m-canvas text-m-graphite font-normal';
     }
-    if (label.includes('待回') || label.includes('待发') || label.includes('待核实')) {
-      return 'border-amber-200 bg-amber-50/70 text-amber-800 font-medium';
+    if (label.includes('待核实') || label.includes('待核') || label.includes('待发') || label.includes('待录')) {
+      return 'border-transparent bg-m-accent-bg text-m-accent font-medium';
     }
-    if (row.waitingOn === 'none') {
-      return 'border-slate-200 bg-slate-50 text-slate-600 font-normal';
+    if (label.includes('待回') || label.includes('补件')) {
+      return 'border-transparent bg-m-pending-bg text-m-pending font-medium';
     }
-    return 'border-slate-200 bg-white text-slate-700 font-medium';
+    return 'border-transparent bg-m-canvas text-m-graphite font-normal';
   };
 
   return (
@@ -292,22 +298,22 @@ const OverviewPage: React.FC = () => {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           to={`/projects/${projectId}/items`}
-          className="group rounded-lg border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-blue-200 hover:shadow-xs"
+          className="group rounded-lg border border-m-border bg-white p-4 shadow-2xs transition-all hover:border-m-rule hover:shadow-xs"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-m-muted">
             <span className="inline-flex items-center gap-1.5">
-              <Layers className="h-3.5 w-3.5 text-slate-400 group-hover:text-blue-700" />
+              <Layers className="h-3.5 w-3.5 text-m-hint group-hover:text-m-ink" />
               采购设备
             </span>
-            <ArrowRight className="h-3.5 w-3.5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-700" />
+            <ArrowRight className="h-3.5 w-3.5 text-m-rule transition-transform group-hover:translate-x-0.5 group-hover:text-m-ink" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-2xl font-semibold tracking-tight text-slate-900">
+            <span className="text-2xl font-semibold tracking-tight text-m-ink">
               {summary.totalDemandItems}
             </span>
-            <span className="text-xs text-slate-500">项</span>
+            <span className="text-xs text-m-muted">项</span>
           </div>
-          <div className="mt-1 text-xs text-slate-500 tabular-nums">
+          <div className="mt-1 text-xs text-m-muted tabular-nums">
             {summary.totalGroupItems > 0 ? `机组 ${summary.totalGroupItems} · ` : ''}
             主项 {summary.totalMainDemandItems ?? summary.totalDemandItems} · 配套{' '}
             {summary.totalSubDemandItems ?? 0}
@@ -316,22 +322,22 @@ const OverviewPage: React.FC = () => {
 
         <Link
           to={`/projects/${projectId}/workbench`}
-          className="group rounded-lg border border-slate-200 bg-white p-4 shadow-2xs transition-all hover:border-blue-200 hover:shadow-xs"
+          className="group rounded-lg border border-m-border bg-white p-4 shadow-2xs transition-all hover:border-m-rule hover:shadow-xs"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-m-muted">
             <span className="inline-flex items-center gap-1.5">
-              <Users className="h-3.5 w-3.5 text-slate-400 group-hover:text-blue-700" />
+              <Users className="h-3.5 w-3.5 text-m-hint group-hover:text-m-ink" />
               活跃厂家
             </span>
-            <ArrowRight className="h-3.5 w-3.5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-700" />
+            <ArrowRight className="h-3.5 w-3.5 text-m-rule transition-transform group-hover:translate-x-0.5 group-hover:text-m-ink" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-2xl font-semibold tracking-tight text-slate-900">
+            <span className="text-2xl font-semibold tracking-tight text-m-ink">
               {summary.invitedUniqueSuppliers}
             </span>
-            <span className="text-xs text-slate-500">家</span>
+            <span className="text-xs text-m-muted">家</span>
           </div>
-          <div className="mt-1 text-xs text-slate-500 tabular-nums">
+          <div className="mt-1 text-xs text-m-muted tabular-nums">
             已发询 {summary.activeInvitations} · 已收原件 {summary.invitationsWithAttachments}
             {summary.eliminatedUniqueSuppliers ? ` · 淘汰 ${summary.eliminatedUniqueSuppliers}` : ''}
           </div>
@@ -341,30 +347,30 @@ const OverviewPage: React.FC = () => {
           to={`/projects/${projectId}/workbench?tab=comparison`}
           className={`group rounded-lg border bg-white p-4 shadow-2xs transition-all hover:shadow-xs ${
             summary.heldInvitations > 0
-              ? 'border-red-200 hover:border-red-300'
-              : 'border-slate-200 hover:border-blue-200'
+              ? 'border-m-danger-border hover:border-m-danger'
+              : 'border-m-border hover:border-m-rule'
           }`}
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-m-muted">
             <span className="inline-flex items-center gap-1.5">
-              <Scale className="h-3.5 w-3.5 text-slate-400 group-hover:text-blue-700" />
+              <Scale className="h-3.5 w-3.5 text-m-hint group-hover:text-m-ink" />
               {canViewPrice ? '已报厂家与比价' : '已报厂家与技术对比'}
             </span>
-            <ArrowRight className="h-3.5 w-3.5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-700" />
+            <ArrowRight className="h-3.5 w-3.5 text-m-rule transition-transform group-hover:translate-x-0.5 group-hover:text-m-ink" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-2xl font-semibold tracking-tight text-slate-900">
+            <span className="text-2xl font-semibold tracking-tight text-m-ink">
               {summary.invitationsQuotedCurrentScope}
             </span>
-            <span className="text-xs text-slate-400">/ {summary.activeInvitations} 已报</span>
+            <span className="text-xs text-m-hint">/ {summary.activeInvitations} 已报</span>
           </div>
           <div className="mt-1 text-xs tabular-nums">
             {summary.heldInvitations > 0 && canViewPrice ? (
-              <span className="font-medium text-red-700">
+              <span className="font-medium text-m-danger">
                 {summary.heldInvitations} 家数据待核对
               </span>
             ) : (
-              <span className="text-slate-500">
+              <span className="text-m-muted">
                 {canViewPrice ? '点击进入并排比价与定标' : '点击进入并排技术对比'}
               </span>
             )}
@@ -374,30 +380,26 @@ const OverviewPage: React.FC = () => {
         <button
           type="button"
           onClick={() => setViewTab('clarifications')}
-          className="group rounded-lg border border-slate-200 bg-white p-4 text-left shadow-2xs transition-all hover:border-blue-200 hover:shadow-xs"
+          className="group rounded-lg border border-m-border bg-white p-4 text-left shadow-2xs transition-all hover:border-m-rule hover:shadow-xs"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+          <div className="flex items-center justify-between text-xs font-medium text-m-muted">
             <span className="inline-flex items-center gap-1.5">
-              <MessageSquareWarning
-                className={`h-3.5 w-3.5 ${
-                  openClarDisplay > 0 ? 'text-amber-600' : 'text-slate-400'
-                }`}
-              />
+              <MessageSquareWarning className="h-3.5 w-3.5 text-m-hint group-hover:text-m-ink" />
               未结澄清待办
             </span>
-            <ArrowRight className="h-3.5 w-3.5 text-slate-300 transition-transform group-hover:translate-x-0.5 group-hover:text-blue-700" />
+            <ArrowRight className="h-3.5 w-3.5 text-m-rule transition-transform group-hover:translate-x-0.5 group-hover:text-m-ink" />
           </div>
           <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
-            <span className="text-2xl font-semibold tracking-tight text-slate-900">
+            <span className="text-2xl font-semibold tracking-tight text-m-ink">
               {openClarDisplay}
             </span>
-            <span className="text-xs text-slate-500">项</span>
+            <span className="text-xs text-m-muted">项</span>
           </div>
           <div className="mt-1 text-xs tabular-nums">
             {summary.overdueInvitations > 0 ? (
-              <span className="font-medium text-red-700">逾期 {summary.overdueInvitations} 家</span>
+              <span className="font-medium text-m-danger">逾期 {summary.overdueInvitations} 家</span>
             ) : (
-              <span className="text-slate-500">点击直达澄清总表</span>
+              <span className="text-m-muted">点击直达澄清总表</span>
             )}
           </div>
         </button>
@@ -431,11 +433,9 @@ const OverviewPage: React.FC = () => {
                   <span>{label}</span>
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums leading-none ${
-                      key === 'clarifications' && count > 0
-                        ? 'bg-amber-50 text-amber-800 border border-amber-200/80'
-                        : active
-                          ? 'bg-blue-50 text-[var(--m-graphite-dark)]'
-                          : 'bg-slate-100 text-slate-500'
+                      active
+                        ? 'bg-m-canvas text-m-ink font-semibold'
+                        : 'bg-m-subheader text-m-muted'
                     }`}
                   >
                     {count}
@@ -470,16 +470,18 @@ const OverviewPage: React.FC = () => {
                 </TableHeader>
                 <TableBody>
                   {overview.invitations.map((row: InvitationProgressRow) => {
-                    const isHold = (row.waitingOnLabel || '').includes('待核');
+                    const isHold =
+                      row.originalStatus === 'held' ||
+                      (row.waitingOnLabel || '').includes('原表待核');
                     return (
                       <TableRow
                         key={row.invitationId}
                         className={
                           row.isEliminated
-                            ? 'bg-slate-50/70 opacity-60'
+                            ? 'bg-m-subheader opacity-60'
                             : isHold
-                              ? 'bg-red-50/25 hover:bg-red-50/40'
-                              : 'hover:bg-slate-50/80'
+                              ? 'bg-m-danger-bg/45 hover:bg-m-danger-bg/65'
+                              : 'hover:bg-m-subheader'
                         }
                       >
                         <TableCell className="py-3">
@@ -488,43 +490,43 @@ const OverviewPage: React.FC = () => {
                               to={`/projects/${projectId}/workbench?invitationId=${row.invitationId}`}
                               className={`text-sm font-semibold transition-colors ${
                                 row.isEliminated
-                                  ? 'text-slate-400 line-through'
-                                  : 'text-slate-900 hover:text-blue-700'
+                                  ? 'text-m-hint line-through'
+                                  : 'text-m-ink hover:text-m-accent'
                               }`}
                             >
                               {row.supplierShortName || row.supplierName}
                             </Link>
                             {row.isEliminated ? (
-                              <Badge variant="secondary" className="text-xs text-slate-500">
+                              <Badge variant="secondary" className="text-xs text-m-muted">
                                 已淘汰
                               </Badge>
                             ) : null}
                           </div>
-                          <div className="mt-0.5 text-xs text-slate-500">
+                          <div className="mt-0.5 text-xs text-m-muted">
                             {row.roundTitle} · 第 {row.roundNo} 轮
                           </div>
                         </TableCell>
                         <TableCell className="py-3 text-xs tabular-nums">
-                          <div className="font-medium text-slate-700">
-                            <span className="hidden font-normal text-slate-400 max-[1100px]:inline">
+                          <div className="font-medium text-m-body">
+                            <span className="hidden font-normal text-m-hint max-[1100px]:inline">
                               范围{' '}
                             </span>
                             {row.scopeItemCount} 项
                           </div>
                           {row.pendingDraftCount > 0 ? (
-                            <Badge variant="outline" className="mt-1 border-amber-300 bg-amber-50 text-amber-800">
+                            <Badge variant="outline" className="mt-1 border-transparent bg-m-pending-bg text-m-pending">
                               {row.pendingDraftCount} 条待告知
                             </Badge>
                           ) : null}
                         </TableCell>
                         <TableCell className="py-3 text-xs">
                           {row.hasInboundAttachments ? (
-                            <span className="inline-flex items-center gap-1 text-slate-600">
-                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            <span className="inline-flex items-center gap-1 text-m-graphite">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-m-positive" />
                               已收原件
                             </span>
                           ) : (
-                            <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50/80 px-1.5 py-0.5 text-amber-800">
+                            <span className="inline-flex items-center rounded bg-m-pending-bg px-1.5 py-0.5 font-medium text-m-pending">
                               未收到
                             </span>
                           )}
@@ -532,66 +534,63 @@ const OverviewPage: React.FC = () => {
                         <TableCell className="py-3 text-xs">
                           {row.hasStructuredQuoteForCurrentScope ? (
                             <div className="space-y-0.5">
-                              <span className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
+                              <span className="inline-flex items-center rounded bg-m-canvas px-2 py-0.5 font-mono text-xs font-medium text-m-body">
                                 {formatExternalVersionOnly(row.latestVersionLabel)}
                               </span>
                               {row.latestVersionMissingDocs.length > 0 ? (
-                                <div className="text-xs font-medium text-amber-700">
+                                <div className="inline-block rounded bg-m-pending-bg px-1.5 py-0.5 text-xs font-medium text-m-pending">
                                   缺：{row.latestVersionMissingDocs.join('、')}
                                 </div>
                               ) : null}
                             </div>
                           ) : row.originalStatus === 'held' && row.latestVersionLabel ? (
                             <div className="space-y-0.5">
-                              <span className="inline-flex items-center rounded border border-red-200 bg-red-50 px-2 py-0.5 font-mono text-xs font-medium text-red-700">
+                              <span className="inline-flex items-center rounded bg-m-danger-bg px-2 py-0.5 font-mono text-xs font-medium text-m-danger">
                                 {formatExternalVersionOnly(row.latestVersionLabel)} · 原表待核
                               </span>
                             </div>
                           ) : row.latestVersionLabel ? (
-                            <div className="font-medium text-amber-800">
+                            <div className="font-medium text-m-pending">
                               旧版 {formatExternalVersionOnly(row.latestVersionLabel)}（待重报）
                             </div>
                           ) : (
-                            <span className="text-slate-400">未录报价</span>
+                            <span className="text-m-hint">未录报价</span>
                           )}
                         </TableCell>
                         <TableCell className="py-3">
                           <div className="flex items-center gap-1.5">
                             {row.isOverdue || isHold ? (
-                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-600" />
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-m-danger" />
                             ) : null}
                             <Badge
                               variant="outline"
                               className={`inline-flex items-center gap-1.5 text-xs ${blockerBadgeClass(row)}`}
                             >
-                              {!row.isOverdue && !isHold && (row.waitingOnLabel || '').includes('澄清') ? (
-                                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
-                              ) : null}
                               <span>{row.waitingOnLabel}</span>
                             </Badge>
                           </div>
                           <div
                             className={`mt-1 text-xs ${
-                              isHold ? 'font-medium text-red-700' : 'text-slate-600'
+                              isHold ? 'font-medium text-m-danger' : 'text-m-muted'
                             }`}
                           >
                             {row.currentBlocker}
                           </div>
                         </TableCell>
-                        <TableCell className="py-3 text-xs text-slate-600">
+                        <TableCell className="py-3 text-xs text-m-graphite">
                           <div className="flex flex-col max-[1100px]:flex-row max-[1100px]:flex-wrap max-[1100px]:items-center max-[1100px]:gap-x-2">
-                            <div className="whitespace-nowrap font-medium text-slate-700">
-                              <span className="hidden font-normal text-slate-400 max-[1100px]:inline">
+                            <div className="whitespace-nowrap font-medium text-m-body">
+                              <span className="hidden font-normal text-m-hint max-[1100px]:inline">
                                 负责{' '}
                               </span>
                               {row.nextActionOwner || row.ownerName || '未指定'}
                             </div>
                             <div
                               className={`mt-0.5 whitespace-nowrap tabular-nums max-[1100px]:mt-0 ${
-                                row.isOverdue ? 'font-semibold text-red-600' : 'text-slate-400'
+                                row.isOverdue ? 'font-semibold text-m-danger' : 'text-m-hint'
                               }`}
                             >
-                              <span className="hidden font-normal text-slate-400 max-[1100px]:inline">
+                              <span className="hidden font-normal text-m-hint max-[1100px]:inline">
                                 · 截止{' '}
                               </span>
                               {row.dueDate || '未设期限'}
@@ -602,7 +601,7 @@ const OverviewPage: React.FC = () => {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-8 border-slate-200 bg-white px-3 text-xs font-medium text-[var(--m-graphite-dark)] hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700"
+                            className="h-8 border-m-border bg-white px-3 text-xs font-medium text-m-ink hover:border-m-rule hover:bg-m-canvas"
                             asChild
                           >
                             <Link to={`/projects/${projectId}/workbench?invitationId=${row.invitationId}`}>
@@ -663,11 +662,11 @@ const OverviewPage: React.FC = () => {
                         录价
                       </TableCell>
                       <TableCell className="text-xs tabular-nums">
-                        <span className={pkg.openClarificationCount > 0 ? 'font-medium text-amber-800' : 'text-slate-600'}>
+                        <span className={pkg.openClarificationCount > 0 ? 'font-medium text-m-ink' : 'text-m-graphite'}>
                           {pkg.openClarificationCount} 澄清
                         </span>
                         {' / '}
-                        <span className={pkg.overdueInvitationCount > 0 ? 'font-medium text-red-700' : 'text-slate-500'}>
+                        <span className={pkg.overdueInvitationCount > 0 ? 'font-medium text-m-danger' : 'text-m-muted'}>
                           {pkg.overdueInvitationCount} 逾期
                         </span>
                       </TableCell>
@@ -867,7 +866,7 @@ const OverviewPage: React.FC = () => {
                           )}
                           {items[0].invitationId && (
                             <Link
-                              className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-50 hover:text-blue-800"
+                              className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-m-accent transition-colors hover:bg-m-accent-bg hover:text-m-accent-hover"
                               to={`/projects/${projectId}/workbench?invitationId=${items[0].invitationId}&desk=tasks`}
                             >
                               {canWrite ? '去办理' : '查看'}
@@ -946,10 +945,10 @@ const OverviewPage: React.FC = () => {
                                     <span
                                       className={`rounded px-2 py-0.5 text-xs ${
                                         isClosed
-                                          ? 'bg-emerald-50 text-emerald-700'
+                                          ? 'bg-m-positive-bg text-m-positive'
                                           : internal
-                                            ? 'bg-slate-100 text-slate-600'
-                                            : 'bg-amber-50 text-amber-800'
+                                            ? 'bg-m-canvas text-m-graphite'
+                                            : 'bg-m-pending-bg text-m-pending'
                                       }`}
                                     >
                                       {internal && !isClosed
@@ -958,7 +957,7 @@ const OverviewPage: React.FC = () => {
                                     </span>
                                     {canWrite && internal && cl.reviewTask && !isClosed && cl.invitationId && (
                                       <Link
-                                        className="font-medium text-blue-700 underline-offset-4 hover:underline"
+                                        className="font-medium text-m-accent underline-offset-4 hover:underline"
                                         to={`/projects/${projectId}/workbench?invitationId=${cl.invitationId}&desk=tasks&taskId=${cl.id}`}
                                       >
                                         去核实
@@ -967,7 +966,7 @@ const OverviewPage: React.FC = () => {
                                     {canWrite && internal && !cl.reviewTask && !isClosed && !isResolving && (
                                       <button
                                         type="button"
-                                        className="inline-flex items-center gap-1 font-medium text-blue-700 hover:underline"
+                                        className="inline-flex items-center gap-1 font-medium text-m-accent hover:underline"
                                         onClick={() => {
                                           setResolvingClarId(cl.id);
                                           setResolveVersion(cl.lockVersion);
@@ -981,7 +980,7 @@ const OverviewPage: React.FC = () => {
                                   </div>
                                 </div>
                                 {isResolving ? (
-                                  <div className="mt-2.5 ml-8 flex flex-wrap items-center gap-2 border-t border-amber-200/70 pt-2.5">
+                                  <div className="mt-2.5 ml-8 flex flex-wrap items-center gap-2 border-t border-m-border pt-2.5">
                                     <Input
                                       className="h-8 flex-1 bg-white text-xs"
                                       placeholder="填写核实/决策结论..."

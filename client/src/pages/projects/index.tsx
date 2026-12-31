@@ -151,7 +151,7 @@ const ProjectsPage: React.FC = () => {
           {projects.map((p: ProjectDto) => (
             <div
               key={p.id}
-              className="flex flex-col justify-between rounded-lg border border-slate-200 bg-white p-5 shadow-2xs transition-all hover:border-blue-200 hover:shadow-sm"
+              className="flex flex-col justify-between rounded-lg border border-m-border bg-white p-5 shadow-2xs transition-all hover:border-m-rule hover:shadow-sm"
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
@@ -160,7 +160,7 @@ const ProjectsPage: React.FC = () => {
                       <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
                         {p.code}
                       </span>
-                      <Badge variant="secondary" className="bg-blue-50 text-xs font-medium text-blue-800">
+                      <Badge variant="secondary" className="bg-m-accent-bg text-xs font-medium text-m-accent">
                         {PROJECT_STATUS_LABELS[p.status]}
                       </Badge>
                       {p.canWrite === false ? (
@@ -168,14 +168,14 @@ const ProjectsPage: React.FC = () => {
                           variant="outline"
                           className={
                             p.canViewPrice === false
-                              ? 'border-amber-200 bg-amber-50 text-xs text-amber-800'
+                              ? 'border-transparent bg-m-canvas text-xs text-m-graphite'
                               : 'border-slate-200 bg-slate-50 text-xs text-slate-600'
                           }
                         >
                           {p.canViewPrice === false ? '仅查看 · 不含价' : '仅查看'}
                         </Badge>
                       ) : !p.canManageMembers && !me?.isAdmin ? (
-                        <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-xs text-emerald-800">
+                        <Badge variant="outline" className="border-transparent bg-m-positive-bg text-xs text-m-positive">
                           操作员
                         </Badge>
                       ) : null}
@@ -183,7 +183,7 @@ const ProjectsPage: React.FC = () => {
                     <h2 className="text-base font-semibold text-slate-900">
                       <Link
                         to={`/projects/${p.id}/overview`}
-                        className="inline-block min-h-6 transition-colors hover:text-blue-700"
+                        className="inline-block min-h-6 transition-colors hover:text-m-accent"
                       >
                         {p.name}
                       </Link>
@@ -198,7 +198,7 @@ const ProjectsPage: React.FC = () => {
                           variant="ghost"
                           aria-label="项目成员管理"
                           title="项目成员管理"
-                          className="h-8 w-8 text-slate-500 hover:bg-blue-50 hover:text-[var(--m-graphite-dark)]"
+                          className="h-8 w-8 text-m-muted hover:bg-m-canvas hover:text-m-ink"
                           onClick={() => setMembersTarget(p)}
                         >
                           <UserCog className="h-4 w-4" />
@@ -228,7 +228,7 @@ const ProjectsPage: React.FC = () => {
                           variant="ghost"
                           aria-label="删除项目"
                           title="删除项目"
-                          className="h-8 w-8 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                          className="h-8 w-8 text-m-hint hover:bg-m-danger-bg hover:text-m-danger"
                           onClick={() => setDeleteTarget(p)}
                         >
                           <Trash2 className="h-4 w-4" />

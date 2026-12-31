@@ -52,7 +52,7 @@ export function QuoteFiles({
                   </span>
                 )}
                 <span className="min-w-0 truncate text-slate-800">{d.fileName}</span>
-                <span className="ml-auto shrink-0 text-blue-700">预览 / 下载</span>
+                <span className="ml-auto shrink-0 text-m-accent">预览 / 下载</span>
               </button>
             ))}
           </div>

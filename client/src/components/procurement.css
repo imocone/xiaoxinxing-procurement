@@ -219,9 +219,9 @@
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  background: var(--m-pending-bg);
-  color: var(--m-pending);
-  border: 1px solid var(--m-pending-border);
+  background: var(--m-canvas);
+  color: var(--m-ink);
+  border: 0;
 }
 .quote-desk-trigger.is-open .quote-desk-badge {
   background: var(--m-surface);

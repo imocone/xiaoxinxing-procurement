@@ -269,11 +269,11 @@ function FrozenPreview({
             冻结快照 · 只读 {verdict && REVIEW_VERDICT_LABELS[verdict]}
           </span>
         </DialogTitle>
-        {source.exclusion && <p className="px-4 py-2 text-xs text-amber-800">{source.exclusion}</p>}
+        {source.exclusion && <p className="px-4 py-2 text-xs text-m-pending">{source.exclusion}</p>}
         <div className="flex shrink-0 items-center gap-5 border-b border-slate-200 px-4">
           <QuoteTab label="报价单" active={!showFiles} onClick={() => setShowFiles(false)} />
           <QuoteTab label="文件" count={docs.length} active={showFiles} onClick={() => {setShowFiles(true); setDoc(null);}} />
-          {showFiles && doc && <button type="button" className="ml-auto text-xs text-blue-700" onClick={() => setDoc(null)}>返回归档文件</button>}
+          {showFiles && doc && <button type="button" className="ml-auto text-xs text-m-accent" onClick={() => setDoc(null)}>返回归档文件</button>}
         </div>
         {showFiles && doc && available ? (
           <DualSourceViewer

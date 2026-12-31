@@ -166,7 +166,7 @@ const Layout: React.FC = () => {
                 to="/"
                 title={`${project.code} · ${project.name}（点击切换项目）`}
                 aria-label={`当前项目 ${project.code} ${project.name}，点击切换项目`}
-                className="group inline-flex h-8 min-w-0 max-w-[180px] items-center gap-1.5 rounded-md border border-slate-200/90 bg-slate-50/80 px-2.5 text-xs text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50/70 hover:text-[var(--m-graphite-dark)] sm:max-w-[240px] lg:max-w-[300px]"
+                className="group inline-flex h-8 min-w-0 max-w-[180px] items-center gap-1.5 rounded-md border border-m-border bg-m-subheader px-2.5 text-xs text-m-body transition-colors hover:border-m-rule hover:bg-m-canvas hover:text-m-ink sm:max-w-[240px] lg:max-w-[300px]"
               >
                 <span className="shrink-0 font-mono font-semibold text-[var(--m-graphite-dark)]">
                   {project.code}
@@ -184,7 +184,7 @@ const Layout: React.FC = () => {
                 to="/"
                 title="返回项目列表"
                 aria-label="返回项目列表"
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50 hover:text-[var(--m-accent)]"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-m-border bg-white text-m-graphite transition-colors hover:border-m-rule hover:bg-m-canvas hover:text-m-ink"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
               </Link>
@@ -252,11 +252,7 @@ const Layout: React.FC = () => {
               {isReadOnlyProject ? (
                 <span
                   title={canViewProjectPrice ? '仅查看（含价格）' : '仅查看（不含价格）'}
-                  className={`hidden sm:inline-flex h-7 items-center rounded-md border px-2 text-xs font-medium ${
-                    canViewProjectPrice
-                      ? 'border-slate-200 bg-slate-50 text-slate-600'
-                      : 'border-amber-200 bg-amber-50 text-amber-800'
-                  }`}
+                  className="hidden sm:inline-flex h-7 items-center rounded-md bg-m-canvas px-2 text-xs font-medium text-m-graphite"
                 >
                   {canViewProjectPrice ? '只读' : '只读 · 不含价'}
                 </span>
@@ -268,7 +264,7 @@ const Layout: React.FC = () => {
                   title="人员与权限管理"
                   aria-label="人员与权限管理"
                   onClick={() => setProjectMembersOpen(true)}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-blue-200 hover:bg-blue-50/70 hover:text-[var(--m-graphite-dark)]"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-m-border bg-white text-m-graphite transition-colors hover:border-m-rule hover:bg-m-canvas hover:text-m-ink"
                 >
                   <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
                 </button>
@@ -280,7 +276,7 @@ const Layout: React.FC = () => {
                 className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors ${
                   isActive(`/projects/${projectId}/suppliers`)
                     ? 'border-[var(--m-graphite-dark)] bg-[var(--m-graphite-dark)] text-white'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50/70 hover:text-[var(--m-graphite-dark)]'
+                    : 'border-m-border bg-white text-m-graphite hover:border-m-rule hover:bg-m-canvas hover:text-m-ink'
                 }`}
               >
                 <Building2 className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -293,7 +289,7 @@ const Layout: React.FC = () => {
                 title="人员与权限管理"
                 aria-label="人员权限"
                 onClick={() => setAdminDialogOpen(true)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition-colors hover:border-blue-200 hover:bg-blue-50/70 hover:text-[var(--m-graphite-dark)]"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-m-border bg-white px-2.5 text-xs font-medium text-m-body transition-colors hover:border-m-rule hover:bg-m-canvas hover:text-m-ink"
               >
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>人员权限</span>
@@ -312,7 +308,7 @@ const Layout: React.FC = () => {
       >
         {projectForbidden ? (
           <div className="mx-auto mt-12 max-w-lg rounded-xl border border-zinc-200 bg-white p-8 text-center shadow-xs space-y-4">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-700">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-m-pending-bg text-m-pending">
               <AlertCircle className="h-6 w-6" />
             </div>
             <div className="space-y-1.5">

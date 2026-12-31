@@ -29,17 +29,17 @@ export function listChangeLabel(impacts: readonly Pick<ListChangeImpactItemDto, 
 export type StatusTone = 'neutral' | 'positive' | 'pending' | 'danger';
 
 export const STATUS_TONE_BADGE_CLASS: Record<StatusTone, string> = {
-  neutral: 'bg-zinc-100 text-zinc-600 border-zinc-200',
-  positive: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  pending: 'bg-amber-50 text-amber-800 border-amber-200',
-  danger: 'bg-red-50 text-red-700 border-red-200',
+  neutral: 'bg-m-canvas text-m-graphite border-transparent',
+  positive: 'bg-m-positive-bg text-m-positive border-transparent',
+  pending: 'bg-m-pending-bg text-m-pending border-transparent',
+  danger: 'bg-m-danger-bg text-m-danger border-transparent',
 };
 
 export const STATUS_TONE_DOT_CLASS: Record<StatusTone, string> = {
-  neutral: 'bg-zinc-300',
-  positive: 'bg-emerald-500',
-  pending: 'bg-amber-400',
-  danger: 'bg-red-600',
+  neutral: 'bg-m-rule',
+  positive: 'bg-m-positive',
+  pending: 'bg-m-pending',
+  danger: 'bg-m-danger',
 };
 
 export const deviationStyle: Record<DeviationLevel, string> = {

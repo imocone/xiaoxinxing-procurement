@@ -88,7 +88,7 @@ export function Letter({
           >
             <Paperclip size={14} className="shrink-0" />
             <span className="truncate" title={doc.fileName}>{doc.fileName}</span>
-            <span className="shrink-0 text-blue-700">预览</span>
+            <span className="shrink-0 text-m-accent">预览</span>
           </button>
         ) : (
           <span key={id} className="text-zinc-500">
@@ -178,14 +178,14 @@ function SentEquipment({
           {isDeactivated ? (
             <span
               title="现行设备清单已取消此项"
-              className="shrink-0 rounded border border-red-200 bg-red-50 px-1.5 py-0 text-xs font-medium text-red-700"
+              className="shrink-0 rounded border border-m-danger-border bg-m-danger-bg px-1.5 py-0 text-xs font-medium text-m-danger"
             >
               清单已取消
             </span>
           ) : item.hasNewerItemRevision ? (
             <span
               title={`发函时为 R${item.revisionNo}，现行清单已更新至 R${item.latestRevisionNo}`}
-              className="shrink-0 rounded border border-amber-300 bg-amber-50 px-1.5 py-0 text-xs font-medium text-amber-900"
+              className="shrink-0 rounded border border-m-pending-border bg-m-pending-bg px-1.5 py-0 text-xs font-medium text-m-pending"
             >
               清单已变更
             </span>

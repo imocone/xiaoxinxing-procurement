@@ -77,12 +77,12 @@ export const COST_MODE_LABELS: Record<QuoteCostMode, string> = {
 
 export const costChipClass = (costMode?: string): string => {
   if (costMode === 'included') {
-    return 'inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0 text-xs text-emerald-700';
+    return 'inline-flex items-center rounded bg-m-positive-bg px-1.5 py-0 text-xs font-medium text-m-positive';
   }
   if (costMode === 'unknown') {
-    return 'inline-flex items-center rounded border border-amber-200 bg-amber-50 px-1.5 py-0 text-xs text-amber-800';
+    return 'inline-flex items-center rounded bg-m-pending-bg px-1.5 py-0 text-xs font-medium text-m-pending';
   }
-  return 'inline-flex items-center rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0 text-xs text-zinc-600';
+  return 'inline-flex items-center rounded bg-m-canvas px-1.5 py-0 text-xs text-m-graphite';
 };
 
 export interface OriginHierarchyMeta {

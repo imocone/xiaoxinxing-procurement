@@ -72,10 +72,10 @@ const LEVEL_SHORT_MAP: Record<ProjectAccessLevel, string> = {
 };
 
 const LEVEL_BADGE_CLASS: Record<ProjectAccessLevel, string> = {
-  owner: 'border-blue-200 bg-blue-50 text-blue-800',
-  operator: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-  viewer_with_price: 'border-slate-200 bg-slate-100 text-slate-700',
-  viewer_no_price: 'border-amber-200 bg-amber-50 text-amber-800',
+  owner: 'border-transparent bg-m-accent-bg text-m-accent',
+  operator: 'border-transparent bg-m-canvas text-m-graphite',
+  viewer_with_price: 'border-transparent bg-m-canvas text-m-graphite',
+  viewer_no_price: 'border-transparent bg-m-canvas text-m-graphite',
 };
 
 function renderAvatar(name: string, avatar?: string | null) {
@@ -475,7 +475,7 @@ export const UserAccessDialog: React.FC<UserAccessDialogProps> = ({
               {isLoading ? (
                 <div className="p-8 text-center text-xs text-slate-500">正在加载人员权限...</div>
               ) : isError ? (
-                <div className="p-6 text-xs text-red-700">
+                <div className="p-6 text-xs text-m-danger">
                   读取失败：{extractApiErrorMessage(error, '请稍后重试')}
                 </div>
               ) : filteredUsers.length === 0 ? (
@@ -499,7 +499,7 @@ export const UserAccessDialog: React.FC<UserAccessDialogProps> = ({
                             {u.isCurrentUser ? (
                               <Badge
                                 variant="outline"
-                                className="border-blue-200 bg-blue-50 text-xs text-blue-800"
+                                className="border-transparent bg-m-accent-bg text-xs text-m-accent"
                               >
                                 当前账号
                               </Badge>
@@ -507,7 +507,7 @@ export const UserAccessDialog: React.FC<UserAccessDialogProps> = ({
                             {u.isAdmin ? (
                               <Badge
                                 variant="outline"
-                                className="border-slate-300 bg-slate-900 text-xs text-white"
+                                className="border-transparent bg-m-primary text-xs text-white"
                               >
                                 <ShieldCheck className="mr-1 h-3 w-3" />
                                 管理员
@@ -601,7 +601,7 @@ export const UserAccessDialog: React.FC<UserAccessDialogProps> = ({
                   </div>
 
                   {editing.userId ? (
-                    <div className="flex items-center justify-between rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2">
+                    <div className="flex items-center justify-between rounded-lg border border-m-accent-border bg-m-accent-bg/60 px-3 py-2">
                       <div className="flex min-w-0 items-center gap-2.5">
                         {renderAvatar(editing.userName, editing.avatar)}
                         <div className="min-w-0">
@@ -838,7 +838,7 @@ export const UserAccessDialog: React.FC<UserAccessDialogProps> = ({
                                   {isOwnerLocked ? (
                                     <Badge
                                       variant="outline"
-                                      className="border-blue-200 bg-blue-50 text-xs text-blue-800"
+                                      className="border-transparent bg-m-accent-bg text-xs text-m-accent"
                                     >
                                       项目负责人
                                     </Badge>
@@ -887,7 +887,7 @@ export const UserAccessDialog: React.FC<UserAccessDialogProps> = ({
                   )}
                 </div>
               ) : (
-                <div className="rounded-lg border border-blue-200/80 bg-blue-50/50 px-3.5 py-3 text-xs text-slate-700">
+                <div className="rounded-lg border border-m-accent-border/80 bg-m-accent-bg/50 px-3.5 py-3 text-xs text-m-body">
                   设为系统管理员后，无需单独勾选项目——将自动拥有当前全部 {projects.length}{' '}
                   个项目及未来新建项目的完整权限。
                 </div>
@@ -901,7 +901,7 @@ export const UserAccessDialog: React.FC<UserAccessDialogProps> = ({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="h-8 px-2.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                    className="h-8 px-2.5 text-xs text-m-danger hover:bg-m-danger-bg hover:text-m-danger"
                     disabled={saveMutation.isPending}
                     onClick={handleRevokeAll}
                   >

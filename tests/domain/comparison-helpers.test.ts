@@ -512,6 +512,6 @@ test('比价表技术资料参数变色与红黄风险标签精准弹窗定位�
     pickPopupFocusForRisk(verTasks, { headerKind: 'tech_review' }),
     { focusQuoteSection: 'technical', focusFieldId: undefined, focusTaskId: 't-whole-tech' },
   );
-  assert.match(riskFlagButtonClass('red'), /text-red-700/);
-  assert.match(riskFlagButtonClass('yellow'), /text-amber-800/);
+  assert.match(riskFlagButtonClass('red'), /text-m-danger/);
+  assert.match(riskFlagButtonClass('yellow'), /text-m-pending/);
 });

@@ -329,7 +329,7 @@ def seed_demo(url: str, headers: dict[str, str], dataset: dict[str, Any], force:
                         "supplierId": sid,
                         "fileName": "华辰重工_第1轮技术与商务澄清函.pdf",
                         "fileExt": "pdf",
-                        "containsPrice": False,
+                        "containsPrice": True,
                         "expectedSha256": c_sha,
                         "contentBase64": base64.b64encode(c_bytes).decode("ascii"),
                     })

@@ -237,6 +237,8 @@ export const listSupplierHistory = async (
   Array<{
     invitationId: string;
     projectId: string;
+    projectCode?: string;
+    projectName?: string;
     roundTitle: string;
     roundNo: number;
     status: string;
@@ -248,6 +250,8 @@ export const listSupplierHistory = async (
     items: Array<{
       invitationId: string;
       projectId: string;
+      projectCode?: string;
+      projectName?: string;
       roundTitle: string;
       roundNo: number;
       status: string;

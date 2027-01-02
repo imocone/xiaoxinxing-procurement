@@ -1,5 +1,5 @@
 .equipment-page {
-  height: calc(100dvh - 86px);
+  height: calc(100dvh - var(--app-header-height, 44px) - 24px);
   min-height: 240px;
 }
 .equipment-page.eq-fullscreen {
@@ -162,6 +162,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 77px 60px;
+  padding-bottom: 56px;
 }
 .eq-scroll[data-selection='true'] {
   padding-bottom: 160px;

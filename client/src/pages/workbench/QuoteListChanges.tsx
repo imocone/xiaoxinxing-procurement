@@ -458,14 +458,14 @@ export function ListChangeDiffCard({
                           <span className="whitespace-pre-wrap">{a.oldConditions}</span>
                         </>
                       )}
-                      {a.unchangedSpecRows.map((row) => (
-                        <React.Fragment key={row.label}>
-                          <span className="text-slate-500">
-                            {shortenDiffLabel(row.label)}
-                          </span>
-                          <span className="whitespace-pre-wrap">{row.oldValue || '—'}</span>
-                        </React.Fragment>
-                      ))}
+                      {a.unchangedSpecRows.flatMap((row) => [
+                        <span key={`${row.label}-k`} className="text-slate-500">
+                          {shortenDiffLabel(row.label)}
+                        </span>,
+                        <span key={`${row.label}-v`} className="whitespace-pre-wrap">
+                          {row.oldValue || '—'}
+                        </span>,
+                      ])}
                     </div>
                   </details>
                 )}

@@ -2214,6 +2214,8 @@ export class SourcingService {
     Array<{
       invitationId: string;
       projectId: string;
+      projectCode: string;
+      projectName: string;
       roundTitle: string;
       roundNo: number;
       status: string;
@@ -2227,6 +2229,8 @@ export class SourcingService {
           .select({
             invitationId: rfqInvitations.id,
             projectId: rfqInvitations.projectId,
+            projectCode: projects.code,
+            projectName: projects.name,
             roundTitle: rfqRounds.title,
             roundNo: rfqRounds.roundNo,
             status: rfqInvitations.status,
@@ -2242,6 +2246,8 @@ export class SourcingService {
           .select({
             invitationId: rfqInvitations.id,
             projectId: rfqInvitations.projectId,
+            projectCode: projects.code,
+            projectName: projects.name,
             roundTitle: rfqRounds.title,
             roundNo: rfqRounds.roundNo,
             status: rfqInvitations.status,
@@ -2261,6 +2267,8 @@ export class SourcingService {
     return rows.map((r) => ({
       invitationId: r.invitationId,
       projectId: r.projectId,
+      projectCode: r.projectCode ?? '',
+      projectName: r.projectName ?? '',
       roundTitle: r.roundTitle ?? '',
       roundNo: r.roundNo ?? 1,
       status: r.status,

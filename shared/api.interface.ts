@@ -13,3 +13,4 @@ export * from './equipment-tree';
 export * from './version-format';
 export * from './version-diff';
 export * from './inquiry-state';
+export * from './budget-summary';

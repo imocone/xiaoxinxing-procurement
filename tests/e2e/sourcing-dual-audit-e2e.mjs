@@ -170,7 +170,7 @@ try {
   await sql`
     INSERT INTO command_receipts(project_id, command_type, idempotency_key, payload_hash, response_json)
     VALUES (${projectId}, 'operation_preview', ${prevTok1}, ${prevHash1}, ${JSON.stringify({
-      actorId: 'u_audit', operationType: 'quote_publish_verified', expiresAt: '2027-01-01T00:00:00Z',
+      actorId: 'u_audit', operationType: 'quote_publish_verified', expiresAt: new Date(Date.now() + 600000).toISOString(),
     })}::jsonb)
   `;
   const pubV1Payload = {
@@ -611,7 +611,7 @@ try {
   await sql`
     INSERT INTO command_receipts(project_id, command_type, idempotency_key, payload_hash, response_json)
     VALUES (${projectId}, 'operation_preview', ${prevTokR2}, ${prevHashR2}, ${JSON.stringify({
-      actorId: 'u_audit', operationType: 'quote_publish_verified', expiresAt: '2027-01-01T00:00:00Z',
+      actorId: 'u_audit', operationType: 'quote_publish_verified', expiresAt: new Date(Date.now() + 600000).toISOString(),
     })}::jsonb)
   `;
   const r2PubPayload = {
@@ -739,7 +739,7 @@ try {
   const [oolIn1] = await sql`
     SELECT v2_cmd_record_correspondence(${JSON.stringify({
       projectId, invitationId: oolInvId, requestId: oolScopeId, direction: 'inbound',
-      eventType: 'inbound_files', channel: 'wechat', summary: '收到含旧工艺 J2/J4 首报 742.80 万',
+      eventType: 'inbound_files', channel: 'wechat', summary: '收到含旧工艺 J2/J4 首报 679.30 万',
       occurredAt: new Date(Date.now() + 60_000).toISOString(),
       documentLinks: [{ documentId: oolDoc1Id, purposes: ['quote', 'tech_agreement'] }],
       idempotencyKey: 'ool-in-1', payloadHash: 'h-ool-in-1',

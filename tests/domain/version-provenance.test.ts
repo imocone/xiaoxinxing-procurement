@@ -296,7 +296,7 @@ test('比价、定标和导出统一外部版本号，更正与来源独立展�
     '澄清回复 · 补充参数',
   );
   for (const path of [
-    'client/src/pages/workbench/QuoteMatrix.tsx',
+    'client/src/pages/workbench/PanoramaBudgetView.tsx',
     'client/src/pages/workbench/Awards.tsx',
     'client/src/pages/workbench/UnifiedComparisonTable.tsx',
     'server/modules/reporting/excel-export.util.ts',
@@ -698,7 +698,7 @@ test('重复键旧行全消失不再静默吞删减，预演核对单准确提�
   assert.equal(dupGone.lineRemovedCount, 2);
 
   const md = buildQuotePreviewSummaryMarkdown({
-    supplierName: '恒远矿机',
+    supplierName: '北方矿冶',
     roundNo: 1,
     proposalCode: 'S1',
     supplierVersionNo: 3,

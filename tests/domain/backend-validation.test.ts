@@ -248,7 +248,7 @@ test('Phase 6 controller & service guardrails: 92 UUID path params protected, ex
       }
     }
   }
-  assert.equal(validatedUuidParamCount, 92, 'All 92 UUID path params across 6 controllers must be piped');
+  assert.equal(validatedUuidParamCount, 98, 'All 98 UUID path params across 6 controllers must be piped');
   assert.equal(eventKeyCount, 1, 'Exactly 1 business-string @Param("eventKey") must remain unpiped');
 
   // Optional invitationId query params must use ParseOptionalUuidQueryPipe.

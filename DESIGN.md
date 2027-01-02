@@ -23,8 +23,9 @@
 
 ## 3. Typography
 - **字体族**：系统无衬线中英混排（`PingFang SC` / `Helvetica Neue` / `-apple-system`，与文档侧 `m-doc-style` 视觉同源）；所有价格、数量、编号与计数强制 `tabular-nums`。
-- **严格字号阶梯**（全站 CSS 与 TSX **0 处 `< 12px` 小字、0 处半像素如 `12.5px` / `13.5px`**，由单测强锁定）：
-  - `12px`：表头、元数据、标签、原件出处、时间与状态徽章
+- **严格字号阶梯**（全站常规界面 **0 处 `< 12px` 小字、0 处半像素**，由单测强锁定；仅经采购负责人批准的**比价全景高密度预算矩阵 `.cmp-panorama-budget`** 桌面端特许采用 `11px` 紧凑数据档，触控设备自动回升至 `12px`）：
+  - `11px`：仅限桌面端比价全景预算矩阵表内数据与单行厂头（高密度总览专档，触控端自动升至 `12px`）
+  - `12px`：常规表头、元数据、标签、原件出处、时间与状态徽章
   - `13px`：表格正文、工具栏按钮、输入框、分区标题（`600`）
   - `14px`：卡片/厂家列头标题、正文强调
   - `16px`：弹窗标题、单厂原单汇总总价
@@ -33,8 +34,9 @@
 ## 4. Layout & Spacing
 - **官方非色彩令牌底座**（见 [tailwind-theme.css](./client/src/tailwind-theme.css) `--ui-space-*` / `--ui-radius-*` / `--ui-z-*`，吸收 IBM Carbon 2/4/8 间距阶梯、Atlassian 小/中/大三段间距用途、Fluent 2 `4px` 基准与 `2/6/10px` 图标微调、Ant Design 偶数原则与动态区定义、M3 List-Detail + Supporting Pane 断点）：
   - 间距刻度：`2 / 4 / 6 / 8 / 12 / 16 / 20 / 24 / 32px`（优先偶数，用留白与接近性分组，少用多余线条与外框）。
-- **顶栏极简与图标/文字分层铁律（Apple HIG Toolbars + Material 3 Icon Buttons）**：
-  - **顶栏减负**：进项目后顶栏去掉系统全称与「切换项目」废字——左区为 `[Logo]` + `[QY01] 项目名 ⇄` 快捷切换入口；中区为极简 2 字纯文字主导航（`概览 · 清单 · 询价 · 比价`，去冗余装饰图标）；右区为纯图标全局工具组（`[💬 225]` 待办角标 + `[🏢]` 供应商库），全线同高 `32px`；
+- **顶栏极简、全站不动如山与图标/文字分层铁律（Apple HIG Toolbars + Material 3 Icon Buttons）**：
+  - **全站 0px 跳动硬约束**：全站所有页面（首页、概览、清单、询价、比价、供应商库）统一固定顶栏高度 `--app-header-height: 44px`、统一全宽铺满（`max-w-none`）与一致左右留白（`px-3 sm:px-4`），并配置 `html { scrollbar-gutter: stable }` 防止滚动条显隐拽动顶栏；所有固定面板、粘性侧栏与待办停靠抽屉统一引用 `var(--app-header-height)`，严禁按路由切两套顶栏尺寸或写死魔术像素；
+  - **顶栏减负**：进项目后顶栏去掉系统全称与「切换项目」废字——左区为 `[Logo]` + `[QY01] 项目名 ⇄` 快捷切换入口；中区为极简 2 字纯文字主导航（`概览 · 清单 · 询价 · 比价`，去冗余装饰图标）；右区为纯图标全局工具组（`[💬 N]` 待办角标 + `[👥]` 人员权限 + `[🏢]` 供应商库），全线同高 `32px`；概览页等子页面禁止重复叠放项目全称大标题或重复「项目成员」按钮；
   - **高共识动作纯图标化 + 严禁混排**：搜索、筛选、全屏、更多、关闭、编辑、归档、删除、浮窗/停靠切换均用纯图标按钮（配 `title` 与 `aria-label`），并与文字按钮分组隔离、绝不交叉紧贴混排；
   - **核心业务词保留极简短字**：如 `概览 / 清单 / 询价 / 比价`、`加入比价`、`对照原件`、`办理`，保障平板无悬停时普通采购员一眼看懂。
 - **工具栏统一高度**：
@@ -47,8 +49,8 @@
   - `@media (pointer: coarse)`：所有核心按钮与行操作最小点击高度 `40px`，关键操作不藏在 `hover` 后。
 
 ## 5. Elevation and Depth
-- **表面层次**：以 `1px` 细暖灰边框（`--m-border`）区分层次，避免卡片滥用重阴影；仅停靠抽屉、自由浮窗与弹窗使用克制阴影。
-- **语义 `z-index`**：表内冻结列 `10` / 冻结表头 `20` / 停靠抽屉 `28`（全屏下 `45`） / 全局顶栏 `30` / 全屏放大容器 `40` / 自由浮窗 `48` / 模态弹窗与弹出层 `50`（新增层禁止乱写 `90` / `120` / `999`）。
+- **表面层次**：以 `1px` 细冷灰边框（`--m-border`）区分层次，避免卡片滥用重阴影；仅停靠抽屉、自由浮窗与弹窗使用克制阴影。
+- **语义 `z-index`**：表内冻结列 `10` / 冻结表头 `30` / 停靠抽屉 `28`（全屏下 `45`） / 全局顶栏 `30` / 全屏放大容器 `40` / 自由浮窗 `48` / 模态弹窗与弹出层 `50`（新增层禁止乱写 `90` / `120` / `999`）。
 
 ## 6. Shapes
 - **标准圆角 4 档 + 全圆**：行内微标签 `4px` · 按钮/输入框/分段外壳 `6px` · 常规卡片与工具条 `8px` · 弹窗/抽屉/报价壳 `12px` · 纯计数徽章 `999px`。全站已清零 `3px / 5px / 7px / 9px / 10px / 18px` 杂散圆角并由单测锁定。
@@ -56,7 +58,7 @@
 ## 7. Components（唯一复用白名单）
 | 能力 | 唯一复用入口 | 关键约定 |
 | --- | --- | --- |
-| 顶栏导航与全站待办入口 | [Layout.tsx](./client/src/components/Layout.tsx) + [ProjectTaskDeskContext.tsx](./client/src/pages/workbench/ProjectTaskDeskContext.tsx) | 极简三区顶栏（项目切换 / 2 字纯文字主导航 / 右侧纯图标 `[💬 N]` 与 `[🏢]`，统一 `32px` 高），禁止恢复右下角遮挡表格的浮动胶囊 |
+| 顶栏导航与全站待办入口 | [Layout.tsx](./client/src/components/Layout.tsx) + [ProjectTaskDeskContext.tsx](./client/src/pages/workbench/ProjectTaskDeskContext.tsx) | 全站固定 `44px` 全宽三区顶栏（0px 跨页跳动；项目切换 / 2 字纯文字主导航 / 右侧纯图标 `[💬 N]`、`[👥]` 与 `[🏢]`，统一 `32px` 高），禁止恢复右下角遮挡表格的浮动胶囊 |
 | 待办抽屉与三通道澄清 | [ReviewDesk.tsx](./client/src/pages/workbench/ReviewDesk.tsx) + [review-desk.css](./client/src/pages/workbench/review-desk.css) | 快速记待办默认收成单行；停靠态底部保留 `>=74px` 净空避让平台角标 |
 | 四端统一设备树与连线 | `EquipmentTreeRow` / `EquipmentBranchList` / `EquipmentBranch` + [equipment-tree.css](./client/src/pages/items/equipment-tree.css) | 禁止其他 CSS 覆写树行 `row-gap`、`padding-block` 或 `td.eq-information` 锚点 |
 | 偏差原位展开与出处胶囊 | [ReviewCards.tsx](./client/src/pages/workbench/ReviewCards.tsx) + [review-cards.css](./client/src/pages/workbench/review-cards.css) + [review-citation.css](./client/src/pages/workbench/review-citation.css) | 默认无框变色折叠，展开为开放式 `2px` 语义结构竖线；出处胶囊皮肤唯一归口 |

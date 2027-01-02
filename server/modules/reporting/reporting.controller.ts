@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 import { extractActor } from '@server/common/utils/actor.util';
 import { ParseUuidNotFoundPipe } from '@server/common/pipes/uuid-param.pipe';
 import type {
+  ExportBudgetExcelRequest,
   ExportLiveComparisonExcelRequest,
   ProjectOverviewResponse,
 } from '@shared/api.interface';
@@ -51,6 +52,27 @@ export class ReportingController {
     @Body() dto: ExportLiveComparisonExcelRequest,
   ): Promise<void> {
     const { fileName, buffer } = await this.reportingService.exportLiveComparisonExcel(
+      projectId,
+      dto,
+      extractActor(req),
+    );
+    const encoded: string = encodeURIComponent(fileName);
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encoded}`);
+    res.send(buffer);
+  }
+
+  @Post('projects/:projectId/budget/export-excel')
+  async exportProjectBudgetExcel(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Param('projectId', ParseUuidNotFoundPipe) projectId: string,
+    @Body() dto: ExportBudgetExcelRequest,
+  ): Promise<void> {
+    const { fileName, buffer } = await this.reportingService.exportProjectBudgetExcel(
       projectId,
       dto,
       extractActor(req),

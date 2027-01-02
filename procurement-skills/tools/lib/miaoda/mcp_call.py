@@ -38,6 +38,20 @@ ENV_SERVER_MAP = {
     "dev": "miaoda-procurement-dev",
     "local": "miaoda-procurement-dev",
 }
+ENV_PLUGIN_SERVER_CANDIDATES: dict[str, list[tuple[str, str]]] = {
+    "online": [("mp-prod", "online"), ("mp-prod", "mp-prod_online")],
+    "prod": [("mp-prod", "online"), ("mp-prod", "mp-prod_online")],
+    "dev": [("mp-dev", "dev"), ("mp-dev", "mp-dev_dev")],
+    "local": [("mp-dev", "dev"), ("mp-dev", "mp-dev_dev")],
+}
+GLOBAL_SERVER_ALIASES: dict[str, list[str]] = {
+    "miaoda-procurement": ["mp-prod_online", "miaoda-procurement"],
+    "mp-prod_online": ["mp-prod_online", "miaoda-procurement"],
+    "online": ["mp-prod_online", "miaoda-procurement"],
+    "miaoda-procurement-dev": ["mp-dev_dev", "miaoda-procurement-dev"],
+    "mp-dev_dev": ["mp-dev_dev", "miaoda-procurement-dev"],
+    "dev": ["mp-dev_dev", "miaoda-procurement-dev"],
+}
 INLINE_LIMIT_BYTES = 8 * 1024 * 1024  # 8 MiB raw -> ~10.7 MiB base64 JSON, safely below 15 MB Express limit
 MAX_CHUNKED_BYTES = 100 * 1024 * 1024
 
@@ -230,11 +244,168 @@ def _load_mcp_remote_oauth_token(url: str) -> str | None:
     return None
 
 
+def _resolve_manifest_path(raw_path: str, base_dir: Path) -> Path:
+    if raw_path.startswith("~/"):
+        return Path.home() / raw_path[2:]
+    p = Path(raw_path)
+    return p if p.is_absolute() else (base_dir / p)
+
+
+def _iter_plugin_dirs_from_manifest(
+    manifest_path: Path,
+    visited: set[Path] | None = None,
+) -> list[Path]:
+    """Parse `.agents/plugins.json` (`entries` + `inherits`, honoring `include_only`/`exclude`)."""
+    seen = visited if visited is not None else set()
+    resolved_manifest = manifest_path.resolve()
+    if resolved_manifest in seen or not resolved_manifest.is_file():
+        return []
+    seen.add(resolved_manifest)
+    try:
+        data = json.loads(resolved_manifest.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    if not isinstance(data, dict):
+        return []
+
+    anchor_dir = resolved_manifest.parent.parent  # directory containing `.agents/`
+    found: list[Path] = []
+
+    for inh in data.get("inherits") or []:
+        if not isinstance(inh, dict) or not isinstance(inh.get("path"), str):
+            continue
+        inh_path = _resolve_manifest_path(inh["path"], anchor_dir)
+        sub_dirs = _iter_plugin_dirs_from_manifest(inh_path, seen)
+        inc = inh.get("include_only")
+        exc = inh.get("exclude")
+        for d in sub_dirs:
+            if isinstance(inc, list) and inc and not any(
+                (d.name == pat if "/" not in pat else str(d).endswith(pat)) for pat in inc
+            ):
+                continue
+            if isinstance(exc, list) and any(
+                (d.name == pat if "/" not in pat else str(d).endswith(pat)) for pat in exc
+            ):
+                continue
+            found.append(d)
+
+    for entry in data.get("entries") or []:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            continue
+        root = _resolve_manifest_path(entry["path"], anchor_dir)
+        if not root.is_dir():
+            continue
+        inc = entry.get("include_only")
+        exc = entry.get("exclude")
+        for child in sorted(root.iterdir()):
+            if not child.is_dir():
+                continue
+            if isinstance(inc, list) and inc and child.name not in inc:
+                continue
+            if isinstance(exc, list) and any(
+                (child.name == pat if "/" not in pat else str(child).endswith(pat)) for pat in exc
+            ):
+                continue
+            if (child / "mcp_config.json").is_file():
+                found.append(child)
+
+    return found
+
+
+def _discover_plugin_mcp_servers(
+    cwd: Path | None = None,
+    repo_root: Path | None = None,
+) -> dict[tuple[str, str], dict[str, Any]]:
+    """Discover project-scoped plugin MCP servers from `.agents/plugins.json` and `.agents/plugins/*/mcp_config.json`."""
+    discovered: dict[tuple[str, str], dict[str, Any]] = {}
+    plugin_dirs: list[Path] = []
+
+    start_dir = (cwd or Path.cwd()).resolve()
+    for ancestor in (start_dir, *start_dir.parents):
+        agents_dir = ancestor / ".agents"
+        if not agents_dir.is_dir():
+            continue
+        plugins_dir = agents_dir / "plugins"
+        if plugins_dir.is_dir():
+            for child in sorted(plugins_dir.iterdir()):
+                if child.is_dir() and (child / "mcp_config.json").is_file():
+                    plugin_dirs.append(child)
+        manifest = agents_dir / "plugins.json"
+        if manifest.is_file():
+            plugin_dirs.extend(_iter_plugin_dirs_from_manifest(manifest))
+
+    # Fallback: discover directly from the Miaoda repo that hosts this script (zero hardcoded user paths)
+    effective_repo = repo_root or Path(__file__).resolve().parents[4]
+    repo_plugins_dir = effective_repo / ".agents" / "plugins"
+    if repo_plugins_dir.is_dir():
+        for child in sorted(repo_plugins_dir.iterdir()):
+            if child.is_dir() and (child / "mcp_config.json").is_file():
+                plugin_dirs.append(child)
+
+    seen_dirs: set[Path] = set()
+    for pdir in plugin_dirs:
+        rp = pdir.resolve()
+        if rp in seen_dirs:
+            continue
+        seen_dirs.add(rp)
+        plugin_name = pdir.name
+        plugin_json = pdir / "plugin.json"
+        if plugin_json.is_file():
+            try:
+                pmeta = json.loads(plugin_json.read_text(encoding="utf-8"))
+                if isinstance(pmeta, dict) and isinstance(pmeta.get("name"), str) and pmeta["name"].strip():
+                    plugin_name = pmeta["name"].strip()
+            except Exception:
+                pass
+        cfg_file = pdir / "mcp_config.json"
+        try:
+            cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for srv_key, srv_cfg in (cfg.get("mcpServers") or {}).items():
+            if not isinstance(srv_cfg, dict):
+                continue
+            discovered.setdefault((plugin_name, str(srv_key)), srv_cfg)
+            discovered.setdefault((plugin_name, f"{plugin_name}_{srv_key}"), srv_cfg)
+
+    return discovered
+
+
+def _lookup_plugin_server(
+    plugin_servers: dict[tuple[str, str], dict[str, Any]],
+    effective_server: str,
+    env_name: str | None,
+) -> dict[str, Any] | None:
+    candidates: list[tuple[str, str]] = []
+    if env_name and env_name in ENV_PLUGIN_SERVER_CANDIDATES:
+        candidates.extend(ENV_PLUGIN_SERVER_CANDIDATES[env_name])
+    elif effective_server in ("miaoda-procurement", "mp-prod_online", "online"):
+        candidates.extend(ENV_PLUGIN_SERVER_CANDIDATES["online"])
+    elif effective_server in ("miaoda-procurement-dev", "mp-dev_dev", "dev"):
+        candidates.extend(ENV_PLUGIN_SERVER_CANDIDATES["dev"])
+    if "_" in effective_server:
+        p_name, s_name = effective_server.split("_", 1)
+        candidates.append((p_name, s_name))
+        candidates.append((p_name, effective_server))
+
+    for key in candidates:
+        if key in plugin_servers:
+            return plugin_servers[key]
+    for (_, s_name), srv in plugin_servers.items():
+        if s_name == effective_server:
+            return srv
+    return None
+
+
 def resolve_mcp_target(
     server_name: str,
     mcp_url: str | None,
     env_name: str | None = None,
     bearer_token: str | None = None,
+    *,
+    cwd: Path | None = None,
+    global_config_path: Path | None = None,
+    repo_root: Path | None = None,
 ) -> tuple[str, dict[str, str]]:
     headers: dict[str, str] = {
         "Content-Type": "application/json",
@@ -243,10 +414,23 @@ def resolve_mcp_target(
     effective_server = ENV_SERVER_MAP.get(env_name, server_name) if env_name else server_name
 
     resolved_url = mcp_url
-    if not resolved_url and DEFAULT_CONFIG_PATH.exists():
-        cfg = json.loads(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"))
+    if not resolved_url:
+        # 1. Prefer project-scoped plugin MCP configs (`.agents/plugins.json`, `.agents/plugins/*`, or hosting repo)
+        plugin_servers = _discover_plugin_mcp_servers(cwd=cwd, repo_root=repo_root)
+        srv = _lookup_plugin_server(plugin_servers, effective_server, env_name)
+        if srv:
+            resolved_url, cfg_headers = _extract_server_target(srv)
+            headers.update(cfg_headers)
+
+    cfg_path = global_config_path or DEFAULT_CONFIG_PATH
+    if not resolved_url and cfg_path.exists():
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
         servers = cfg.get("mcpServers", {})
-        srv = servers.get(effective_server)
+        srv = None
+        for alias in GLOBAL_SERVER_ALIASES.get(effective_server, [effective_server]):
+            if alias in servers:
+                srv = servers[alias]
+                break
         # Fallback: when dev server alias is not yet configured separately and main entry is localhost
         if not srv and effective_server == "miaoda-procurement-dev":
             fallback = servers.get("miaoda-procurement") or {}
@@ -259,7 +443,8 @@ def resolve_mcp_target(
 
     if not resolved_url:
         raise RuntimeError(
-            f"MCP server '{effective_server}' not found in {DEFAULT_CONFIG_PATH}; pass --mcp-url explicitly"
+            f"MCP server '{effective_server}' not found in project plugins (.agents/plugins[.json]) "
+            f"or {cfg_path}; pass --mcp-url explicitly"
         )
 
     tok = bearer_token or os.environ.get("MIAODA_MCP_TOKEN")
@@ -419,6 +604,11 @@ def main() -> int:
     p_word.add_argument("--upload-request-id", default=None)
     p_word.add_argument("--notes", default=None)
     p_word.add_argument("--keep-pdf-dir", default=None, help="Optional directory to keep the converted paginated PDF")
+    p_word.add_argument(
+        "--reuse-pdf",
+        default=None,
+        help="Reuse an already-converted paginated PDF (e.g. from inspect_quote_doc.py --out-dir) to skip re-rendering",
+    )
 
     p_call = sub.add_parser("call-json", help="Call any MCP tool with JSON arguments loaded from a file")
     p_call.add_argument("--tool", required=True)
@@ -488,8 +678,6 @@ def main() -> int:
         return 0
 
     if args.cmd == "upload-word":
-        from ..files.source_files import render_word_preview_pdf
-
         fp = Path(args.file)
         if not fp.is_file():
             raise FileNotFoundError(fp)
@@ -498,8 +686,19 @@ def main() -> int:
         file_ext = fp.suffix.lstrip(".").lower() or None
         contains_price = True if args.supplier else (args.contains_price == "true")
 
-        def _do_upload(pdf_out_dir: Path) -> dict[str, Any]:
-            rendered = render_word_preview_pdf(fp, pdf_out_dir)
+        def _do_upload(pdf_out_dir: Path | None, reuse_pdf: Path | None) -> dict[str, Any]:
+            if reuse_pdf is not None:
+                if not reuse_pdf.is_file():
+                    raise FileNotFoundError(f"--reuse-pdf file not found: {reuse_pdf}")
+                rendered = {
+                    "pdfPath": str(reuse_pdf.resolve()),
+                    "pageCount": count_pdf_pages(reuse_pdf),
+                }
+            else:
+                from ..files.source_files import render_word_preview_pdf
+
+                assert pdf_out_dir is not None
+                rendered = render_word_preview_pdf(fp, pdf_out_dir)
             orig_args: dict[str, Any] = {
                 "kind": "original",
                 "projectId": args.project,
@@ -549,16 +748,19 @@ def main() -> int:
                 "documentId": doc_id,
                 "sourceSha256": digest,
                 "pageCount": int(rendered["pageCount"]),
-                "pdfPath": str(pdf_p) if args.keep_pdf_dir else None,
+                "pdfPath": str(pdf_p) if (args.keep_pdf_dir or reuse_pdf is not None) else None,
+                "reusedPdf": reuse_pdf is not None,
                 "original": orig_out,
                 "preview": prev_out,
             }
 
-        if args.keep_pdf_dir:
-            out = _do_upload(Path(args.keep_pdf_dir))
+        if args.reuse_pdf:
+            out = _do_upload(None, Path(args.reuse_pdf))
+        elif args.keep_pdf_dir:
+            out = _do_upload(Path(args.keep_pdf_dir), None)
         else:
             with tempfile.TemporaryDirectory(prefix="miaoda_word_pdf_") as tmpdir:
-                out = _do_upload(Path(tmpdir))
+                out = _do_upload(Path(tmpdir), None)
         print(json.dumps(out, ensure_ascii=False, indent=2))
         return 0
 

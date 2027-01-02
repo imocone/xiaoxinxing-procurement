@@ -505,3 +505,45 @@ export interface Award {
   actor:string; date:string; withdrawn:string|null; withdrawnBy:string|null; round:number; version:number;
   entries:Array<AwardEntry & {code:string;unit:string;amount:string;minorUnit:number;currency:string}>;
 }
+
+/** 项目设备内部参考估价占位（独立权限隔离，绝不混作供应商实报） */
+export interface ItemBudgetEstimateDto {
+  id: string;
+  projectId: string;
+  projectItemId: string;
+  estimateMinor: string;
+  currency: string;
+  minorUnit: number;
+  note: string | null;
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+export interface UpsertItemBudgetEstimateRequest {
+  /** 十进制金额原文（以 currency 为单位，如 "520000" 或 "520000.00"） */
+  estimateDecimal: string;
+  currency?: string;
+  minorUnit?: number;
+  note?: string | null;
+}
+
+export interface ExportBudgetExcelRequest {
+  title?: string;
+  comparisonCurrency?: string;
+  minorUnit?: number;
+  exchangeRates?: ExchangeRateEntry[];
+  /** 可选筛选后的设备范围（省略时导出项目全部活跃设备） */
+  customItemIds?: string[];
+  /** 可选分包范围 */
+  packageId?: string | null;
+  /** 可选指定列（省略时使用项目全部当前有效报价） */
+  columns?: ComparisonColumnInput[];
+  /** 是否剔除单行重大偏差/过期/旧清单报价 */
+  excludeSingleLineMajorDeviation?: boolean;
+  /** 预算参考列与总盘子是否优先采用已锁定价格 */
+  preferLocked?: boolean;
+  /** 未报价设备是否计入内部参考估价占位 */
+  includeEstimates?: boolean;
+  /** 金额展示单位：wan=万元，yuan=元 */
+  displayUnit?: 'wan' | 'yuan';
+}

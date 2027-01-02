@@ -1,5 +1,5 @@
 import type {AwardChange} from '@shared/api.interface';
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { extractActor } from '@server/common/utils/actor.util';
@@ -15,11 +15,13 @@ import type {
   CreateClarificationRequest,
   CreateReviewRecordRequest,
   EvaluateComparisonRequest,
+  ItemBudgetEstimateDto,
   PackageCompareTargetsResponse,
   ResolveClarificationRequest,
   ReviewRecordDto,
   SaveComparisonScenarioRequest,
   SendClarificationBatchRequest,
+  UpsertItemBudgetEstimateRequest,
 } from '@shared/api.interface';
 import { EvaluationService } from './evaluation.service';
 
@@ -163,5 +165,36 @@ export class EvaluationController {
     @Body() dto: SaveComparisonScenarioRequest,
   ) {
     return this.evaluationService.saveComparisonScenario(projectId, dto, extractActor(req));
+  }
+
+  @Get('projects/:projectId/budget-estimates')
+  async listBudgetEstimates(
+    @Req() req: Request,
+    @Param('projectId', ParseUuidNotFoundPipe) projectId: string,
+  ): Promise<{ items: ItemBudgetEstimateDto[] }> {
+    return {
+      items: await this.evaluationService.listBudgetEstimates(projectId, extractActor(req)),
+    };
+  }
+
+  @NeedLogin()
+  @Put('projects/:projectId/budget-estimates/:itemId')
+  async upsertBudgetEstimate(
+    @Req() req: Request,
+    @Param('projectId', ParseUuidNotFoundPipe) projectId: string,
+    @Param('itemId', ParseUuidNotFoundPipe) itemId: string,
+    @Body() dto: UpsertItemBudgetEstimateRequest,
+  ): Promise<ItemBudgetEstimateDto> {
+    return this.evaluationService.upsertBudgetEstimate(projectId, itemId, dto, extractActor(req));
+  }
+
+  @NeedLogin()
+  @Delete('projects/:projectId/budget-estimates/:itemId')
+  async deleteBudgetEstimate(
+    @Req() req: Request,
+    @Param('projectId', ParseUuidNotFoundPipe) projectId: string,
+    @Param('itemId', ParseUuidNotFoundPipe) itemId: string,
+  ): Promise<{ deleted: boolean }> {
+    return this.evaluationService.deleteBudgetEstimate(projectId, itemId, extractActor(req));
   }
 }

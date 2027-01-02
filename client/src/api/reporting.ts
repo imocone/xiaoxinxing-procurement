@@ -1,6 +1,7 @@
 import { axiosForBackend } from '@client/src/api/procurement-http';
 import {
   formatShanghaiDate,
+  type ExportBudgetExcelRequest,
   type ExportLiveComparisonExcelRequest,
   type ProjectOverviewResponse,
 } from '@shared/api.interface';
@@ -48,5 +49,19 @@ export const downloadLiveComparisonExcel = async (
     responseType: 'blob',
   });
   const baseName: string = (data.title?.trim() || '并排比价表').replace(/[^\w\u4e00-\u9fa5-]+/g, '_');
+  triggerBlobDownload(res.data, `${baseName}_${formatShanghaiDate()}.xlsx`);
+};
+
+export const downloadProjectBudgetExcel = async (
+  projectId: string,
+  data: ExportBudgetExcelRequest,
+): Promise<void> => {
+  const res = await axiosForBackend<Blob>({
+    url: `/api/reporting/projects/${projectId}/budget/export-excel`,
+    method: 'POST',
+    data,
+    responseType: 'blob',
+  });
+  const baseName: string = (data.title?.trim() || '项目设备预算总表').replace(/[^\w\u4e00-\u9fa5-]+/g, '_');
   triggerBlobDownload(res.data, `${baseName}_${formatShanghaiDate()}.xlsx`);
 };

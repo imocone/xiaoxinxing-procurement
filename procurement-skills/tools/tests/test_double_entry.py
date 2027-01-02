@@ -16,6 +16,7 @@ from lib.review.double_entry import (
     amount,
     amount_detail,
     build_original_register,
+    build_original_register_direct,
     finish,
     first,
     read,
@@ -220,6 +221,20 @@ class DoubleEntryTests(unittest.TestCase):
         reg = build_original_register(folder, pdf, "44444444-4444-4444-8444-444444444444")
         row_sum = sum(int(r["amountMinor"]) for r in reg["rows"] if r["mathRole"] == "add" and r["amountMinor"] is not None)
         self.assertEqual(int(reg["totalMinor"]), row_sum)
+
+    def test_direct_mode_auto_hashes_and_enforces_arithmetic(self):
+        cap = copy.deepcopy(self.data)
+        cap.pop("sha256", None)
+        reg = build_original_register_direct(cap, self.f, "55555555-5555-4555-8555-555555555555")
+        self.assertEqual(reg["sha256"], sha(self.f))
+        self.assertEqual(reg["totalMinor"], "100000000")
+        self.assertEqual(reg["coverTotalMinor"], "100000000")
+        self.assertEqual([r["mathRole"] for r in reg["rows"]], ["add", "included", "subtotal", "unpriced"])
+
+        bad = copy.deepcopy(cap)
+        bad["cover"] = "999"
+        with self.assertRaisesRegex(ValueError, "原件标明总额"):
+            build_original_register_direct(bad, self.f, "55555555-5555-4555-8555-555555555555")
 
 
 if __name__ == "__main__":

@@ -25,7 +25,7 @@
   gap: 6px;
 }
 
-.work-bar.work-bar-comparison:has(.cmp-bar-inline) > .work-bar-global-action {
+.work-bar.work-bar-comparison:has(:is(.cmp-bar-inline, .pan-tb-shell)) > .work-bar-global-action {
   display: none;
 }
 
@@ -77,8 +77,8 @@
   margin-inline: 1px;
 }
 
-.cmp-bar-inline button,
-.cmp-bar-full button {
+.cmp-bar-inline button:not(.pan-mode-btn, .cmp-zoom-stop, .cmp-zoom-step, .cmp-zoom-readout),
+.cmp-bar-full button:not(.pan-mode-btn, .cmp-zoom-stop, .cmp-zoom-step, .cmp-zoom-readout) {
   min-height: 30px;
   font-size: 12px;
   white-space: nowrap;
@@ -221,25 +221,29 @@
 .comparison-zoom .cmp-zoom-stop {
   height: 24px;
   min-height: 24px;
-  padding: 0 7px;
+  width: 42px;
+  padding: 0 6px;
   border-radius: 4px;
   font-size: 12px;
   font-weight: 500;
   color: var(--m-graphite);
-  border-right: 1px solid var(--m-border);
-  margin-right: 1px;
   transition: background-color 120ms ease, color 120ms ease;
 }
 
-.comparison-zoom .cmp-zoom-stop:hover:not(:disabled) {
-  background: var(--m-accent-bg);
-  color: var(--m-accent);
+.comparison-zoom .cmp-zoom-stop[aria-pressed='false']:hover:not(:disabled) {
+  background: var(--m-hover);
+  color: var(--m-ink);
 }
 
-.comparison-zoom .cmp-zoom-stop[aria-pressed='true'] {
+.comparison-zoom .cmp-zoom-stop[aria-pressed='true'],
+.comparison-zoom .cmp-zoom-stop[aria-pressed='true']:hover {
   background: var(--m-graphite-dark);
   color: var(--m-surface);
-  border-right-color: transparent;
+  font-weight: 600;
+}
+
+.comparison-zoom .cmp-zoom-stop:disabled {
+  opacity: 0.35;
 }
 
 .comparison-zoom .cmp-zoom-step {
@@ -260,16 +264,39 @@
 }
 
 .comparison-zoom .cmp-zoom-step:disabled {
-  opacity: 0.32;
+  opacity: 0.3;
+  cursor: default;
 }
 
 .comparison-zoom .cmp-zoom-slider-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
-  width: clamp(92px, 10cqi, 132px);
+  width: 68px;
   height: 24px;
   margin-inline: 2px;
+}
+
+.comparison-zoom .cmp-zoom-readout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 50px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 4px;
+  border-left: 1px solid var(--m-border);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--m-graphite-dark);
+  white-space: nowrap;
+}
+
+.comparison-zoom .cmp-zoom-readout:hover {
+  background: var(--m-hover);
+  color: var(--m-ink);
 }
 
 .comparison-zoom .cmp-zoom-ticks {
@@ -506,7 +533,7 @@
   }
 
   .cmp-scope-count,
-  .cmp-zoom-presets {
+  .comparison-zoom .cmp-zoom-presets {
     display: none;
   }
 
@@ -732,7 +759,278 @@ table.m-zoom-canvas td .tabular-nums > span:first-child {
   white-space: nowrap;
 }
 
-/* 全景紧凑价格矩阵 */
+/* 全景与细比唯一模式切换（两模式下均锚定在工具栏最左同一点，零位置跳动） */
+.pan-mode-seg {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--m-border);
+  border-radius: 6px;
+  background: var(--m-subheader);
+  flex-shrink: 0;
+}
+
+.pan-mode-btn {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--m-graphite);
+  white-space: nowrap;
+}
+
+.pan-mode-btn[aria-pressed='false']:hover:not(:disabled) {
+  color: var(--m-ink);
+}
+
+.pan-mode-btn[aria-pressed='true'],
+.pan-mode-btn[aria-pressed='true']:hover {
+  background: var(--m-graphite-dark);
+  color: var(--m-surface);
+  font-weight: 600;
+}
+
+.pan-mode-btn:disabled {
+  opacity: 0.4;
+}
+
+.pan-tb-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+
+.pan-tb-shell button:not(.pan-mode-btn, .cmp-zoom-stop, .cmp-zoom-step, .cmp-zoom-readout) {
+  min-height: 30px;
+  font-size: 12px;
+}
+
+.pan-tb-shell .pan-tb-gap-btn,
+.pan-tb-shell .pan-tb-active-chip,
+.pan-tb-shell .pan-tb-picked > button {
+  min-height: 22px;
+}
+
+.pan-tb-full {
+  padding: 5px 10px;
+  border: 1px solid var(--m-border);
+  border-radius: 8px;
+  background: var(--m-surface);
+}
+
+.pan-tb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  width: 100%;
+  min-width: 0;
+}
+
+.pan-tb-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pan-tb-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.pan-tb-center-desktop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  flex: 1;
+}
+
+.pan-tb-kpi-mobile {
+  display: none;
+}
+
+.pan-tb-kpi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.pan-tb-kpi-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.pan-tb-kpi-main strong {
+  font-size: 14px;
+}
+
+.pan-tb-gap-btn {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--m-danger);
+  padding: 0 2px;
+}
+
+.pan-tb-gap-btn:hover {
+  text-decoration: underline;
+}
+
+.pan-tb-rule-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--m-accent-bg);
+  color: var(--m-accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pan-tb-est-tag {
+  font-size: 12px;
+  color: var(--m-pending);
+}
+
+.pan-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--m-border);
+  border-radius: 6px;
+  background: var(--m-surface);
+  color: var(--m-body);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pan-tb-btn:hover {
+  background: var(--m-hover);
+  color: var(--m-ink);
+}
+
+.pan-tb-btn[aria-pressed='true'] {
+  border-color: var(--m-accent-border);
+  background: var(--m-accent-bg);
+  color: var(--m-accent);
+}
+
+.pan-tb-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 4px;
+  background: var(--m-accent-bg);
+  color: var(--m-accent);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pan-tb-active-chip:hover {
+  background: var(--m-selected);
+}
+
+.pan-tb-meta {
+  font-size: 12px;
+  color: var(--m-muted);
+  white-space: nowrap;
+}
+
+.pan-tb-picked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--m-selected);
+  color: var(--m-accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pan-tb-picked > button {
+  padding: 0 4px;
+  border-radius: 4px;
+  color: var(--m-ink);
+}
+
+.pan-tb-picked > button:hover {
+  background: var(--m-surface);
+}
+
+.pan-tb-export {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--m-graphite-dark);
+  color: var(--m-surface);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pan-tb-export:hover:not(:disabled) {
+  background: var(--m-body);
+}
+
+.pan-tb-tablet-only {
+  display: none;
+}
+
+/* 平板 / 窄屏（< 1260px）：1.5 层布局，给一体化缩放条留足单行余量 */
+@media (max-width: 1260px) {
+  .pan-tb-center-desktop {
+    display: none;
+  }
+
+  .pan-tb-kpi-mobile {
+    display: flex;
+    align-items: center;
+    padding-top: 4px;
+    margin-top: 4px;
+    border-top: 1px solid var(--m-border);
+  }
+
+  .pan-tb-kpi-mobile .pan-tb-kpi {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 759px) {
+  .comparison-zoom .cmp-zoom-slider-wrap {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .pan-tb-tablet-only {
+    display: inline-flex;
+  }
+}
+
+/* 全景无横线高密度财务表：全表仅工段边界留顶部 1px 结构线，工段内彻底零横线零竖线 */
 .cmp-panorama {
   position: relative;
   overflow: auto;
@@ -743,59 +1041,227 @@ table.m-zoom-canvas td .tabular-nums > span:first-child {
   padding-bottom: 44px;
 }
 
-.cmp-panorama table {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: 12px;
+.cmp-panorama-budget {
+  --pb-row-height: 21px;
+  --pb-category-height: 24px;
+  --pb-w-item: 196px;
+  --pb-w-cov: 52px;
+  --pb-w-min: 54px;
+  --pb-w-bud: 66px;
+  --pb-w-max: 54px;
+  --pb-w-vendor: 62px;
 }
 
-.cmp-panorama thead th {
+.cmp-panorama-budget[data-unit='yuan'] {
+  --pb-w-min: 86px;
+  --pb-w-bud: 94px;
+  --pb-w-max: 90px;
+  --pb-w-vendor: 92px;
+}
+
+.cmp-panorama-budget[data-summary-only='true'] {
+  --pb-w-cov: 72px;
+  --pb-w-min: 88px;
+  --pb-w-bud: 104px;
+  --pb-w-max: 88px;
+}
+
+.cmp-panorama-budget table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 11px; /* panorama-compact-11px */
+  line-height: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cmp-panorama-budget[data-summary-only='true'] table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.cmp-panorama-budget thead th {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--m-graphite-dark);
-  color: var(--m-surface);
+  background: var(--m-subheader);
+  color: var(--m-graphite);
   font-weight: 600;
-  border-bottom: 1px solid rgb(255 255 255 / 14%);
-  border-left: 1px solid rgb(255 255 255 / 14%);
-  text-align: left;
-  padding: 7px 10px;
-  white-space: nowrap;
-}
-
-.cmp-panorama thead th:first-child {
-  position: sticky;
-  left: 0;
-  z-index: 20;
+  border-top: 2px solid var(--m-graphite-dark);
+  border-bottom: 1px solid var(--m-graphite);
   border-left: 0;
-  min-width: 152px;
-  max-width: 210px;
-}
-
-.cmp-panorama tbody td {
-  border-bottom: 1px solid var(--m-border);
-  border-left: 1px solid var(--m-border);
-  padding: 0;
+  border-right: 0;
+  text-align: left;
+  padding: 5px 4px;
+  line-height: 1.25;
+  white-space: nowrap;
   vertical-align: middle;
 }
 
-.cmp-panorama tbody td:first-child {
+.cmp-panorama-budget thead th:first-child {
   position: sticky;
   left: 0;
-  z-index: 4;
-  border-left: 0;
+  z-index: 20;
+  padding-left: 10px;
+}
+
+.cmp-panorama-budget thead th.pb-col-cov,
+.cmp-panorama-budget thead th.pb-col-min,
+.cmp-panorama-budget thead th.pb-col-bud,
+.cmp-panorama-budget thead th.pb-col-max,
+.cmp-panorama-budget thead th.pb-col-vendor {
+  text-align: right;
+}
+
+.cmp-panorama-budget[data-summary-only='true'] thead th.pb-col-max,
+.cmp-panorama-budget[data-summary-only='true'] tbody td.pb-col-max .cmp-panorama-stat-cell,
+.cmp-panorama-budget[data-summary-only='true'] tfoot td.pb-col-max .cmp-panorama-stat-cell {
+  padding-right: 14px;
+}
+
+.pb-vendor-head-btn {
+  display: block;
+  width: 100%;
+  text-align: right;
+  color: var(--m-ink);
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pb-vendor-head-btn:hover {
+  color: var(--m-accent);
+}
+
+.pb-vendor-head-name {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 工段内普通行与机组行彻底零横线、零竖线 */
+.cmp-panorama-budget tbody td {
+  border: 0;
+  padding: 0;
+  vertical-align: middle;
   background: var(--m-surface);
-  padding: 5px 8px;
-  box-shadow: 2px 0 6px -3px rgb(0 0 0 / 8%);
+}
+
+.cmp-panorama-budget tbody td.pb-col-item {
+  padding: 0 4px 0 10px;
+}
+
+.cmp-panorama-budget tbody tr.pb-cat-row td {
+  height: var(--pb-category-height);
+  border-top: 1px solid var(--m-rule);
+  border-bottom: 0;
+  background: var(--m-subheader);
+  padding: 0 4px;
+}
+
+.cmp-panorama-budget tbody tr.pb-cat-row[data-first-cat='true'] td {
+  border-top: 0;
+}
+
+.cmp-panorama-budget tbody tr.pb-cat-row td.pb-col-item {
+  padding-left: 10px;
+}
+
+.cmp-panorama-budget tbody tr.pb-cat-row td.pb-col-min,
+.cmp-panorama-budget tbody tr.pb-cat-row td.pb-col-bud,
+.cmp-panorama-budget tbody tr.pb-cat-row td.pb-col-max {
+  padding: 0;
+}
+
+.cmp-panorama-budget tbody tr.pb-ag-row td {
+  height: var(--pb-row-height);
+  border: 0;
+  background: var(--m-surface);
+}
+
+.cmp-panorama-budget tbody tr.pb-ag-row td.pb-col-cov {
+  padding: 0 4px;
+}
+
+/* 整行悬停与整行选中，替代横线防横向串行 */
+.cmp-panorama-budget tbody :is(tr.cmp-panorama-row, tr.pb-ag-row):is(:hover, :focus-within) > td {
+  background: var(--m-subheader);
+}
+
+.cmp-panorama-budget tbody tr.cmp-panorama-row[data-picked='true'] > td {
+  background: var(--m-selected);
+}
+
+.pb-item-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: var(--pb-row-height);
+  text-align: left;
+  min-width: 0;
+}
+
+.pb-item-code {
+  min-width: 30px;
+  max-width: 52px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cmp-panorama-cov-btn {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: var(--pb-row-height);
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.cmp-panorama-cov-btn:hover {
+  color: var(--m-ink);
+}
+
+.cmp-panorama-stat-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+  height: var(--pb-row-height);
+  padding: 0 4px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cmp-panorama-stat-btn:hover {
+  color: var(--m-accent);
+}
+
+.pb-add-est {
+  color: var(--m-hint);
+  font-weight: 400;
+}
+
+.cmp-panorama-row:hover .pb-add-est,
+.cmp-panorama-stat-btn:hover .pb-add-est {
+  color: var(--m-accent);
+  font-weight: 600;
 }
 
 .cmp-panorama-cell {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 3px;
   width: 100%;
-  min-height: 30px;
-  padding: 4px 8px;
+  height: var(--pb-row-height);
+  padding: 0 4px;
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -803,32 +1269,287 @@ table.m-zoom-canvas td .tabular-nums > span:first-child {
 }
 
 .cmp-panorama-cell:hover {
-  background: var(--m-hover);
   color: var(--m-ink);
 }
 
+/* 最低价只用柔鼠尾草绿加粗纯字，去绿底块、零对齐偏移 */
 .cmp-panorama-cell[data-lowest='true'] {
-  background: var(--m-positive-bg);
   color: var(--m-positive);
   font-weight: 600;
 }
 
-.cmp-panorama-cell[data-missing='true'] {
+.cmp-panorama-cell[data-excluded='true'] {
   color: var(--m-hint);
-  justify-content: center;
+  text-decoration: line-through;
 }
 
-.cmp-panorama-cell[data-zero-row='true'] {
-  background: var(--m-danger-bg);
-  color: var(--m-danger);
+/* 极简 5px 语义小圆点 */
+.pb-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
-.cmp-panorama-row[data-coverage='0'] > td:first-child {
-  border-left: 3px solid var(--m-danger);
+.pb-dot-danger {
+  background: var(--m-danger);
 }
 
-.cmp-panorama-row[data-coverage='1'] > td:first-child {
-  border-left: 3px solid var(--m-pending);
+.pb-dot-pending {
+  background: var(--m-pending);
+}
+
+.pb-dot-accent {
+  background: var(--m-accent);
+}
+
+/* 精确列宽锁死（1440px 桌面：464 + 14*66 = 1388 <= 1398px，全屏同现 14 家厂） */
+.cmp-panorama-budget .pb-col-item {
+  width: var(--pb-w-item);
+  min-width: var(--pb-w-item);
+  max-width: var(--pb-w-item);
+}
+
+.cmp-panorama-budget[data-summary-only='true'] .pb-col-item {
+  width: auto;
+  min-width: 220px;
+  max-width: none;
+}
+
+.cmp-panorama-budget .pb-col-cov {
+  width: var(--pb-w-cov);
+  min-width: var(--pb-w-cov);
+  white-space: nowrap;
+}
+
+.cmp-panorama-budget .pb-col-min {
+  width: var(--pb-w-min);
+  min-width: var(--pb-w-min);
+}
+
+.cmp-panorama-budget .pb-col-bud {
+  width: var(--pb-w-bud);
+  min-width: var(--pb-w-bud);
+}
+
+.cmp-panorama-budget .pb-col-max {
+  width: var(--pb-w-max);
+  min-width: var(--pb-w-max);
+}
+
+.cmp-panorama-budget .pb-col-vendor {
+  width: var(--pb-w-vendor);
+  min-width: var(--pb-w-vendor);
+  max-width: var(--pb-w-vendor);
+}
+
+/* 桌面宽屏左冻结 5 列（设备 + 状态 + 最低/预算/最高），仅汇总区右缘留极轻边界 */
+@media (min-width: 1024px) {
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-item,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-item,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-item {
+    position: sticky;
+    left: 0;
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-cov,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-cov,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-cov {
+    position: sticky;
+    left: var(--pb-w-item);
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-min,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-min,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-min {
+    position: sticky;
+    left: calc(var(--pb-w-item) + var(--pb-w-cov));
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-bud,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-bud,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-bud {
+    position: sticky;
+    left: calc(var(--pb-w-item) + var(--pb-w-cov) + var(--pb-w-min));
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-max,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-max,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-max {
+    position: sticky;
+    left: calc(var(--pb-w-item) + var(--pb-w-cov) + var(--pb-w-min) + var(--pb-w-bud));
+    border-right: 1px solid var(--m-border);
+  }
+
+  /* 精确统一第 5 列（最高）表头与表体/表尾内部右内边距为 10px，消除 4px 对齐偏移 */
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-max,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-max .cmp-panorama-stat-cell,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-max .cmp-panorama-stat-cell {
+    padding-right: 10px;
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-max,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-max {
+    padding-right: 0;
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'][data-can-price='false'] thead th.pb-col-cov,
+  .cmp-panorama-budget[data-summary-only='false'][data-can-price='false'] tbody td.pb-col-cov {
+    padding-right: 8px;
+    border-right: 1px solid var(--m-border);
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-item,
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-cov,
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-min,
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-bud,
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-max {
+    z-index: 20;
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-item,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-cov,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-min,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-bud,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-max,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-item,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-cov,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-min,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-bud,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-max {
+    z-index: 4;
+  }
+}
+
+/* 窄屏（< 1024px）展开各厂列保持 62px 高密度紧凑列宽（仅触控端放宽），冻结设备 + 状态两列方便横扫 */
+@media (max-width: 1023px) {
+  .cmp-panorama-budget[data-summary-only='true'] {
+    --pb-w-cov: 64px;
+    --pb-w-min: 74px;
+    --pb-w-bud: 86px;
+    --pb-w-max: 76px;
+  }
+
+  .cmp-panorama-budget[data-summary-only='true'] .pb-col-item {
+    min-width: 0;
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] {
+    --pb-w-item: 184px;
+    --pb-w-cov: 52px;
+    --pb-w-min: 54px;
+    --pb-w-bud: 66px;
+    --pb-w-max: 58px;
+    --pb-w-vendor: 62px;
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-max,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-max,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-max {
+    border-right: 1px solid var(--m-border);
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-max,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-max .cmp-panorama-stat-cell,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-max .cmp-panorama-stat-cell {
+    padding-right: 10px;
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-max,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-max {
+    padding-right: 0;
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-item,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-item,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-item {
+    position: sticky;
+    left: 0;
+    z-index: 4;
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-cov,
+  .cmp-panorama-budget[data-summary-only='false'] tbody td.pb-col-cov,
+  .cmp-panorama-budget[data-summary-only='false'] tfoot td.pb-col-cov {
+    position: sticky;
+    left: var(--pb-w-item);
+    z-index: 4;
+    border-right: 1px solid var(--m-border);
+  }
+
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-item,
+  .cmp-panorama-budget[data-summary-only='false'] thead th.pb-col-cov {
+    z-index: 20;
+  }
+}
+
+/* 轻盈表尾：一行浅灰合计 + 两行白底对账（屏幕零重线、打印保留财务双底线） */
+.cmp-panorama-budget tfoot.pb-tfoot td {
+  border: 0;
+  background: var(--m-surface);
+  padding: 0;
+  vertical-align: middle;
+}
+
+.cmp-panorama-budget tfoot.pb-tfoot td.pb-col-item {
+  padding: 0 5px 0 10px;
+  white-space: nowrap;
+}
+
+.cmp-panorama-budget tfoot.pb-tfoot td.pb-col-cov {
+  padding: 0 4px;
+}
+
+.cmp-panorama-budget tfoot.pb-tfoot tr.pb-foot-total td {
+  height: 26px;
+  border-top: 1px solid var(--m-rule);
+  background: var(--m-subheader);
+}
+
+.cmp-panorama-budget tfoot.pb-tfoot tr.pb-foot-tail td,
+.cmp-panorama-budget tfoot.pb-tfoot tr.pb-foot-cover td {
+  height: var(--pb-row-height);
+  background: var(--m-surface);
+}
+
+.cmp-panorama-budget tfoot.pb-tfoot tr.pb-foot-detail td {
+  border-top: 1px solid var(--m-border);
+  border-bottom: 1px solid var(--m-border);
+}
+
+@media (pointer: coarse) {
+  .cmp-panorama-budget {
+    --pb-row-height: 40px;
+    --pb-category-height: 40px;
+    --pb-w-vendor: 76px;
+  }
+
+  .cmp-panorama-budget table {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .pan-mode-seg {
+    height: auto;
+  }
+
+  .pan-mode-btn,
+  .pan-tb-btn,
+  .pan-tb-export {
+    min-height: 40px;
+    height: auto;
+  }
+}
+
+@media print {
+  .cmp-panorama-budget tfoot.pb-tfoot tr.pb-foot-total td {
+    border-top: 2px solid var(--m-graphite-dark);
+  }
+
+  .cmp-panorama-budget tfoot.pb-tfoot tr.pb-foot-cover td {
+    border-bottom: 3px double var(--m-graphite-dark);
+  }
 }
 
 @media print {

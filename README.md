@@ -15,7 +15,7 @@ Instead of treating complex plant equipment sourcing as a simple price spreadshe
 - **Native App MCP (32 Tools — 13 Read / 19 Write)**: Gives AI agents safe, audited, optimistic-locked, preview-before-commit access to routine data ingestion and clarification workflows — while **strictly excluding comparison ranking and final award tools**, keeping final business decisions 100% human-owned.
 - **4 Orthogonal Local Business Skills (`procurement-skills/`)**: Standalone Python & Markdown toolkit for standardizing arbitrary design-institute spreadsheets, inspecting hidden Excel array formulas (`SUMIFS`) and scanned PDFs, double-entry arithmetic verification, 4-way cross-audit (standard list × original list × quote × technical agreement), and pure-grayscale formal letter generation (DOCX/PDF).
 
-> **Runtime Note**: The fullstack web app targets the Feishu Miaoda fullstack platform (`@lark-apaas/*` runtime + managed PostgreSQL). The shared BigInt comparison engine (`shared/`), 66 PostgreSQL RLS & PL/pgSQL atomic migrations (`database/migrations/`), native MCP architecture (`server/mcp/`), and the standalone `procurement-skills/` Python toolkit + sanitized demo dataset (`examples/demo-project/`) can be studied, tested, or reused independently.
+> **Runtime Note**: The fullstack web app targets the Feishu Miaoda fullstack platform (`@lark-apaas/*` runtime + managed PostgreSQL). The shared BigInt comparison & panorama budget engines (`shared/`), 68 PostgreSQL RLS & PL/pgSQL atomic migrations (`database/migrations/`), native MCP architecture (`server/mcp/`), and the standalone `procurement-skills/` Python toolkit + sanitized demo dataset (`examples/demo-project/`) can be studied, tested, or reused independently.
 
 </details>
 
@@ -55,10 +55,13 @@ Instead of treating complex plant equipment sourcing as a simple price spreadshe
 ### 4. 精工报价版本对比：一键切换「设备 / 条款 / 文件」三视图与行内三列对照表
 ![精工报价版本对比](docs/screenshots/06-version-diff.png)
 
-### 5. 唯一主比价表：多厂并排同台比价、原件跳页直达与缺协议/偏差风险标签醒目呈现
+### 5. 唯一主比价表：一键「找同报」并排细比 + 一体化滑块自由缩放
 ![唯一主比价表](docs/screenshots/04-comparison-matrix.png)
 
-### 6. 精简四身份人员权限：管理员 / 操作员 / 仅查看（可看价） / 仅查看（不看价）
+### 6. 全景预算大盘：同一缩放滑块拉到最左，一屏看清全厂最低 / 中位 / 最高总预算与未报缺口
+![全景预算大盘](docs/screenshots/07-panorama-budget.png)
+
+### 7. 精简四身份人员权限：管理员 / 操作员 / 仅查看（可看价） / 仅查看（不看价）
 ![四身份权限管理](docs/screenshots/05-permissions.png)
 
 ---
@@ -111,19 +114,19 @@ flowchart LR
 
 | 维度 | 设计与实现 |
 | --- | --- |
-| **算账精度与比价口径** | 跨端唯一算账引擎 [shared/comparison-engine.ts](shared/comparison-engine.ts)（`v2.5`）+ [shared/money.ts](shared/money.ts) BigInt 半舍五入，零 JS 浮点误差；前端实时比价与 Excel 导出 100% 同源；严格保留厂家原单总额，不擅拆合报、不把选配/清单外多报项混算。 |
+| **算账精度与比价/全景双视图** | 跨端唯一算账引擎 [shared/comparison-engine.ts](shared/comparison-engine.ts)（`v2.5`）+ [shared/budget-summary.ts](shared/budget-summary.ts) + [shared/money.ts](shared/money.ts) BigInt 半舍五入，零 JS 浮点误差；同一条缩放滑块无缝切换「1～5 列并排细比」与「无框线高密度全景预算大盘」（支持未报项内部预估价占位、单行重大偏差剔除口径、双工作表预算 Excel 同源导出）；严格保留厂家原单总额，不擅拆合报、不把选配/清单外多报项混算。 |
 | **三级成套机组建模** | 统一 `机组 (group) → 主项 (main) & 组内共用配套 (accessory) → 单机专属子项` 结构，支持主机已含子项（`included_in_line`）防双算、整组打包与分项拆报同台可比，Excel 隐藏工作表「系统导入契约 v1」无损直导。 |
 | **过程与版本可追溯** | 区分「外部版本 `v1 / v2 / v3`（首报 / 澄清改报 / 厂家主动补件）」与「补技术协议不升版 / 内部录入更正」，保留直接前版链与发函冻结范围快照；左栏供应商主卡两行分工（第一行厂名+当前询价状态短标+金额，第二行待办数+轮次/版本）一眼看清卡在谁手里；支持「本版变化」三类精工对照（设备/条款/文件）与 ≥3 版历史基准切换（如 `v3` 对比 `v1` 首报），每条参数与偏差一键跳回原件 PDF 页码。 |
-| **数据库一致性与性能** | PostgreSQL 17.5 + 31 张窄表全表逐动作 RLS + 66 份 SQL 迁移；跨表写命令与整表导入收口至 `v2_cmd_*` PL/pgSQL 原子函数（乐观锁 + 幂等回执），核心页读模型收口至单次 `v2_qry_*` 聚合查询，搭配 TanStack Query 预热实现切厂 0ms 响应。 |
+| **数据库一致性与性能** | PostgreSQL 17.5 + 32 张窄表全表逐动作 RLS + 68 份 SQL 迁移（含 `0067` 全景预算预估价与 `0068` 结构化待办编辑）；跨表写命令与整表导入收口至 `v2_cmd_*` PL/pgSQL 原子函数（乐观锁 + 幂等回执），核心页读模型收口至单次 `v2_qry_*` 聚合查询，搭配 TanStack Query 预热实现切厂 0ms 响应。 |
 | **精简四身份与无价脱敏** | `管理员 / 操作员 / 仅查看（可看价）/ 仅查看（不看价）` 四档权限；所有挂供应商名下的文件（报价单、技术协议、图纸、企业证照、单厂来往函件）统一按看价权隔离，无价视角下保留我方项目设备清单、技术参数与横向技术对比，数据库 RLS 与读模型双层彻底剥离一切价格、排名与商务条款快照。 |
-| **原生 MCP + 专业 Skill** | 32 个受控 MCP 工具（13 读 + 19 写，强制“零写预演 → 原样展示确认 → 提交 → 回执核验”），叠加 4 套本地 Python 专业技能（`inspect_quote_doc.py` 暴露隐藏 `ArrayFormula`/`SUMIFS` 与 `<55` 字扫描页、`double_entry.py` 双读核账、纯苹方 M 样式公文生成）。 |
+| **原生 MCP + ERP 极简审标 Skill** | 32 个受控 MCP 工具（13 读 + 19 写，强制“零写预演 → 原样展示确认 → 提交 → 回执核验”），叠加 4 套本地 Python 专业技能（`inspect_quote_doc.py` 暴露隐藏 `ArrayFormula`/`SUMIFS` 与 `<55` 字扫描页、`double_entry.py` 双读核账、ERP 式极简审标——将“写明的报价条件”与“漏写/前后矛盾/硬伤真问题”彻底切开，杜绝无效噪声待办、纯苹方 M 样式公文生成）。 |
 
 ---
 
 ## 项目规模与目录结构
 
 - **技术栈**：NestJS 10 · Drizzle ORM · PostgreSQL 17.5 · React 19 · Vite 8 · Tailwind CSS v4 · shadcn/ui · ExcelJS · Python 3.11（openpyxl / python-docx / PyMuPDF）
-- **自动化验证**：341 项 TypeScript 领域/接口/权限单测 + 50 项 Python 技能与解析器单测（独立离线通过 49 项 + `npm install` 后开启跨语言 TS 解析器联调共 50 项）+ oxlint / tsc / stylelint 零报错
+- **自动化验证**：354 项 TypeScript 领域/接口/权限/全景预算单测 + 55 项 Python 技能与解析器单测（独立离线通过 54 项 + `npm install` 后开启跨语言 TS 解析器联调共 55 项）+ oxlint / tsc / stylelint 零报错
 
 ```text
 xiaoxinxing-procurement/
@@ -140,11 +143,11 @@ xiaoxinxing-procurement/
 ├── client/                    # React 19 + Vite 8 + Tailwind v4 前端工作台
 ├── server/                    # NestJS 10 后端业务模块 + 32 工具原生 App MCP (server/mcp/)
 ├── shared/                    # 前后端共享领域引擎（v2.5 比价引擎、BigInt 金额、版本差异、清单变更）
-├── database/migrations/       # 66 份 PostgreSQL DDL、RLS 策略与 PL/pgSQL 原子函数迁移
+├── database/migrations/       # 68 份 PostgreSQL DDL、RLS 策略与 PL/pgSQL 原子函数迁移
 ├── procurement-skills/        # 4 套独立正交业务 Skill + 分层行业知识库 + Python 工具包与单测
 ├── examples/demo-project/     # 完整脱敏示范项目：74 项设备（含 4 组成套机组共 78 行）标准清单、询价/澄清函范本、6 厂模拟报价与一键灌库脚本
 ├── scripts/                   # 开发构建脚本与管理员本地 CLI 运维工具箱（admin-ops.mjs）
-└── tests/                     # 341 项 TypeScript 单元测试与真实库 E2E 回归套件
+└── tests/                     # 354 项 TypeScript 单元测试与真实库 E2E 回归套件
 ```
 
 ---
@@ -179,7 +182,7 @@ ls -la examples/demo-project/02_询价与澄清函范本/
    cp .spark/meta.example.json .spark/meta.json
    # 将 .spark/meta.json 中的 app_your_miaoda_app_id 替换为你自己的飞书妙搭 app_id
    ```
-3. 安装依赖并按顺序应用 `database/migrations/` 下的 66 份 SQL 迁移至开发库（迁移 SQL 中的 schema 占位符 `workspace_your_app_schema` 请先全局替换为你自己妙搭应用数据库的实际 schema 名称，详细步骤见 [使用说明](docs/USER_GUIDE.md)）。
+3. 安装依赖并按顺序应用 `database/migrations/` 下的 68 份 SQL 迁移至开发库（迁移 SQL 中的 schema 占位符 `workspace_your_app_schema` 请先全局替换为你自己妙搭应用数据库的实际 schema 名称，详细步骤见 [使用说明](docs/USER_GUIDE.md)）。
 4. 启动本地开发服务（默认连接你自己的开发库 `dev`）：
    ```bash
    npm install

@@ -11,10 +11,13 @@ import {
   parseOptionalTrimmedString,
 } from '@server/domain';
 import {
+  computeProjectBudgetSummary,
   deriveInquiryState,
   formatShanghaiDate,
   isInvitationStatus,
+  type ExportBudgetExcelRequest,
   type ExportLiveComparisonExcelRequest,
+  type Follow,
   type InvitationProgressRow,
   type PackageScheduleRow,
   type ProjectOverviewResponse,
@@ -25,6 +28,11 @@ import {
   type RawResolvedAccess,
 } from '@server/modules/documents-auth/access-guard.service';
 import { EvaluationService } from '@server/modules/evaluation/evaluation.service';
+import { SourcingService } from '@server/modules/sourcing/sourcing.service';
+import {
+  renderProjectBudgetWorkbook,
+  type BudgetSupplierContactInfo,
+} from './budget-excel-export.util';
 import { renderComparisonWorkbook } from './excel-export.util';
 
 interface LightVersionHead {
@@ -52,6 +60,7 @@ export class ReportingService {
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly accessGuard: AccessGuardService,
     private readonly evaluationService: EvaluationService,
+    private readonly sourcingService: SourcingService,
   ) {}
 
   /** 防假进度项目总控表（单次 PG 聚合读模型：34 SQL → 1 SQL，零冗余报价行加载） */
@@ -549,6 +558,146 @@ export class ReportingService {
     const safeName: string = title.replace(/[^\w\u4e00-\u9fa5-]+/g, '_');
     return {
       fileName: `${safeName}_${formatShanghaiDate()}.xlsx`,
+      buffer,
+    };
+  }
+
+  /** 导出项目全景设备预算总表 Excel（Sheet 1 详细矩阵带公式与催办表 + Sheet 2 报集团机组简表，与网页 100% 同口径） */
+  async exportProjectBudgetExcel(
+    projectId: string,
+    dto: ExportBudgetExcelRequest,
+    actor: RequestActor,
+  ): Promise<{ fileName: string; buffer: Buffer }> {
+    await this.accessGuard.assertProjectAccess(projectId, actor, { requirePrice: true });
+
+    const displayUnit: 'wan' | 'yuan' = dto.displayUnit === 'yuan' ? 'yuan' : 'wan';
+    const excludeSingleLineMajorDeviation = dto.excludeSingleLineMajorDeviation === true;
+    const preferLocked = dto.preferLocked !== false;
+    const includeEstimates = dto.includeEstimates !== false;
+    const scopeMode = dto.packageId ? 'single_package' : 'custom_items';
+    const titleInput = unwrapValidation(parseOptionalTrimmedString(dto.title, '导出标题'));
+
+    // 严控连接池并发 <= 3：分两批拉齐全部权威事实
+    const [evaluation, awards, followRaw] = await Promise.all([
+      this.evaluationService.evaluateComparison(
+        projectId,
+        {
+          scopeMode,
+          packageId: dto.packageId ?? undefined,
+          customItemIds: dto.packageId ? undefined : dto.customItemIds,
+          columns: dto.columns ?? [],
+          selectedLines: [],
+          comparisonCurrency: dto.comparisonCurrency ?? 'CNY',
+          minorUnit: dto.minorUnit ?? 2,
+          exchangeRates: dto.exchangeRates ?? [],
+        },
+        actor,
+      ),
+      this.evaluationService.awards(projectId, actor),
+      this.sourcingService.follow(actor, projectId),
+    ]);
+
+    const [estimates, metaRows] = await Promise.all([
+      this.evaluationService.listBudgetEstimates(projectId, actor),
+      this.db.execute(sql`
+        SELECT
+          p.code AS project_code,
+          p.name AS project_name,
+          COALESCE((
+            SELECT jsonb_agg(jsonb_build_object(
+              'id', s.id,
+              'name', COALESCE(NULLIF(s.short_name, ''), s.name),
+              'contacts', s.contacts_json,
+              'capabilities', s.capabilities_json
+            ))
+            FROM (
+              SELECT DISTINCT supplier_id FROM rfq_invitations WHERE project_id = ${projectId}::uuid
+            ) inv_s
+            JOIN suppliers s ON s.id = inv_s.supplier_id
+          ), '[]'::jsonb) AS suppliers_json
+        FROM projects p
+        WHERE p.id = ${projectId}::uuid
+        LIMIT 1
+      `),
+    ]);
+
+    const meta = (
+      metaRows as unknown as Array<{
+        project_code: string;
+        project_name: string;
+        suppliers_json: unknown;
+      }>
+    )[0];
+    if (!meta) throw new NotFoundException('项目不存在');
+
+    const supplierContacts = new Map<string, BudgetSupplierContactInfo>();
+    const rawSupList = Array.isArray(meta.suppliers_json)
+      ? (meta.suppliers_json as Array<Record<string, unknown>>)
+      : [];
+    for (const sr of rawSupList) {
+      const sid = String(sr.id ?? '');
+      if (!sid) continue;
+      const contactsRaw = Array.isArray(sr.contacts)
+        ? (sr.contacts as Array<Record<string, unknown>>)
+        : [];
+      const contactParts: string[] = [];
+      for (const ct of contactsRaw) {
+        const cname = ct.name ? String(ct.name).trim() : '';
+        const phone = ct.phone ? String(ct.phone).trim() : '';
+        const role = ct.role ? String(ct.role).trim() : '';
+        const piece = [cname, role ? `(${role})` : '', phone].filter(Boolean).join(' ');
+        if (piece) contactParts.push(piece);
+      }
+      const capsRaw = Array.isArray(sr.capabilities)
+        ? (sr.capabilities as unknown[]).map((x) => String(x ?? '').trim()).filter(Boolean)
+        : [];
+      supplierContacts.set(sid, {
+        supplierId: sid,
+        name: String(sr.name ?? ''),
+        capabilities: capsRaw,
+        contactText: contactParts.join(' / ') || '—',
+      });
+    }
+
+    const followItems: Follow[] = Array.isArray(followRaw) ? (followRaw as Follow[]) : [];
+    const selectedSupplierIds =
+      dto.columns && dto.columns.length > 0
+        ? new Set(evaluation.columns.map((c) => c.supplierId))
+        : undefined;
+
+    const summary = computeProjectBudgetSummary({
+      evaluation,
+      awards,
+      followItems,
+      estimates,
+      exchangeRates: dto.exchangeRates ?? [],
+      options: {
+        excludeSingleLineMajorDeviation,
+        preferLocked,
+        includeEstimates,
+        selectedSupplierIds,
+      },
+    });
+
+    const buffer = await renderProjectBudgetWorkbook({
+      projectCode: meta.project_code,
+      projectName: meta.project_name,
+      title: titleInput ?? undefined,
+      displayUnit,
+      excludeSingleLineMajorDeviation,
+      preferLocked,
+      includeEstimates,
+      evaluation,
+      summary,
+      supplierContacts,
+    });
+
+    const baseName = (titleInput || `${meta.project_name}_设备预算总表`).replace(
+      /[^\w\u4e00-\u9fa5-]+/g,
+      '_',
+    );
+    return {
+      fileName: `${baseName}_${formatShanghaiDate()}.xlsx`,
       buffer,
     };
   }

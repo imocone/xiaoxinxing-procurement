@@ -407,10 +407,19 @@ const ReviewTaskSummaryOutput = z.object({
   allowedActions: z.array(z.string()).describe('当前状态下可直接调用的合法操作指引，避免 AI 盲猜工具'),
   fieldId: z.string().nullable().describe('若待办挂钩到具体参数摘录行，返回对应 fieldId，否则为 null'),
   title: z.string().nullable(),
+  requirement: z.string().nullable().describe('应该是什么样（正确要求/基准短句）'),
+  response: z.string().nullable().describe('厂家原件实际原文/事实与页码简述'),
+  impact: z.string().nullable().describe('影响说明（可选，无时为 null）'),
   guidance: z.string().nullable().describe('面向内部操作者的建议处置动作，否则为 null'),
   question: z.string(),
   device: z.string(),
+  lineIds: z.array(z.string()).describe('关联报价行 UUID 列表（用于跨设备合并编辑）'),
   itemCodes: z.array(z.string()),
+  pins: z.array(z.object({
+    documentId: z.string(),
+    page: z.number().int(),
+    clause: z.string().optional(),
+  })).describe('原件页码出处列表'),
   outboundSummary: z.string().nullable(),
   supplierReplySummary: z.string().nullable(),
   resolutionNote: z.string().nullable(),
@@ -517,15 +526,35 @@ export async function handleReviewTasks(
             allowedActions,
             fieldId: t.context?.fieldId ?? null,
             title: t.context?.title ?? null,
+            requirement: t.context?.requirement ?? null,
+            response: t.context?.response ?? null,
+            impact: t.context?.impact ?? null,
             guidance: t.context?.guidance ?? null,
             question: t.question,
             device: t.device ?? '',
+            lineIds: Array.from(
+              new Set([
+                ...(t.context?.lineId ? [t.context.lineId] : []),
+                ...(Array.isArray(t.context?.lineIds) ? t.context.lineIds : []),
+              ]),
+            ),
             itemCodes: Array.from(
               new Set([
                 ...(Array.isArray(t.context?.itemCodes) ? t.context.itemCodes : []),
                 ...(Array.isArray(t.itemCodes) ? t.itemCodes : []),
               ]),
             ),
+            pins: Array.isArray(t.context?.pins)
+              ? t.context.pins
+                  .filter((p): p is { documentId: string; page: number; clause?: string } =>
+                    Boolean(p && typeof p.documentId === 'string' && typeof p.page === 'number'),
+                  )
+                  .map((p) => ({
+                    documentId: p.documentId,
+                    page: p.page,
+                    ...(typeof p.clause === 'string' && p.clause ? { clause: p.clause } : {}),
+                  }))
+              : [],
             outboundSummary: t.outboundSummary ?? null,
             supplierReplySummary: t.supplierReplySummary ?? null,
             resolutionNote: t.resolutionNote ?? null,

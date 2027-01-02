@@ -13,13 +13,11 @@ import {
   Scale,
   Search,
   Send,
-  UserCog,
   Users,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import { invalidateProjectQueries } from '@client/src/api/query-invalidation';
-import { ProjectMembersDialog } from '@client/src/components/ProjectMembersDialog';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -73,7 +71,6 @@ const OverviewPage: React.FC = () => {
   const [createKey, setCreateKey] = useState(() => crypto.randomUUID());
   const [resolveVersion, setResolveVersion] = useState<number>();
   const [resolveNote, setResolveNote] = useState<string>('');
-  const [membersOpen, setMembersOpen] = useState<boolean>(false);
 
   const {
     data: overview,
@@ -205,16 +202,9 @@ const OverviewPage: React.FC = () => {
 
   if (isLoading || !overview) {
     return (
-      <div className="space-y-5">
-        <div className="flex items-end justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-7 w-72" />
-            <Skeleton className="h-4 w-52" />
-          </div>
-          <Skeleton className="h-6 w-36" />
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, idx: number) => (
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, idx: number) => (
             <div
               key={idx}
               className="rounded-lg border border-slate-200 bg-white p-4 space-y-2"
@@ -237,7 +227,6 @@ const OverviewPage: React.FC = () => {
   const { summary } = overview;
   const canWrite = overview.canWrite !== false;
   const canViewPrice = overview.canViewPrice !== false;
-  const canManageMembers = overview.canManageMembers === true;
   const openClarDisplay = clarsLoaded ? openClarCount : summary.openClarifications;
 
   const blockerBadgeClass = (row: InvitationProgressRow): string => {
@@ -249,52 +238,26 @@ const OverviewPage: React.FC = () => {
       label.includes('驳回') ||
       label.includes('阻塞')
     ) {
-      return 'border-transparent bg-m-danger-bg text-m-danger font-medium';
+      return 'border-m-danger-border bg-m-danger-bg text-m-danger font-medium';
     }
-    if (label.includes('澄清') || row.waitingOn === 'none') {
-      return 'border-transparent bg-m-canvas text-m-graphite font-normal';
+    if (label.includes('澄清')) {
+      return 'border-m-accent-border bg-m-accent-bg text-m-accent font-medium';
     }
-    if (label.includes('待核实') || label.includes('待核') || label.includes('待发') || label.includes('待录')) {
-      return 'border-transparent bg-m-accent-bg text-m-accent font-medium';
+    if (label.includes('待核实') || label.includes('待核') || label.includes('待发') || label.includes('待录') || label.includes('补件')) {
+      return 'border-m-pending-border bg-m-pending-bg text-m-pending font-medium';
     }
-    if (label.includes('待回') || label.includes('补件')) {
-      return 'border-transparent bg-m-pending-bg text-m-pending font-medium';
+    if (label.includes('回函') || label.includes('待回') || label.includes('重报')) {
+      return 'border-m-rule bg-m-surface text-m-graphite font-medium';
     }
-    return 'border-transparent bg-m-canvas text-m-graphite font-normal';
+    if (row.waitingOn === 'none' || label.includes('核清') || label.includes('选定') || label.includes('定标')) {
+      return 'border-m-positive-border bg-m-positive-bg text-m-positive font-medium';
+    }
+    return 'border-m-border bg-m-canvas text-m-muted font-normal';
   };
 
   return (
-    <div className="proc-page overview-page space-y-5">
-      {/* 清爽开放页头 */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-medium text-slate-600">
-              {overview.projectCode}
-            </span>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-              {overview.projectName}
-            </h1>
-          </div>
-          <p className="mt-1 text-xs text-slate-500">
-            总控进度一览 · 聚焦原件回函、本范围报价与待办澄清
-          </p>
-        </div>
-        {canManageMembers ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 bg-white text-xs"
-            onClick={() => setMembersOpen(true)}
-          >
-            <UserCog className="mr-1.5 h-3.5 w-3.5" />
-            项目成员
-          </Button>
-        ) : null}
-      </div>
-
-      {/* 4 张核心进度轻卡片 */}
+    <div className="proc-page overview-page space-y-4">
+      {/* 4 张核心进度轻卡片（顶栏已展示当前项目编号、全称与人员权限入口，页内不重复叠头） */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           to={`/projects/${projectId}/items`}
@@ -367,7 +330,7 @@ const OverviewPage: React.FC = () => {
           <div className="mt-1 text-xs tabular-nums">
             {summary.heldInvitations > 0 && canViewPrice ? (
               <span className="font-medium text-m-danger">
-                {summary.heldInvitations} 家数据待核对
+                {summary.heldInvitations} 家原表待核
               </span>
             ) : (
               <span className="text-m-muted">
@@ -538,8 +501,8 @@ const OverviewPage: React.FC = () => {
                                 {formatExternalVersionOnly(row.latestVersionLabel)}
                               </span>
                               {row.latestVersionMissingDocs.length > 0 ? (
-                                <div className="inline-block rounded bg-m-pending-bg px-1.5 py-0.5 text-xs font-medium text-m-pending">
-                                  缺：{row.latestVersionMissingDocs.join('、')}
+                                <div className="inline-block rounded border border-m-pending-border bg-m-pending-bg px-1.5 py-0.5 text-xs font-medium text-m-pending">
+                                  缺{row.latestVersionMissingDocs.join('、')}
                                 </div>
                               ) : null}
                             </div>
@@ -1026,14 +989,6 @@ const OverviewPage: React.FC = () => {
           </div>
         )}
       </div>
-      {canManageMembers && projectId ? (
-        <ProjectMembersDialog
-          projectId={projectId}
-          projectName={overview.projectName}
-          open={membersOpen}
-          onOpenChange={setMembersOpen}
-        />
-      ) : null}
     </div>
   );
 };

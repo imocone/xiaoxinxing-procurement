@@ -110,7 +110,7 @@ const schema = z
       fieldId: id.optional(),
       scopeKind: z.enum(['supplier','design_institute','internal_decision']).optional(),
       issueKey: id, kind: z.enum(['deviation','clarify','internal']),
-      title: id, requirement: text, response: text, impact: text, guidance: text.optional(), blocking: z.boolean(),
+      title: id, requirement: text, response: text, impact: text.optional(), guidance: text.optional(), blocking: z.boolean(),
       lineNos: z.array(no), itemIds: z.array(z.string().uuid()), question: text, pins,
       quoteSection: z.enum(['commercial','technical']).optional(),
       wholeOffer: z.boolean().optional(),
@@ -180,7 +180,7 @@ export function checkReceipt(dto: PublishProposalVersionRequest) {
       links.length === docs.size &&
       new Set(links.map((x) => x.documentId)).size === docs.size &&
       links.every((d) => docs.has(d.documentId)),
-    '原件清单与挂接文件不一致',
+    `原件清单与挂接文件不一致（receipt=${r.documents.length}，documentLinks=${links.length}）`,
   );
   check(
     Array.isArray(dto.lines) &&
@@ -193,7 +193,7 @@ export function checkReceipt(dto: PublishProposalVersionRequest) {
     const purposes=links.find(x=>x.documentId===d.id)?.purposes??[];
     check(purposes.includes('tech_agreement')===(d.kind==='technical'||d.kind==='combined') &&
       (!purposes.includes('quote')||['quote','combined','configuration'].includes(d.kind)),
-      '请区分配置、报价和技术协议，核实文件用途');
+      `请区分配置、报价和技术协议，核实文件用途（documentId=${d.id}，kind=${d.kind}，purposes=${purposes.join(',')}）`);
   }
   const lines = new Map(dto.lines.map((l) => [l.lineNo, l]));
   check(
@@ -231,7 +231,7 @@ export function checkReceipt(dto: PublishProposalVersionRequest) {
                 !targetField.quoteSection &&
                 (targetField.lineNo === 0 || issue.lineNos.includes(targetField.lineNo)),
             ),
-        '问题关联字段 fieldId 不存在或归属栏目/设备不匹配',
+        `问题关联字段 fieldId 不存在或归属栏目/设备不匹配（issueKey=${issue.issueKey}，fieldId=${issue.fieldId}）`,
       );
     }
     if (issue.scopeKind) {
@@ -245,7 +245,7 @@ export function checkReceipt(dto: PublishProposalVersionRequest) {
       new Set(issue.lineNos).size === issue.lineNos.length &&
       new Set(issue.itemIds).size === issue.itemIds.length &&
       (issue.wholeOffer ? !issue.itemIds.length : issue.itemIds.length + issue.lineNos.length > 0),
-      '问题范围或行号错误');
+      `问题范围或行号错误（issueKey=${issue.issueKey}，lineNos=${issue.lineNos.join(',')}）`);
     if (issue.unitMatch) {
       const linked = issue.lineNos.map(n => lines.get(n)?.itemLinks);
       check(issue.blocking && issue.kind === 'internal' && !issue.wholeOffer &&
@@ -253,7 +253,7 @@ export function checkReceipt(dto: PublishProposalVersionRequest) {
         linked.every(a => a?.length === 1 && issue.itemIds.includes(a[0].projectItemId)) &&
         new Set(linked.map(a=>a?.[0].projectItemId)).size === linked.length, '单位确认只能逐项对应同一批实报设备');
     }
-    check(issue.pins.every(p => p.page <= (docs.get(p.documentId) ?? 0)), '问题原件不属于本版或页码越界');
+    check(issue.pins.every(p => p.page <= (docs.get(p.documentId) ?? 0)), `问题原件不属于本版或页码越界（issueKey=${issue.issueKey}）`);
   }
   const hasAnyProjectMatch =
     dto.lines.some(
@@ -552,9 +552,6 @@ export function checkReceipt(dto: PublishProposalVersionRequest) {
         prefix + '配套费用未关联主机',
       );
     const hasTechDoc = links.some((x) => x.purposes.includes('tech_agreement'));
-    const hasWholeTechIssue = (r.issues ?? []).some(
-      (i) => i.wholeOffer && i.quoteSection === 'technical',
-    );
     for (const iss of r.issues ?? []) {
       if (iss.issueType === 'missing_technical_agreement') {
         check(
@@ -579,8 +576,11 @@ export function checkReceipt(dto: PublishProposalVersionRequest) {
         '缺少技术协议原件时，必须登记一条整单技术待办并标记 issueType="missing_technical_agreement"（无关技术待办不可替代）',
       );
     }
+    const isExemptNonEquipmentRow =
+      ['fee', 'reference', 'zero'].includes(o.kind) ||
+      ['separate_fee', 'discount', 'info_breakdown'].includes(l.pricingRole);
     check(
-      lineHasField || lineHasIssue || hasWholeTechIssue,
+      isExemptNonEquipmentRow || lineHasField || lineHasIssue || (!hasTechDoc && hasMissingTechDocIssue),
       prefix + '缺技术或供货摘录，且未登记对应技术待办',
     );
     const group = groups.get(o.order) ?? {

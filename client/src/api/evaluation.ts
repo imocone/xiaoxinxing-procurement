@@ -1,4 +1,9 @@
-import type {Award,AwardChange} from '@shared/api.interface';
+import type {
+  Award,
+  AwardChange,
+  ItemBudgetEstimateDto,
+  UpsertItemBudgetEstimateRequest,
+} from '@shared/api.interface';
 import { axiosForBackend } from '@client/src/api/procurement-http';
 import type {
   ClarificationDto,
@@ -153,3 +158,35 @@ export async function awards(projectId:string){
 export async function decide(projectId:string,changes:AwardChange[],idempotencyKey:string){
   return (await axiosForBackend({url:`/api/evaluation/projects/${projectId}/awards`,method:'POST',data:{changes,idempotencyKey}})).data;
 }
+
+export const listBudgetEstimates = async (projectId: string): Promise<ItemBudgetEstimateDto[]> => {
+  const res = await axiosForBackend<{ items: ItemBudgetEstimateDto[] }>({
+    url: `/api/evaluation/projects/${projectId}/budget-estimates`,
+    method: 'GET',
+  });
+  return res.data.items;
+};
+
+export const upsertBudgetEstimate = async (
+  projectId: string,
+  itemId: string,
+  data: UpsertItemBudgetEstimateRequest,
+): Promise<ItemBudgetEstimateDto> => {
+  const res = await axiosForBackend<ItemBudgetEstimateDto>({
+    url: `/api/evaluation/projects/${projectId}/budget-estimates/${itemId}`,
+    method: 'PUT',
+    data,
+  });
+  return res.data;
+};
+
+export const deleteBudgetEstimate = async (
+  projectId: string,
+  itemId: string,
+): Promise<{ deleted: boolean }> => {
+  const res = await axiosForBackend<{ deleted: boolean }>({
+    url: `/api/evaluation/projects/${projectId}/budget-estimates/${itemId}`,
+    method: 'DELETE',
+  });
+  return res.data;
+};

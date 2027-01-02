@@ -94,7 +94,7 @@ export class OperationReceiptsService {
           actorId: params.actor.userId,
           payloadHash,
           summary: params.summary,
-          ttlSeconds: params.ttlSeconds ?? 1800,
+          ttlSeconds: params.ttlSeconds ?? 14400,
         })}::jsonb) AS result`,
       );
       const out = (rows as unknown as Array<{ result: Record<string, unknown> }>)[0]?.result;

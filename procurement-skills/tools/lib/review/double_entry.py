@@ -341,9 +341,7 @@ def _format_decimal_plain(val: D) -> str:
     return s or "0"
 
 
-def build_original_register(folder: str | Path, source: str | Path, document_id: str) -> dict[str, Any]:
-    """从已封存通过的双读底稿直接导出符合服务端 OriginalRegisterSchema 的原表 JSON。"""
-    cap = accepted(folder, source)
+def _cap_to_original_register(cap: dict[str, Any], document_id: str) -> dict[str, Any]:
     scale = D(10000) if cap["unit"] == "万元" else D(1)
     minor_factor = D(10) ** cap["minorUnit"]
 
@@ -404,24 +402,59 @@ def build_original_register(folder: str | Path, source: str | Path, document_id:
     }
 
 
+def build_original_register(folder: str | Path, source: str | Path, document_id: str) -> dict[str, Any]:
+    """从已封存通过的双读底稿直接导出符合服务端 OriginalRegisterSchema 的原表 JSON。"""
+    cap = accepted(folder, source)
+    return _cap_to_original_register(cap, document_id)
+
+
+def build_original_register_direct(
+    data: dict[str, Any], source: str | Path, document_id: str
+) -> dict[str, Any]:
+    """一步原表算术核验与 OriginalRegister 导出（单文件默认主轨；若省略 sha256 自动计算）。"""
+    demand(isinstance(data, dict), "原件抄录数据必须是 JSON 对象")
+    actual_sha = sha(source)
+    patched = dict(data)
+    if not patched.get("sha256"):
+        patched["sha256"] = actual_sha
+    else:
+        demand(patched["sha256"] == actual_sha, "原件摘要不一致")
+    cap = _normalize_capture(patched)
+    amount_detail(cap)
+    return _cap_to_original_register(cap, document_id)
+
+
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(description="离线原件独立双读封存、纯算术核验与 MCP 原表导出")
-    p.add_argument("mode", choices=["first", "second", "verify", "to-original"])
-    p.add_argument("folder", type=Path)
-    p.add_argument("source", type=Path)
-    p.add_argument("capture", type=Path, nargs="?")
-    p.add_argument("--document-id", default=None, help="to-original 模式必填：妙搭原件 UUID")
-    p.add_argument("--out", type=Path, default=None, help="to-original 模式可选：输出 JSON 文件路径")
+    p = argparse.ArgumentParser(description="离线原件一步算术核验（direct）或双件交叉封存（first/second）与 MCP 原表导出")
+    p.add_argument("mode", choices=["direct", "first", "second", "verify", "to-original"])
+    p.add_argument("arg1", type=Path, help="direct 模式为原件路径；其余模式为封存目录路径")
+    p.add_argument("arg2", type=Path, help="direct 模式为 capture.json 路径；其余模式为原件路径")
+    p.add_argument("capture", type=Path, nargs="?", help="first/second 模式必填：转录 JSON 路径")
+    p.add_argument("--document-id", default=None, help="direct / to-original 模式必填：妙搭原件 UUID")
+    p.add_argument("--out", type=Path, default=None, help="direct / to-original 模式可选：输出 JSON 文件路径")
     args = p.parse_args(argv)
 
+    if args.mode == "direct":
+        if not args.document_id:
+            p.error("direct 模式必须传 --document-id")
+        if args.capture is not None:
+            p.error("direct 模式参数格式为：direct <source> <capture.json> --document-id <uuid>")
+        reg = build_original_register_direct(read(args.arg2), args.arg1, args.document_id)
+        text = json.dumps(reg, ensure_ascii=False, indent=2)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(text, encoding="utf-8")
+        else:
+            print(text)
+        return 0
     if args.mode == "verify":
-        info = amount_detail(accepted(args.folder, args.source))
+        info = amount_detail(accepted(args.arg1, args.arg2))
         print(json.dumps({"passed": True, "totalYuan": str(info["totalYuan"]), "totalMinor": info["totalMinor"], "coverDiffYuan": info["coverDiffYuan"]}, ensure_ascii=False))
         return 0
     if args.mode == "to-original":
         if not args.document_id:
             p.error("to-original 模式必须传 --document-id")
-        reg = build_original_register(args.folder, args.source, args.document_id)
+        reg = build_original_register(args.arg1, args.arg2, args.document_id)
         text = json.dumps(reg, ensure_ascii=False, indent=2)
         if args.out:
             args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -431,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.capture:
         p.error("缺原始转录文件")
-    res = (first if args.mode == "first" else finish)(args.folder, args.source, args.capture)
+    res = (first if args.mode == "first" else finish)(args.arg1, args.arg2, args.capture)
     print(json.dumps(res, ensure_ascii=False) if isinstance(res, dict) else res)
     return 0
 

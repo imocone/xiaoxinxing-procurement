@@ -213,6 +213,13 @@ export const reviewCommandSchema = z.discriminatedUnion('action', [
     taskId: uuidSchema,
     expectedTaskLockVersion: z.number().int().positive(),
     question: z.string().trim().min(1).max(8000),
+    title: z.string().trim().min(1).max(300).optional(),
+    requirement: z.string().trim().min(1).max(2000).optional(),
+    response: z.string().trim().min(1).max(2000).optional(),
+    impact: z.string().trim().max(2000).nullable().optional(),
+    guidance: z.string().trim().max(1000).nullable().optional(),
+    lineIds: z.array(uuidSchema).min(1).max(100).optional(),
+    pins: reviewPinsSchema.min(1).optional(),
     scopeKind: z.enum(['supplier', 'design_institute', 'internal_decision']).optional(),
     kind: z.enum(['deviation', 'clarify', 'internal']).optional(),
     blocking: z.boolean().optional(),
@@ -264,6 +271,20 @@ export function validateReviewCommandInput(body: unknown): ValidatedReviewComman
     (parsed.data.field.group !== 'line' || parsed.data.lineId || parsed.data.field.lineId)
   ) {
     throw new BadRequestException('整单摘录不能挂设备');
+  }
+  if (parsed.data.action === 'edit_task') {
+    const resp = parsed.data.response?.trim();
+    if (
+      resp &&
+      (resp === parsed.data.question.trim() ||
+        /^(?:请贵司|请书面|请确认|请提供|请补充|请明确|请核实)/.test(resp))
+    ) {
+      throw new BadRequestException('厂家原报情况只能填写原件事实简述，不能填入对外提问话术');
+    }
+    const guid = parsed.data.guidance?.trim();
+    if (guid && /请贵司/.test(guid)) {
+      throw new BadRequestException('内部处置建议请用第三人称表述，勿写“请贵司”');
+    }
   }
   return parsed.data;
 }

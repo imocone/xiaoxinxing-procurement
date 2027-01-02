@@ -138,7 +138,8 @@ export const SimpleVerifiedQuoteSchema = z.object({
         warranty: z.string().optional(),
         remarks: z.string().optional(),
       })
-      .optional(),
+      .optional()
+      .describe('表头 6 项商务底牌（含 taxRate/deliveryTerms）；已写明就如实填入此处，严禁在 fields 重复抄写'),
     commercialConditions: z.array(z.record(z.string(), z.unknown())).optional(),
     answeredClarificationIds: z.array(z.string().uuid()).optional(),
     notes: z.string().max(4000).nullable().optional(),
@@ -186,7 +187,8 @@ export const SimpleVerifiedQuoteSchema = z.object({
         itemCode: z.string().trim().min(1).max(120).optional(),
       }),
     )
-    .default([]),
+    .default([])
+    .describe('仅提单机核心规格、材质、品牌档次与值钱配套含不含边界，严禁重复抄写表头商务项或逐行凑数'),
   issues: z
     .array(
       z.object({
@@ -194,9 +196,9 @@ export const SimpleVerifiedQuoteSchema = z.object({
         kind: z.enum(['deviation', 'clarify', 'internal']),
         scopeKind: z.enum(['supplier', 'design_institute', 'internal_decision']).optional(),
         title: z.string().trim().min(1).max(300),
-        requirement: z.string().trim().min(1).max(2000),
-        response: z.string().trim().min(1).max(2000),
-        impact: z.string().trim().min(1).max(2000),
+        requirement: z.string().trim().min(1).max(2000).describe('必填：应该是什么样（正确要求/基准短句，如“湿区电机防护≥IP54”或“封面与盖章页报价日期应一致”），让查看人一眼明白正确标准'),
+        response: z.string().trim().min(1).max(2000).describe('必填：厂家来件实际原文/事实与页码简述（如“协议P3标IP23”或“报价单质保期栏留空”），严禁填“请贵司/请确认”等对外问句'),
+        impact: z.string().trim().min(1).max(2000).optional().describe('可选：影响说明短句（不凑废话，不需要时省略留空）'),
         guidance: z.string().trim().max(1000).optional(),
         question: z.string().trim().min(1).max(4000),
         blocking: z.boolean(),
@@ -212,7 +214,8 @@ export const SimpleVerifiedQuoteSchema = z.object({
         reopenReason: z.string().trim().max(500).optional(),
       }),
     )
-    .default([]),
+    .default([])
+    .describe('仅针对底牌空缺/值钱边界不明、自家前后矛盾或明显写错、硬工况/数量硬伤建待办；已写明条件零待办，常规每家 2～6 条'),
 });
 
 export type SimpleVerifiedQuoteInput = z.infer<typeof SimpleVerifiedQuoteSchema>;
@@ -718,9 +721,25 @@ export function compileSimpleVerifiedQuote(
     compiledOrigins.push(originBase);
   }
 
-  // 6. 编译 issues（itemCodes → itemIds，记录人工已取消防复活情况）
+  // 6. 编译 issues（itemCodes → itemIds，requirement 必填正确基准、response 必填原件事实并拦截对外问句，impact 按需省略不造套话，记录人工已取消防复活情况）
   const preservedHumanDismissedKeys: string[] = [];
   const compiledIssues: ReceiptIssue[] = input.issues.map((iss) => {
+    const reqText = iss.requirement.trim();
+    const respText = iss.response.trim();
+    if (
+      respText === iss.question.trim() ||
+      /^(?:请贵司|请书面|请确认|请提供|请补充|请明确|请核实)/.test(respText)
+    ) {
+      throw new BadRequestException(
+        `待办 ${iss.issueKey} 的 response（厂家来件情况）只能填写原件事实简述，严禁填入对外提问话术`,
+      );
+    }
+    const guidanceText = iss.guidance?.trim() ?? '';
+    if (guidanceText && /请贵司/.test(guidanceText)) {
+      throw new BadRequestException(
+        `待办 ${iss.issueKey} 的 guidance 为内部处置建议，请用第三人称表述，勿写“请贵司”`,
+      );
+    }
     const itemIds = iss.itemCodes.map((c) => resolveDemandItem(c, `待办 ${iss.issueKey}`).projectItemId);
     const humanClosed = ctx.humanClosedIssuesByKey.get(iss.issueKey);
     if (humanClosed && !iss.reopenReason?.trim()) {
@@ -732,9 +751,9 @@ export function compileSimpleVerifiedQuote(
       kind: iss.kind,
       ...(iss.scopeKind ? { scopeKind: iss.scopeKind } : {}),
       title: iss.title,
-      requirement: iss.requirement,
-      response: iss.response,
-      impact: iss.impact,
+      requirement: reqText,
+      response: respText,
+      ...(iss.impact?.trim() ? { impact: iss.impact.trim() } : {}),
       ...(iss.guidance ? { guidance: iss.guidance } : {}),
       question: iss.question,
       blocking: iss.blocking,
@@ -782,9 +801,21 @@ export function compileSimpleVerifiedQuote(
     }
   }
 
-  // 8. 自动合成底层兼容 checks（免去 AI 手写 4×N 八股对象）
-  const wholeTechIssue = compiledIssues.find((i) => i.wholeOffer && i.quoteSection === 'technical');
-  const wholeTechField = input.fields.find((f) => f.lineNo === 0 && f.quoteSection !== 'commercial');
+  // 8. 自动合成底层兼容 checks（免去 AI 手写 4×N 八股对象；保持 compiledFields 纯净，实报设备逐行必有带页码摘录或待办，仅费用/参考行豁免；无技术协议保持 P1-02 拦截）
+  const compiledFields = input.fields.map((f) => ({
+    id: f.id,
+    lineNo: f.lineNo,
+    group: f.lineNo === 0 ? ('line' as const) : f.group,
+    label: f.label,
+    value: f.value,
+    pins: f.pins as ReviewPin[],
+    ...(f.quoteSection ? { quoteSection: f.quoteSection } : {}),
+    ...(f.itemCode ? { itemCode: f.itemCode } : {}),
+  }));
+  const hasTechDoc = docLinks.some((d) => d.purposes.includes('tech_agreement'));
+  const missingTechDocIssue = compiledIssues.find(
+    (i) => i.wholeOffer && i.quoteSection === 'technical' && i.issueType === 'missing_technical_agreement',
+  );
   const checks: NonNullable<PublishProposalVersionRequest['checks']> = compiledLines.map((ln) => {
     const orig = compiledOrigins.find((o) => o.lineNo === ln.lineNo)!;
     const isExempt =
@@ -805,7 +836,7 @@ export function compileSimpleVerifiedQuote(
         const qtyIss = lineIssues.find(
           (i) =>
             i.kind === 'deviation' &&
-            /(数量|台数|用备|少报|多报)/.test(`${i.title}${i.requirement}${i.response}`),
+            /(数量|台数|用备|少报|多报)/.test(`${i.title}${i.requirement ?? ''}${i.response ?? ''}`),
         );
         if (qtyIss) {
           return { status: '偏差' as const, issueKey: qtyIss.issueKey, basis: qtyIss.title };
@@ -840,18 +871,17 @@ export function compileSimpleVerifiedQuote(
           basis: matchedIss.title,
         };
       }
-      if (wholeTechField) {
+      if (!hasTechDoc && missingTechDocIssue) {
         return {
-          status: '已核' as const,
-          fieldId: wholeTechField.id,
-          basis: `由整单技术摘录 ${wholeTechField.label} 覆盖`,
+          status: missingTechDocIssue.kind === 'deviation' ? ('偏差' as const) : ('待澄清' as const),
+          issueKey: missingTechDocIssue.issueKey,
+          basis: missingTechDocIssue.title,
         };
       }
-      if (wholeTechIssue) {
+      if (isExempt && colName === '供货') {
         return {
-          status: wholeTechIssue.kind === 'deviation' ? ('偏差' as const) : ('待澄清' as const),
-          issueKey: wholeTechIssue.issueKey,
-          basis: wholeTechIssue.title,
+          status: '已核' as const,
+          basis: '已按原件核对纯费用/参考行',
         };
       }
       return { status: '不适用' as const, basis: '本行未涉及该栏内容' };
@@ -932,16 +962,7 @@ export function compileSimpleVerifiedQuote(
       invitationLock: ctx.invitationLockVersion,
       documents: receiptDocs,
       origins: compiledOrigins,
-      fields: input.fields.map((f) => ({
-        id: f.id,
-        lineNo: f.lineNo,
-        group: f.lineNo === 0 ? ('line' as const) : f.group,
-        label: f.label,
-        value: f.value,
-        pins: f.pins as ReviewPin[],
-        ...(f.quoteSection ? { quoteSection: f.quoteSection } : {}),
-        ...(f.itemCode ? { itemCode: f.itemCode } : {}),
-      })),
+      fields: compiledFields,
       suggestions: [],
       issues: compiledIssues,
     },

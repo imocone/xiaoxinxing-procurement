@@ -152,7 +152,7 @@ export class QuoteMcpTools {
   @McpTool({
     title: '登记报价原始逐行抄录底稿（quote_original）',
     description:
-      '将离线双读校验通过的原始报价逐行抄录底稿绑定至已登记含价原件的 SHA-256 与方案，作为正式报价发布前置凭据。要求 editor/owner 写权限与看价权。失败码：MCP_USER_REQUIRED、FORBIDDEN、PRICE_ACCESS_DENIED、CONFLICT、INVALID_INPUT。',
+      '将离线算术核验（一步算账 direct 或双件交叉核对）通过的原始报价逐行抄录底稿绑定至已登记含价原件的 SHA-256 与方案，作为正式报价发布前置凭据。要求 editor/owner 写权限与看价权。失败码：MCP_USER_REQUIRED、FORBIDDEN、PRICE_ACCESS_DENIED、CONFLICT、INVALID_INPUT。',
     inputSchema: QuoteRegisterOriginalInput,
     outputSchema: QuoteRegisterOriginalOutput,
     annotations: {

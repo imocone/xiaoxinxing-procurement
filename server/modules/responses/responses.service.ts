@@ -1418,6 +1418,7 @@ export class ResponsesService {
              sp.lock_version AS proposal_lock_version,
              sp.latest_version_id,
              i.id AS invitation_id,
+             i.supplier_id,
              i.lock_version AS invitation_lock_version,
              i.current_scope_correspondence_id,
              r.round_no,
@@ -1433,6 +1434,7 @@ export class ResponsesService {
       proposal_lock_version: number;
       latest_version_id: string | null;
       invitation_id: string;
+      supplier_id: string;
       invitation_lock_version: number;
       current_scope_correspondence_id: string | null;
       round_no: number;
@@ -1606,6 +1608,7 @@ export class ResponsesService {
     if (docIds.length > 0) {
       const docRows = (await this.db.execute(sql`
         SELECT d.id, d.file_name, d.content_sha256, d.file_ext,
+               d.contains_price, d.supplier_id, d.storage_path, d.file_size,
                rp.page_count AS preview_pages
         FROM documents d
         LEFT JOIN review_previews rp ON rp.document_id = d.id AND rp.source_sha256 = d.content_sha256
@@ -1616,11 +1619,32 @@ export class ResponsesService {
         file_name: string;
         content_sha256: string | null;
         file_ext: string | null;
+        contains_price: boolean | null;
+        supplier_id: string | null;
+        storage_path: string | null;
+        file_size: number | string | null;
         preview_pages: number | null;
       }>;
+      const foundDocIds = new Set<string>();
       for (const dr of docRows) {
-        if (!dr.content_sha256) continue;
+        foundDocIds.add(dr.id);
+        if (!dr.storage_path || !String(dr.storage_path).trim() || !dr.file_size || Number(dr.file_size) <= 0) {
+          throw new BadRequestException(`原件「${dr.file_name}」尚未完成对象存储落盘，请重新上传`);
+        }
+        if (dr.contains_price !== true) {
+          throw new BadRequestException(`原件「${dr.file_name}」未开启含价保护（containsPrice=true），无法用于报价发布`);
+        }
+        if (dr.supplier_id && dr.supplier_id !== meta.supplier_id) {
+          throw new BadRequestException(`原件「${dr.file_name}」归属供应商与当前询价厂家不匹配`);
+        }
+        const extLower = (String(dr.file_ext ?? '').trim() || String(dr.file_name ?? '').split('.').pop() || '')
+          .replace(/^\./, '')
+          .toLowerCase();
         const previewPages = dr.preview_pages != null ? Number(dr.preview_pages) : null;
+        if ((extLower === 'doc' || extLower === 'docx') && !(previewPages && previewPages > 0)) {
+          throw new BadRequestException(`Word 原件「${dr.file_name}」尚未上传分页 PDF 预览（review_preview）`);
+        }
+        if (!dr.content_sha256) continue;
         const pages = previewPages && previewPages > 0 ? previewPages : 1;
         documentsById.set(dr.id, {
           id: dr.id,
@@ -1630,6 +1654,11 @@ export class ResponsesService {
           previewPages,
         });
         documentNames.set(dr.id, dr.file_name);
+      }
+      for (const requestedId of docIds) {
+        if (!foundDocIds.has(requestedId)) {
+          throw new BadRequestException(`原件 documentId=${requestedId} 在本项目中不存在或未登记`);
+        }
       }
     }
 

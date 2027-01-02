@@ -40,7 +40,7 @@ export type ReceiptIssue = {
   title: string;
   requirement: string;
   response: string;
-  impact: string;
+  impact?: string;
   /** 面向内部采购/技术人员的处置建议（如“要求厂家补充某参数”），与发给供应商的 question 分离 */
   guidance?: string;
   blocking: boolean;

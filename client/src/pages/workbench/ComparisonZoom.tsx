@@ -1,5 +1,6 @@
-import React from 'react';
-import { Minus, Plus } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, ChevronDown, Minus, Plus } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@client/src/components/ui/popover';
 import './comparison-toolbar.css';
 import {
   MAX_SLOTS,
@@ -143,6 +144,7 @@ export function ComparisonZoom({
   sheet,
   disabled = false,
   panorama = false,
+  panoramaAvailable,
   onEnterPanorama,
   onExitPanorama,
 }: {
@@ -151,9 +153,11 @@ export function ComparisonZoom({
   sheet?: boolean;
   disabled?: boolean;
   panorama?: boolean;
+  panoramaAvailable?: boolean;
   onEnterPanorama?: () => void;
   onExitPanorama?: () => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const state = React.useSyncExternalStore(zoom.subscribe, zoom.get);
   const effectiveCount = count ?? state.count;
   const effectiveSheet = sheet ?? state.sheet;
@@ -164,32 +168,34 @@ export function ComparisonZoom({
     effectiveSheet,
   );
   const supportsPanorama = Boolean(onEnterPanorama && onExitPanorama);
+  const canUsePanorama =
+    supportsPanorama && (panoramaAvailable === undefined ? effectiveCount > 0 : panoramaAvailable);
   const sliderMax = Math.max(1, layout.maxSlots);
   const sliderMin = supportsPanorama ? 0 : 1;
   const rawSliderVal = panorama ? 0 : slotsToSliderValue(layout.slots, sliderMax);
-  const label = panorama
-    ? '全景'
-    : Number.isInteger(layout.slots)
-      ? `${layout.slots}列`
-      : `${layout.slots.toFixed(1)}列`;
+  const readoutLabel = panorama
+    ? '列数'
+    : effectiveCount === 0
+      ? '0列'
+      : Number.isInteger(layout.slots)
+        ? `${layout.slots}列`
+        : `${layout.slots.toFixed(1)}列`;
   const locked =
     effectiveCount === 0 ||
     (!supportsPanorama && (disabled || layout.maxSlots <= 1));
-  const canZoomOut = !locked && (!panorama && (layout.slots < layout.maxSlots || supportsPanorama));
-  const canZoomIn = !locked && (panorama || layout.slots > 1);
+  const canZoomOut = !locked && !panorama && (layout.slots < layout.maxSlots || canUsePanorama);
+  const canZoomIn = !locked && (panorama ? effectiveCount > 0 : layout.slots > 1);
   const progressPct =
     sliderMax > sliderMin
       ? Math.max(0, Math.min(100, ((rawSliderVal - sliderMin) / (sliderMax - sliderMin)) * 100))
       : 100;
 
-  // Quick preset stops (3, 4, 5) shown within readable maxSlots
-  const quickStops = ([3, 4, 5] as const).filter((s) => s <= layout.maxSlots);
-  const activeQuickStop = !panorama && Number.isInteger(layout.slots) ? layout.slots : null;
+  const menuStops = ([5, 4, 3, 2, 1] as const).filter((s) => s <= layout.maxSlots);
 
   const handleStepOut = () => {
     if (panorama) return;
     if (layout.slots >= layout.maxSlots) {
-      if (supportsPanorama) onEnterPanorama?.();
+      if (canUsePanorama) onEnterPanorama?.();
       return;
     }
     zoom.zoomOut();
@@ -198,7 +204,6 @@ export function ComparisonZoom({
   const handleStepIn = () => {
     if (panorama) {
       onExitPanorama?.();
-      zoom.setSlots(layout.maxSlots);
       return;
     }
     zoom.zoomIn();
@@ -206,7 +211,7 @@ export function ComparisonZoom({
 
   const handleSliderChange = (val: number) => {
     if (locked) return;
-    if (supportsPanorama && val <= 0.45) {
+    if (canUsePanorama && val <= 0.45) {
       if (!panorama) onEnterPanorama?.();
       return;
     }
@@ -221,11 +226,14 @@ export function ComparisonZoom({
     if (effectiveCount === 0) return;
     if (panorama) onExitPanorama?.();
     zoom.setSlots(targetSlots);
+    setMenuOpen(false);
   };
 
   return (
     <div
-      className="comparison-zoom inline-flex items-center rounded-md border border-slate-200 bg-white h-8 px-1 shrink-0"
+      className="comparison-zoom inline-flex items-center rounded-md border border-m-border bg-white px-0.5 shrink-0"
+      role="group"
+      aria-label="全景与列数缩放"
       data-fit={!panorama && layout.isFit ? 'true' : 'false'}
       data-panorama={panorama ? 'true' : 'false'}
     >
@@ -234,8 +242,12 @@ export function ComparisonZoom({
           type="button"
           className="cmp-zoom-stop"
           aria-pressed={panorama}
-          disabled={effectiveCount === 0}
-          title="切换到紧凑价格全景矩阵（也可将滑块拖至最左端）"
+          disabled={!canUsePanorama}
+          title={
+            panorama
+              ? '当前为全项目全景预算视图（再点一次或向右拖动滑块回到细比）'
+              : '缩至全景预算总览（也可将滑块拖至最左）'
+          }
           onClick={() => (panorama ? onExitPanorama?.() : onEnterPanorama?.())}
         >
           全景
@@ -244,8 +256,8 @@ export function ComparisonZoom({
       <button
         type="button"
         className="cmp-zoom-step cmp-zoom-out"
-        aria-label="缩小表格（同屏显示更多厂家或进入全景）"
-        title="缩小（向左滑至最左端可进入全景）"
+        aria-label="缩小（同屏显示更多厂家或进入全景）"
+        title="缩小（向左滑至最左端进入全景）"
         disabled={!canZoomOut}
         onClick={handleStepOut}
       >
@@ -258,14 +270,14 @@ export function ComparisonZoom({
         <input
           type="range"
           className="cmp-zoom-track"
-          aria-label="每屏列数（最左端为全景，支持 5/4/3 列及连续缩放）"
-          title={`拖动调整密度：当前 ${label}（最左为全景，向右放大）`}
+          aria-label="视图缩放（最左端为全景，向右放大为 5 至 1 列细比）"
+          title={`拖动连续缩放：当前 ${readoutLabel}（最左为全景，向右放大）`}
           min={sliderMin}
           max={sliderMax}
           step="any"
           disabled={locked}
           value={rawSliderVal}
-          aria-valuetext={panorama ? '全景价格矩阵' : `每屏 ${label}`}
+          aria-valuetext={panorama ? '全景预算总览' : `每屏 ${readoutLabel}`}
           onKeyDown={(e) => {
             if (locked) return;
             if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
@@ -276,7 +288,7 @@ export function ComparisonZoom({
               handleStepIn();
             } else if (e.key === 'Home') {
               e.preventDefault();
-              if (supportsPanorama) onEnterPanorama?.();
+              if (canUsePanorama) onEnterPanorama?.();
               else zoom.setSlots(layout.maxSlots);
             } else if (e.key === 'End') {
               e.preventDefault();
@@ -295,58 +307,86 @@ export function ComparisonZoom({
       <button
         type="button"
         className="cmp-zoom-step cmp-zoom-in"
-        aria-label="放大表格（同屏显示更少厂家）"
-        title="放大（同屏显示更少厂家）"
+        aria-label="放大（返回细比或每屏显示更少厂家）"
+        title={panorama ? '放大回到细比' : '放大（每屏显示更少厂家）'}
         disabled={!canZoomIn}
         onClick={handleStepIn}
       >
         <Plus size={12} />
       </button>
-      {quickStops.length > 0 && (
-        <div className="cmp-zoom-presets" role="group" aria-label="快捷列数">
-          {quickStops.map((stop) => (
-            <button
-              key={stop}
-              type="button"
-              className="cmp-zoom-preset"
-              aria-pressed={activeQuickStop === stop}
-              disabled={effectiveCount === 0}
-              title={`同屏显示 ${stop} 家`}
-              onClick={() => selectStop(stop)}
-            >
-              {stop}
-            </button>
-          ))}
-        </div>
-      )}
-      <span
-        className="cmp-zoom-count tabular-nums"
-        aria-live="polite"
-        title={`当前 ${label}，已选 ${effectiveCount} 家`}
-      >
-        {effectiveCount === 0
-          ? '0列'
-          : panorama && supportsPanorama
-            ? `${effectiveCount}家`
-            : label}
-      </span>
-      <button
-        type="button"
-        className="cmp-zoom-fit"
-        aria-pressed={!panorama && layout.isFit}
-        disabled={effectiveCount === 0}
-        onClick={() => {
-          if (panorama) onExitPanorama?.();
-          zoom.fit();
-        }}
-        title={
-          !panorama && layout.isFit
-            ? `当前已适屏（每屏 ${layout.fitSlots} 家）`
-            : `恢复适屏（每屏 ${layout.fitSlots} 家）`
-        }
-      >
-        适屏
-      </button>
+
+      {/* Figma/Miro 式读数下拉：将原 3/4/5/适屏 收纳为一格定宽下拉，零位移且省空间 */}
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="cmp-zoom-readout tabular-nums"
+            aria-label={`当前缩放 ${readoutLabel}，点击选择列数或适屏`}
+            title="切换全景、1–5 列或自动适屏"
+          >
+            <span>{readoutLabel}</span>
+            <ChevronDown size={11} className="text-m-muted shrink-0" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          collisionPadding={12}
+          className="w-40 p-1 bg-white border-m-border text-xs space-y-0.5"
+        >
+          {supportsPanorama && (
+            <>
+              <button
+                type="button"
+                disabled={!canUsePanorama}
+                onClick={() => {
+                  if (!panorama) onEnterPanorama?.();
+                  setMenuOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left ${
+                  panorama ? 'bg-m-selected font-semibold text-m-ink' : 'hover:bg-m-hover text-m-body'
+                } disabled:opacity-40`}
+              >
+                <span>全景总览</span>
+                {panorama && <Check size={12} className="text-m-accent" />}
+              </button>
+              <div className="my-1 border-t border-m-border" />
+            </>
+          )}
+          {menuStops.map((stop) => {
+            const activeStop = !panorama && !layout.isFit && Number.isInteger(layout.slots) && layout.slots === stop;
+            return (
+              <button
+                key={stop}
+                type="button"
+                disabled={effectiveCount === 0}
+                onClick={() => selectStop(stop)}
+                className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left ${
+                  activeStop ? 'bg-m-selected font-semibold text-m-ink' : 'hover:bg-m-hover text-m-body'
+                } disabled:opacity-40`}
+              >
+                <span>{stop} 列细比</span>
+                {activeStop && <Check size={12} className="text-m-accent" />}
+              </button>
+            );
+          })}
+          <div className="my-1 border-t border-m-border" />
+          <button
+            type="button"
+            disabled={effectiveCount === 0}
+            onClick={() => {
+              if (panorama) onExitPanorama?.();
+              zoom.fit();
+              setMenuOpen(false);
+            }}
+            className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left ${
+              !panorama && layout.isFit ? 'bg-m-selected font-semibold text-m-ink' : 'hover:bg-m-hover text-m-body'
+            } disabled:opacity-40`}
+          >
+            <span>自动适屏（{layout.fitSlots}列）</span>
+            {!panorama && layout.isFit && <Check size={12} className="text-m-accent" />}
+          </button>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

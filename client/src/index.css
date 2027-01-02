@@ -7,6 +7,7 @@
 
 /* Ramp Warm Stone · 暖石精工设计令牌（源自 Ramp Procurement 视觉基准，详见 DESIGN.md 与 docs/UI-COLORS.md） */
 :root {
+  --app-header-height: 44px;
   --m-graphite: #575550;
   --m-graphite-dark: #1e201e;
   --m-ink: #1c1b19;
@@ -73,6 +74,10 @@
     --color-zinc-900: #1c1b19;
     --color-zinc-950: #141311;
   }
+}
+
+html {
+  scrollbar-gutter: stable;
 }
 
 body {

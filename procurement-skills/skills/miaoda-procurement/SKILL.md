@@ -9,7 +9,7 @@ description: 小星星采购过程管理平台唯一系统操作驱动（全生�
 
 > **唯一边界**：比价分析与正式定标必须在网页工作台由采购负责人人工完成，严禁在本地新建或维护 Excel 比价总表，也严禁在未核对原件时替厂家录报价。
 >
-> **双环境隔离（线上为主、本地调试按需）**：三套采购技能保持唯一真源，不复制两套；MCP 通道按环境隔离——`miaoda-procurement` 专指**飞书线上正式环境（online）**，日常真实采购读写默认只走此通道；`miaoda-procurement-dev` 专指**本地开发调试环境（localhost / dev）**，仅在用户明确说明“本地调试/开发库测试”时才使用。调用大文件脚本 `mcp_call.py` 时，正式业务默认走 `online`（`--env online`），本地调试显式加 `--env dev`，严禁混写。
+> **双环境隔离（线上为主、本地调试按需）**：四套采购技能与 MCP 插件实体唯一存放在妙搭项目（业务资料目录不留任何 `.agents/` 副本或配置）。MCP 通道按环境严格隔离——线上生产通道为 **`miaoda-procurement`**（唯一正式业务环境），本地开发调试通道为 **`miaoda-procurement-dev`**（仅在用户明确说明“本地调试/开发库测试”时使用）。调用 `mcp_call.py` 时，脚本自动识别妙搭项目中的插件配置，正式业务直接用 `--env online`（无需手拼 `--mcp-url`），本地调试显式加 `--env dev`，严禁混写。
 
 ## 四条铁律
 
@@ -21,12 +21,12 @@ description: 小星星采购过程管理平台唯一系统操作驱动（全生�
 
 2. **大文件上传与 Word 预览走本地安全辅助脚本**
    - 文件 `<= 10 MiB` 可直接调 `document_upload_controlled(kind="original")`；大于 `10 MiB`（至 `100 MiB`）或本地批量/大包上传，统一调用本地辅助脚本 `tools/lib/miaoda/mcp_call.py` 完成自动分片暂存与服务端合并算真实 SHA-256。
-   - Word 原件上传后，如系统需分页对照，可直接用 `tools/lib/miaoda/mcp_call.py upload-word` 一键转分页 PDF 并续传 `kind="review_preview"`（或单独用 `tools/lib/files/source_files.py word-pdf` 渲染后上传）。
+   - Word 原件上传后，如系统需分页对照，可直接用 `tools/lib/miaoda/mcp_call.py upload-word` 一键转分页 PDF 并续传 `kind="review_preview"`（若 `inspect_quote_doc.py --out-dir` 已生成 PDF，加 `--reuse-pdf <pdf>` 直接复用避免重复转换）。
    - **供应商文件统一受看价权限保护**：凡挂到供应商名下的文件（报价单、技术协议、图纸、企业证照、单厂来往函件）一律默认受看价权限保护，上传时绝不传 `containsPrice=false`；仅我方项目级通用文件（设备清单、技术规格书等未绑定单厂的文件）对无看价权限成员可见。
 
 3. **强类型报价入库：预演 → 原样展示确认 → 提交 → 核验**
-   - 报价入库直接组装强类型 `quote`（使用标准 `itemCode`、原表 `mathRole`、逐台 `itemCode` 参数归属与结构化问题），调用 `quote_publish_verified(mode="preview", quote=...)` 运行零写库预演。
-   - **硬门禁**：把服务端返回的 `previewSummaryMarkdown` **原样完整展示给采购负责人**，得到明确确认后，再原样携带 `previewToken`、`idempotencyKey` 与同一份 `quote` 执行 `mode="commit"`。
+   - 报价入库先组装精简强类型 `quote`（商务 6 项只填表头、不重复抄进 `fields`；单机仅提关键规格/材质/品牌/配套边界；待办严控为底牌空缺/矛盾/硬伤），直接调 `quote_publish_verified(mode="preview", quote=...)` 运行零写库预演。
+   - **硬门禁与人话汇报**：给采购负责人展示预演或落库结果时，先用 **3–5 句采购大白话** 讲清“报了哪几台、含税总价多少万、最要紧的 2–3 个真坑”，严禁堆砌 `hasCoverDiff`、`verified_with_open_issues`、`S1 v1.r2`、`mathRole`、`containsPrice` 等研发术语；随后把服务端返回的 `previewSummaryMarkdown` **原样完整附在下方**，得到明确确认后再原样携带 `previewToken`、`idempotencyKey` 与同一份 `quote` 执行 `mode="commit"`。
    - 正式提交后立即调用 `quote_verify` 检查原件哈希、原表算术、表头税率/日期预警与回执完整性；遇到网络超时，**先调 `operation_status` 核实真实落库状态**，严禁盲目换 `idempotencyKey` 重试。
 
 4. **澄清外发必须等人工审过、全量翻页拉取**

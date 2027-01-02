@@ -79,6 +79,7 @@ export function verifyCoverage(dto:Request){
   const remaining=new Set(pack.origins.map(o=>o.lineNo));
   const fields=new Map(pack.fields.map(f=>[f.id,f]));
   const issues=new Map(pack.issues.map(q=>[q.issueKey,q]));
+  const hasTechDoc=Boolean(dto.documentLinks?.some(d=>Array.isArray(d.purposes)&&d.purposes.includes('tech_agreement')));
   const wholeTechKeys=new Set(['工况用途','性能','供货']);
   for(const {lineNo,review} of checks.data){
     requireFact(remaining.delete(lineNo),'审查行重复或未对应原报');
@@ -109,12 +110,31 @@ export function verifyCoverage(dto:Request){
           );
           continue;
         }
+        if (isExemptNonEquipmentRow && key === '供货' && !v.fieldId) {
+          requireFact(
+            Boolean(line && line.sourceDocumentId && line.sourcePageRef?.trim()),
+            '第 ' + lineNo + ' 行费用/参考行缺少原件出处',
+          );
+          continue;
+        }
         const f=fields.get(v.fieldId??'');
-        requireFact(f && (f.lineNo===lineNo || (f.lineNo===0 && wholeTechKeys.has(key) && f.quoteSection!=='commercial')) && f.pins.length && f.value.trim(),'已核项缺少对应原文证据');
+        requireFact(
+          f &&
+            (f.lineNo===lineNo || (!hasTechDoc && f.lineNo===0 && wholeTechKeys.has(key) && f.quoteSection!=='commercial')) &&
+            f.pins.length &&
+            f.value.trim(),
+          '已核项缺少对应原文证据',
+        );
       }else{
         const q=issues.get(v.issueKey??'');
-        requireFact(q && (q.wholeOffer ? q.quoteSection==='technical' && wholeTechKeys.has(key) : q.lineNos.includes(lineNo)) &&
-          (v.status!=='偏差'||q.kind==='deviation'),'澄清或偏差未进入对应待办');
+        requireFact(
+          q &&
+            (q.wholeOffer
+              ? !hasTechDoc && q.quoteSection==='technical' && q.issueType==='missing_technical_agreement' && wholeTechKeys.has(key)
+              : q.lineNos.includes(lineNo)) &&
+            (v.status!=='偏差'||q.kind==='deviation'),
+          '澄清或偏差未进入对应待办',
+        );
       }
     }
   }

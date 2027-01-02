@@ -796,7 +796,7 @@ export const QuoteRegisterOriginalInput = {
   original: z
     .record(z.string(), z.unknown())
     .describe(
-      '离线双读核验通过的原始逐行抄录对象（含 documentId、sha256、currency、minorUnit、segments、rows、totalMinor；可直接取统一「审定交接包」的 original 字段）',
+      '离线算术核验（一步算账 direct 或双件交叉核对）通过的原始逐行抄录对象（含 documentId、sha256、currency、minorUnit、segments、rows、totalMinor；可直接取统一「审定交接包」的 original 字段）',
     ),
 };
 

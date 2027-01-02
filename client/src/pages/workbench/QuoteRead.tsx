@@ -1375,17 +1375,21 @@ export function QuoteRead({
                 )}
               </strong>
               <span
-                className="text-slate-500"
+                className="inline-flex flex-wrap items-center gap-1 text-slate-500"
                 title={[
                   originalCount !== viewingVersion.lines.length && `按工位拆为 ${viewingVersion.lines.length} 条`,
                   hierarchy.originals.length > 0 && `含 ${hierarchy.originals.length} 行仅在原单列价`,
                   docStatus.label,
                 ].filter(Boolean).join(' · ')}
               >
-                {viewingVersion.coverTotalMinor == null ? '已录' : '原单'} {originalCount} 行 ·{' '}
-                <span className={docStatus.complete ? '' : 'text-m-pending'}>
-                  {docStatus.complete ? '资料已附' : docStatus.label}
-                </span>
+                <span>{viewingVersion.coverTotalMinor == null ? '已录' : '原单'} {originalCount} 行</span>
+                {docStatus.complete ? (
+                  <span>· 资料已附</span>
+                ) : (
+                  <span className="inline-flex items-center rounded border border-m-pending-border bg-m-pending-bg px-1.5 py-0 text-xs font-medium text-m-pending">
+                    {docStatus.label.replace(/^资料：/, '')}
+                  </span>
+                )}
               </span>
               {diff && <ChangeSummary diff={diff} onClick={toggleQuoteCompare} />}
             </>
@@ -1393,8 +1397,13 @@ export function QuoteRead({
             <>
               <span>技术明细</span>
               <strong>{originalCount} 项设备</strong>
-              <span className="text-slate-500">
-                {viewingVersion.quoteDate ? `回函日 ${viewingVersion.quoteDate}` : '价格信息已隐藏'}
+              <span className="inline-flex flex-wrap items-center gap-1 text-slate-500">
+                <span>{viewingVersion.quoteDate ? `回函日 ${viewingVersion.quoteDate}` : '价格信息已隐藏'}</span>
+                {!docStatus.complete && (
+                  <span className="inline-flex items-center rounded border border-m-pending-border bg-m-pending-bg px-1.5 py-0 text-xs font-medium text-m-pending">
+                    {docStatus.label.replace(/^资料：/, '')}
+                  </span>
+                )}
               </span>
             </>
           )}
@@ -1806,22 +1815,16 @@ export function QuoteRead({
           </div>
         );
       })()}
-      {canViewPrice && (hasCoverDiff ||
-        viewingVersion.completeness.missingPurposes.length > 0) && (
-        <div className="flex flex-wrap gap-2 rounded-md bg-m-pending-bg px-3 py-2 text-xs text-m-pending">
-          {hasCoverDiff && (
-            <span>
-              原单与明细不符，明细合计{' '}
-              {formatYuanClean(
-                viewingVersion.computedLinesTotalMinor ?? null,
-                viewingVersion.minorUnit,
-                viewingVersion.currency,
-              )}
-            </span>
-          )}
-          {viewingVersion.completeness.missingPurposes.length > 0 && (
-            <span>{viewingVersion.completeness.label}</span>
-          )}
+      {canViewPrice && hasCoverDiff && (
+        <div className="flex flex-wrap gap-2 rounded-md border border-m-pending-border bg-m-pending-bg px-3 py-2 text-xs text-m-pending">
+          <span>
+            原单与明细不符，明细合计{' '}
+            {formatYuanClean(
+              viewingVersion.computedLinesTotalMinor ?? null,
+              viewingVersion.minorUnit,
+              viewingVersion.currency,
+            )}
+          </span>
         </div>
       )}
       {other.length > 0 && agreement?.active && (

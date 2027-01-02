@@ -660,10 +660,10 @@ export function UnifiedComparisonTable({
                             </button>
                           ) : (
                             <span
-                              title="资料已齐"
+                              title="资料齐全"
                               className="inline-flex items-center text-white/55"
                             >
-                              <span>{wholeLevel ? '资料齐' : '资料已齐'}</span>
+                              <span>资料齐</span>
                             </span>
                           )}
                           {wholeLevel ? (

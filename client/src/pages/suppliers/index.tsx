@@ -390,7 +390,7 @@ const SuppliersPage: React.FC = () => {
       </div>
 
       <div className="supplier-split">
-        <div className="supplier-list flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+        <div className="supplier-list flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xs">
           <div className="shrink-0 border-b border-slate-200/90 bg-slate-50/70 p-2.5">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
@@ -418,7 +418,7 @@ const SuppliersPage: React.FC = () => {
             ) : null}
           </div>
 
-          <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
+          <div className="min-h-0 flex-1 overflow-auto overscroll-contain pb-12">
             {isLoading ? (
               <div className="divide-y divide-slate-100 p-3.5 space-y-3">
                 {Array.from({ length: 6 }).map((_, idx: number) => (
@@ -515,7 +515,7 @@ const SuppliersPage: React.FC = () => {
         </div>
 
         <div className="supplier-detail" ref={details} tabIndex={-1}>
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-2xs">
             {!selected ? (
               <div className="py-16 text-center text-sm text-slate-500">
                 <Building2 className="mx-auto mb-2.5 h-8 w-8 text-slate-300" />
@@ -610,7 +610,7 @@ const SuppliersPage: React.FC = () => {
                       暂未登记联系人（点击右上角编辑图标补充）
                     </div>
                   ) : (
-                    <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className={`grid gap-2.5 ${selected.contacts.length === 1 ? 'grid-cols-1' : 'sm:grid-cols-2'}`}>
                       {selected.contacts.map((c, idx: number) => (
                         <div
                           key={idx}
@@ -738,16 +738,34 @@ const SuppliersPage: React.FC = () => {
                         const statusTone =
                           h.status === 'quoted' || h.status === 'awarded' || h.status === 'replied'
                             ? 'border-m-positive-border bg-m-positive-bg text-m-positive'
-                            : h.status === 'clarifying' || h.status === 'sent'
-                              ? 'border-m-pending-border bg-m-pending-bg text-m-pending'
-                              : 'border-slate-200 bg-slate-100 text-slate-600';
+                            : h.status === 'clarifying'
+                              ? 'border-m-accent-border bg-m-accent-bg text-m-accent'
+                              : h.status === 'sent' || h.status === 'sent_waiting'
+                                ? 'border-m-rule bg-white text-m-graphite'
+                                : 'border-m-border bg-m-canvas text-m-muted';
                         return (
                           <div
                             key={h.invitationId}
                             className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/60 px-3.5 py-2.5 text-xs transition-colors hover:border-slate-300 hover:bg-slate-50"
                           >
                             <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {h.projectCode ? (
+                                  <span
+                                    title={h.projectName || h.projectCode}
+                                    className="inline-flex shrink-0 items-center rounded border border-m-border bg-white px-1.5 py-0 font-mono text-xs font-semibold text-[var(--m-graphite-dark)]"
+                                  >
+                                    {h.projectCode}
+                                  </span>
+                                ) : null}
+                                {h.projectName ? (
+                                  <span className="max-w-[200px] truncate font-medium text-m-graphite" title={h.projectName}>
+                                    {h.projectName}
+                                  </span>
+                                ) : null}
+                                {h.projectCode || h.projectName ? (
+                                  <span className="text-m-rule" aria-hidden="true">·</span>
+                                ) : null}
                                 <span className="font-medium text-slate-900">
                                   {h.roundTitle}（第 {h.roundNo} 轮）
                                 </span>

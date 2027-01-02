@@ -28,6 +28,7 @@ import { mapPgCommandError, toIsoString, toPgUuidArray } from '@server/common/ut
 import { unwrapValidation } from '@server/common/utils/dto.util';
 import {
   computePayloadHash,
+  decimalToMinorBigInt,
   evaluateComparisonMatrix,
   isPlainRecord,
   parseOptionalTrimmedString,
@@ -66,6 +67,7 @@ import {
   type CreateReviewRecordRequest,
   type EvaluateComparisonRequest,
   type ExchangeRateEntry,
+  type ItemBudgetEstimateDto,
   type PackageCompareTargetsResponse,
   type ProjectItemDto,
   type ProposalVersionDto,
@@ -74,6 +76,7 @@ import {
   type SaveComparisonScenarioRequest,
   type SendClarificationBatchRequest,
   type SupplierProposalDto,
+  type UpsertItemBudgetEstimateRequest,
 } from '@shared/api.interface';
 import {
   AccessGuardService,
@@ -1789,5 +1792,135 @@ export class EvaluationService {
     if (rows.length === 0) throw new NotFoundException('比价快照不存在');
     const decorated = await this.decorateScenarios(projectId, rows, actor);
     return decorated[0];
+  }
+
+  // ==================== Budget Estimates (内部参考估价占位，独立权限隔离) ====================
+
+  async listBudgetEstimates(
+    projectId: string,
+    actor: RequestActor,
+  ): Promise<ItemBudgetEstimateDto[]> {
+    const res = await this.db.execute(
+      sql`SELECT v2_qry_budget_estimates(${projectId}::uuid, ${actor.userId}) AS result`,
+    );
+    const firstRow = (res as unknown as Array<{ result: Record<string, unknown> }>)[0];
+    const bundle = firstRow?.result;
+    if (!bundle || bundle.notFound) {
+      throw new NotFoundException('项目不存在');
+    }
+    const access = this.accessGuard.assertResolvedAccess(bundle.access as RawResolvedAccess);
+    if (!access.canViewPrice) return [];
+    const rawItems = Array.isArray(bundle.items)
+      ? (bundle.items as Array<Record<string, unknown>>)
+      : [];
+    return rawItems.map((row) => ({
+      id: String(row.id ?? ''),
+      projectId: String(row.projectId ?? projectId),
+      projectItemId: String(row.projectItemId ?? ''),
+      estimateMinor: String(row.estimateMinor ?? '0'),
+      currency: String(row.currency ?? 'CNY'),
+      minorUnit: Number(row.minorUnit ?? 2),
+      note: row.note ? String(row.note) : null,
+      updatedBy: row.updatedBy ? String(row.updatedBy) : null,
+      updatedAt: toIsoString(row.updatedAt as string | Date | null),
+    }));
+  }
+
+  async upsertBudgetEstimate(
+    projectId: string,
+    itemId: string,
+    dto: UpsertItemBudgetEstimateRequest,
+    actor: RequestActor,
+  ): Promise<ItemBudgetEstimateDto> {
+    await this.accessGuard.assertProjectAccess(projectId, actor, {
+      requirePrice: true,
+      requireWrite: true,
+    });
+    if (!isPlainRecord(dto)) {
+      throw new BadRequestException('参考估价请求体格式不正确');
+    }
+    const currencyRaw =
+      unwrapValidation(parseOptionalTrimmedString(dto.currency, '币种')) ?? 'CNY';
+    const currency = currencyRaw.toUpperCase();
+    if (!/^[A-Z]{2,12}$/.test(currency)) {
+      throw new BadRequestException('币种格式不正确（示例：CNY、USD）');
+    }
+    let minorUnit = 2;
+    if (dto.minorUnit !== undefined && dto.minorUnit !== null) {
+      if (
+        typeof dto.minorUnit !== 'number' ||
+        !Number.isSafeInteger(dto.minorUnit) ||
+        dto.minorUnit < 0 ||
+        dto.minorUnit > 4
+      ) {
+        throw new BadRequestException('币种小数位必须为 0 到 4 的整数');
+      }
+      minorUnit = dto.minorUnit;
+    }
+    const decimalText = unwrapValidation(parseRequiredString(dto.estimateDecimal, '参考估价金额'));
+    let estimateMinor: bigint;
+    try {
+      estimateMinor = decimalToMinorBigInt(decimalText, minorUnit);
+    } catch {
+      throw new BadRequestException('参考估价金额格式不正确，请输入有效数字');
+    }
+    if (estimateMinor < 0n) {
+      throw new BadRequestException('参考估价金额不能为负数');
+    }
+    const note = unwrapValidation(parseOptionalTrimmedString(dto.note, '估价说明'));
+    if (note && note.length > 500) {
+      throw new BadRequestException('估价说明不能超过 500 字');
+    }
+
+    try {
+      const res = await this.db.execute(
+        sql`SELECT v2_cmd_upsert_budget_estimate(${JSON.stringify({
+          projectId,
+          projectItemId: itemId,
+          estimateMinor: estimateMinor.toString(),
+          currency,
+          minorUnit,
+          note: note ?? null,
+          actorId: actor.userId,
+        })}::jsonb) AS result`,
+      );
+      const row = (res as unknown as Array<{ result: Record<string, unknown> }>)[0]?.result ?? {};
+      return {
+        id: String(row.id ?? ''),
+        projectId: String(row.projectId ?? projectId),
+        projectItemId: String(row.projectItemId ?? itemId),
+        estimateMinor: String(row.estimateMinor ?? estimateMinor.toString()),
+        currency: String(row.currency ?? currency),
+        minorUnit: Number(row.minorUnit ?? minorUnit),
+        note: row.note ? String(row.note) : null,
+        updatedBy: row.updatedBy ? String(row.updatedBy) : actor.userId,
+        updatedAt: toIsoString(row.updatedAt as string | Date | null),
+      };
+    } catch (err) {
+      return mapPgCommandError(err);
+    }
+  }
+
+  async deleteBudgetEstimate(
+    projectId: string,
+    itemId: string,
+    actor: RequestActor,
+  ): Promise<{ deleted: boolean }> {
+    await this.accessGuard.assertProjectAccess(projectId, actor, {
+      requirePrice: true,
+      requireWrite: true,
+    });
+    try {
+      const res = await this.db.execute(
+        sql`SELECT v2_cmd_delete_budget_estimate(${JSON.stringify({
+          projectId,
+          projectItemId: itemId,
+        })}::jsonb) AS result`,
+      );
+      const row = (res as unknown as Array<{ result: Record<string, unknown> }>)[0]?.result ?? {};
+      return { deleted: Boolean(row.deleted) };
+    } catch (err) {
+      return mapPgCommandError(err);
+    }
   }
 }

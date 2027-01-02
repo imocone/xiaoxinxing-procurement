@@ -117,6 +117,34 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const itemBudgetEstimates = pgTable("item_budget_estimates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  projectId: uuid("project_id").notNull(),
+  projectItemId: uuid("project_item_id").notNull(),
+  estimateMinor: bigint("estimate_minor", { mode: 'number' }).notNull(),
+  currency: varchar("currency", { length: 12 }).notNull().default('CNY'),
+  minorUnit: integer("minor_unit").notNull().default(2),
+  note: text("note"),
+  updatedBy: text("updated_by"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  uniqueIndex("uq_item_budget_estimates_proj_item").on(table.projectId, table.projectItemId),
+  index("idx_item_budget_estimates_proj").on(table.projectId),
+  foreignKey({
+    columns: [table.projectId],
+    foreignColumns: [projects.id],
+    name: "item_budget_estimates_project_id_fkey",
+  }).onDelete("cascade"),
+  foreignKey({
+    columns: [table.projectId, table.projectItemId],
+    foreignColumns: [projectItems.id, projectItems.projectId],
+    name: "fk_item_budget_estimates_item",
+  }).onDelete("cascade"),
+]);
+
 export const projectListVersions = pgTable("project_list_versions", {
   id: uuid("id").primaryKey().defaultRandom(),
   projectId: uuid("project_id").notNull(),
@@ -1182,7 +1210,7 @@ export const itemRequirementRevisions = pgTable("item_requirement_revisions", {
   // System field: Updater (auto-filled, do not modify)
   updatedBy: userProfile("_updated_by").default(sql`CASE
     WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-}, (table) => [
+}, (table): import("drizzle-orm/pg-core").PgTableExtraConfigValue[] => [
   uniqueIndex("uq_item_rev_no").on(table.projectItemId, table.revisionNo),
   uniqueIndex("uq_item_rev_id_item").on(table.id, table.projectItemId),
   uniqueIndex("uq_item_rev_id_proj").on(table.id, table.projectId),
@@ -1219,7 +1247,7 @@ export const projectItems = pgTable("project_items", {
   // System field: Updater (auto-filled, do not modify)
   updatedBy: userProfile("_updated_by").default(sql`CASE
     WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
-}, (table): import("drizzle-orm/pg-core").PgTableExtraConfigValue[] => [
+}, (table) => [
   uniqueIndex("uq_project_items_code").on(table.projectId, table.itemCode),
   uniqueIndex("uq_project_items_id_proj").on(table.id, table.projectId),
   index("idx_project_items_proj_sort").on(table.projectId, table.sortOrder),
@@ -1328,6 +1356,7 @@ export const comparisonScenariosTable = comparisonScenarios;
 export const correspondenceTable = correspondence;
 export const documentLinksTable = documentLinks;
 export const documentsTable = documents;
+export const itemBudgetEstimatesTable = itemBudgetEstimates;
 export const itemRequirementRevisionsTable = itemRequirementRevisions;
 export const letterTemplatesTable = letterTemplates;
 export const packageItemsTable = packageItems;

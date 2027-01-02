@@ -79,8 +79,8 @@ def normalize_letter_items(
             scope_prefix = "、".join(str(c).strip() for c in codes if str(c).strip())
             base_title = str(ctx.get("title") or raw.get("title") or f"澄清事项 {idx}").strip()
             title = f"{scope_prefix} · {base_title}" if scope_prefix and scope_prefix not in base_title else base_title
-            basis = str(ctx.get("requirement") or "").strip()
-            fact = str(ctx.get("response") or "").strip()
+            basis = str(ctx.get("requirement") or raw.get("requirement") or "").strip()
+            fact = str(ctx.get("response") or raw.get("response") or "").strip()
             request = str(raw.get("question") or "").strip()
         else:
             title = str(raw.get("title") or f"澄清事项 {idx}").strip()

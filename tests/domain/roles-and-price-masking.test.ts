@@ -181,7 +181,7 @@ test('ProjectMembersService.saveUserAccess 支持按人一次性勾选/增删多
   const sqlOps: string[] = [];
   let currentAdminIds = [adminUid];
   let currentMembers: Array<{ projectId: string; userId: string; userName: string; role: string; canViewPrice: boolean }> = [
-    { projectId: p1, userId: targetUid, userName: '林星', role: 'viewer', canViewPrice: true },
+    { projectId: p1, userId: targetUid, userName: '林建华', role: 'viewer', canViewPrice: true },
   ];
 
   let selectCallIdx = 0;
@@ -237,7 +237,7 @@ test('ProjectMembersService.saveUserAccess 支持按人一次性勾选/增删多
           currentMembers.push({
             projectId: payload.projectId,
             userId: targetUid,
-            userName: '林星',
+            userName: '林建华',
             role: payload.accessLevel === 'operator' ? 'editor' : 'viewer',
             canViewPrice: payload.accessLevel !== 'viewer_no_price',
           });
@@ -277,11 +277,11 @@ test('ProjectMembersService.saveUserAccess 支持按人一次性勾选/增删多
   );
   const cloudAdmin = { userId: adminUid, userName: '采购负责人', isAdminRole: true, appId: 'app_your_miaoda_app_id' };
 
-  // 1. 一次给林星勾选 QY01(可看价) + YL01(不看价)
+  // 1. 一次给林建华勾选 QY01(可看价) + YL01(不看价)
   const r1 = await svc.saveUserAccess(
     targetUid,
     {
-      userName: '林星',
+      userName: '林建华',
       isAdmin: false,
       projectGrants: [
         { projectId: p1, accessLevel: 'viewer_with_price' },
@@ -300,7 +300,7 @@ test('ProjectMembersService.saveUserAccess 支持按人一次性勾选/增删多
   const r2 = await svc.saveUserAccess(
     targetUid,
     {
-      userName: '林星',
+      userName: '林建华',
       isAdmin: false,
       projectGrants: [{ projectId: p2, accessLevel: 'operator' }],
     },

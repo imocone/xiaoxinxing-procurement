@@ -727,28 +727,30 @@ export function Awards({
               {(() => {
                 const selectableItems = items.filter((i) => choices.some((c) => c.item.id === i.id));
                 const seenAg = new Set<string>();
-                return selectableItems.map((item) => {
+                return selectableItems.flatMap((item) => {
                   const ag = (item.assemblyGroup ?? '').trim();
                   const showAgBand = Boolean(ag) && !seenAg.has(ag);
                   if (showAgBand) seenAg.add(ag);
                   const isSub = Boolean(item.parentId);
                   const isSharedAcc = Boolean(ag) && !isSub && item.itemRole === 'accessory';
-                  return (
-                    <React.Fragment key={item.id}>
-                      {showAgBand && (
-                        <tr className="bg-slate-50">
-                          <td
-                            colSpan={columns.length + 1}
-                            className="sticky left-0 bg-slate-50 font-semibold text-slate-800"
-                          >
-                            <span className="mr-1.5 rounded border border-slate-300 bg-white px-1.5 py-0 text-xs font-semibold text-slate-700">
-                              机组
-                            </span>
-                            {ag}
-                          </td>
-                        </tr>
-                      )}
-                      <tr>
+                  const trs: React.ReactNode[] = [];
+                  if (showAgBand) {
+                    trs.push(
+                      <tr key={`ag-${item.id}`} className="bg-slate-50">
+                        <td
+                          colSpan={columns.length + 1}
+                          className="sticky left-0 bg-slate-50 font-semibold text-slate-800"
+                        >
+                          <span className="mr-1.5 rounded border border-slate-300 bg-white px-1.5 py-0 text-xs font-semibold text-slate-700">
+                            机组
+                          </span>
+                          {ag}
+                        </td>
+                      </tr>,
+                    );
+                  }
+                  trs.push(
+                    <tr key={item.id}>
                         <td
                           className={
                             'sticky left-0 min-w-36 ' +
@@ -818,9 +820,9 @@ export function Awards({
                               })}
                           </td>
                         ))}
-                      </tr>
-                    </React.Fragment>
+                      </tr>,
                   );
+                  return trs;
                 });
               })()}
             </tbody>

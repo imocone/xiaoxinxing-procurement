@@ -451,35 +451,37 @@ export const SupplierTreeRail: React.FC<Props> = ({
                       ? (e: React.MouseEvent) => handleOpenTodos(e)
                       : undefined
                   }
-                  className="inline-flex shrink-0 items-center text-xs leading-none"
+                  className={`inline-flex shrink-0 items-center text-xs leading-none ${
+                    isCardActive && cardStatus.opensTasks ? 'cursor-pointer' : ''
+                  }`}
                 >
                   {cardStatus.tone === 'danger' ? (
-                    <span className="inline-flex items-center rounded bg-m-danger-bg px-1.5 py-0.5 text-xs font-medium text-m-danger">
+                    <span className="inline-flex items-center rounded border border-m-danger-border bg-m-danger-bg px-1.5 py-0.5 text-xs font-medium text-m-danger">
                       {cardStatus.label}
                     </span>
                   ) : cardStatus.tone === 'action' ? (
-                    <span className="inline-flex items-center rounded bg-m-pending-bg px-1.5 py-0.5 text-xs font-medium text-m-pending">
+                    <span className="inline-flex items-center rounded border border-m-pending-border bg-m-pending-bg px-1.5 py-0.5 text-xs font-medium text-m-pending">
                       {cardStatus.label}
-                    </span>
-                  ) : cardStatus.tone === 'waiting' ? (
-                    <span className="inline-flex items-center rounded bg-m-canvas px-1.5 py-0.5 text-xs font-normal text-m-graphite">
-                      {cardStatus.label}
-                    </span>
-                  ) : cardStatus.tone === 'locked' ? (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-m-canvas px-1.5 py-0.5 text-xs font-medium text-m-graphite">
-                      <Lock className="h-3 w-3 text-m-muted" />
-                      <span>{cardStatus.label}</span>
-                    </span>
-                  ) : cardStatus.tone === 'ready' ? (
-                    <span className="inline-flex items-center px-0.5 py-0.5 text-xs text-m-muted">
-                      <span>{cardStatus.label}</span>
                     </span>
                   ) : cardStatus.tone === 'pending_review' ? (
-                    <span className="inline-flex items-center rounded px-0.5 py-0.5 text-xs text-m-graphite transition-colors hover:text-m-ink">
+                    <span className="inline-flex items-center rounded border border-m-accent-border bg-m-accent-bg px-1.5 py-0.5 text-xs font-medium text-m-accent transition-colors hover:bg-m-accent-border/45">
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  ) : cardStatus.tone === 'waiting' ? (
+                    <span className="inline-flex items-center rounded border border-m-rule bg-m-surface px-1.5 py-0.5 text-xs font-medium text-m-graphite">
+                      {cardStatus.label}
+                    </span>
+                  ) : cardStatus.tone === 'ready' ? (
+                    <span className="inline-flex items-center rounded border border-m-positive-border bg-m-positive-bg px-1.5 py-0.5 text-xs font-medium text-m-positive">
+                      <span>{cardStatus.label}</span>
+                    </span>
+                  ) : cardStatus.tone === 'locked' ? (
+                    <span className="inline-flex items-center gap-0.5 rounded border border-m-graphite-dark bg-m-graphite-dark px-1.5 py-0.5 text-xs font-medium text-white">
+                      <Lock className="h-3 w-3 text-white/80" />
                       <span>{cardStatus.label}</span>
                     </span>
                   ) : (
-                    <span className="inline-flex items-center px-0.5 py-0.5 text-xs text-m-hint">
+                    <span className="inline-flex items-center rounded border border-m-border bg-m-canvas px-1.5 py-0.5 text-xs font-normal text-m-muted">
                       <span>{cardStatus.label}</span>
                     </span>
                   )}
@@ -1113,7 +1115,7 @@ export const SupplierTreeRail: React.FC<Props> = ({
   };
 
   return (
-    <aside className="no-print flex w-full shrink-0 flex-col bg-transparent md:sticky md:top-[50px] md:max-h-[calc(100dvh-58px)] md:w-[276px] xl:w-[300px]">
+    <aside className="no-print flex w-full shrink-0 flex-col bg-transparent md:sticky md:top-[calc(var(--app-header-height,44px)+6px)] md:max-h-[calc(100dvh-var(--app-header-height,44px)-14px)] md:w-[276px] xl:w-[300px]">
       {/* 独立顶部工具条：搜索 + 状态筛选 + 发起询价，下方每家供应商为完全独立的卡片与外部结构线层级树 */}
       <div className="shrink-0 space-y-1.5 bg-[var(--m-canvas)] pb-2">
         <div className="flex items-center gap-1.5">

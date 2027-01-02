@@ -130,10 +130,9 @@ const Layout: React.FC = () => {
     location.pathname.includes('/items') ||
     location.pathname.includes('/suppliers');
   const containerMaxWidth: string = isWorkbench ? 'max-w-none' : 'max-w-[1440px]';
-  const headerHeightClass: string = isWorkbench ? 'h-11' : 'h-14';
 
   const navLinkClass = (active: boolean): string =>
-    `relative flex ${headerHeightClass} shrink-0 items-center gap-1.5 whitespace-nowrap px-2 md:px-2.5 lg:px-3 text-[13px] font-medium transition-colors ${
+    `relative flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap px-2 md:px-2.5 lg:px-3 text-[13px] font-medium transition-colors ${
       active
         ? 'text-[var(--m-graphite-dark)] font-semibold after:absolute after:inset-x-2 after:bottom-0 after:h-[2.5px] after:rounded-t-full after:bg-[var(--m-graphite-dark)]'
         : 'text-slate-500 hover:text-slate-900'
@@ -142,10 +141,8 @@ const Layout: React.FC = () => {
   return (
     <ProjectTaskDeskProvider>
     <div className="proc-app min-h-screen bg-[var(--m-canvas)] text-[var(--m-ink)] flex flex-col">
-      <header className="no-print sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur">
-        <div
-          className={`mx-auto flex ${headerHeightClass} ${containerMaxWidth} items-center justify-between gap-2 sm:gap-3 ${isWorkbench ? 'px-2.5 sm:px-3' : 'px-3 sm:px-5 lg:px-6'}`}
-        >
+      <header className="no-print sticky top-0 z-30 h-[var(--app-header-height)] border-b border-slate-200/90 bg-white/95 backdrop-blur">
+        <div className="flex h-full w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <Link
               to="/"
@@ -303,7 +300,7 @@ const Layout: React.FC = () => {
         className={`mx-auto w-full ${containerMaxWidth} flex-1 ${
           isWorkbench
             ? 'px-2 py-1.5 sm:px-3'
-            : `px-4 pt-4 sm:px-6 ${isFixedPanelPage ? 'pb-3' : 'pb-14'}`
+            : `px-4 pt-3 sm:px-6 ${isFixedPanelPage ? 'pb-3' : 'pb-16'}`
         }`}
       >
         {projectForbidden ? (

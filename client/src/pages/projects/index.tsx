@@ -154,9 +154,9 @@ const ProjectsPage: React.FC = () => {
               className="flex flex-col justify-between rounded-lg border border-m-border bg-white p-5 shadow-2xs transition-all hover:border-m-rule hover:shadow-sm"
             >
               <div className="space-y-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-700">
                         {p.code}
                       </span>
@@ -180,62 +180,63 @@ const ProjectsPage: React.FC = () => {
                         </Badge>
                       ) : null}
                     </div>
-                    <h2 className="text-base font-semibold text-slate-900">
-                      <Link
-                        to={`/projects/${p.id}/overview`}
-                        className="inline-block min-h-6 transition-colors hover:text-m-accent"
-                      >
-                        {p.name}
-                      </Link>
-                    </h2>
+                    {(p.canManageMembers || p.canDelete) && (
+                      <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="项目操作">
+                        {p.canManageMembers ? (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="项目成员管理"
+                            title="项目成员管理"
+                            className="h-8 w-8 text-m-muted hover:bg-m-canvas hover:text-m-ink"
+                            onClick={() => setMembersTarget(p)}
+                          >
+                            <UserCog className="h-4 w-4" />
+                          </Button>
+                        ) : null}
+                        {p.canDelete && p.status !== 'cancelled' && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label={p.status === 'archived' ? '恢复项目' : '归档项目'}
+                            title={p.status === 'archived' ? '恢复项目' : '归档项目'}
+                            className="h-8 w-8 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+                            onClick={() => setArchive(p)}
+                          >
+                            {p.status === 'archived' ? (
+                              <ArchiveRestore className="h-4 w-4" />
+                            ) : (
+                              <Archive className="h-4 w-4" />
+                            )}
+                          </Button>
+                        )}
+                        {p.canDelete && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            aria-label="删除项目"
+                            title="删除项目"
+                            className="h-8 w-8 text-m-hint hover:bg-m-danger-bg hover:text-m-danger"
+                            onClick={() => setDeleteTarget(p)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  {(p.canManageMembers || p.canDelete) && (
-                    <div className="flex shrink-0 items-center gap-1" role="group" aria-label="项目操作">
-                      {p.canManageMembers ? (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          aria-label="项目成员管理"
-                          title="项目成员管理"
-                          className="h-8 w-8 text-m-muted hover:bg-m-canvas hover:text-m-ink"
-                          onClick={() => setMembersTarget(p)}
-                        >
-                          <UserCog className="h-4 w-4" />
-                        </Button>
-                      ) : null}
-                      {p.canDelete && p.status !== 'cancelled' && (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          aria-label={p.status === 'archived' ? '恢复项目' : '归档项目'}
-                          title={p.status === 'archived' ? '恢复项目' : '归档项目'}
-                          className="h-8 w-8 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
-                          onClick={() => setArchive(p)}
-                        >
-                          {p.status === 'archived' ? (
-                            <ArchiveRestore className="h-4 w-4" />
-                          ) : (
-                            <Archive className="h-4 w-4" />
-                          )}
-                        </Button>
-                      )}
-                      {p.canDelete && (
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          aria-label="删除项目"
-                          title="删除项目"
-                          className="h-8 w-8 text-m-hint hover:bg-m-danger-bg hover:text-m-danger"
-                          onClick={() => setDeleteTarget(p)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                  <h2 className="text-base font-semibold leading-snug text-slate-900">
+                    <Link
+                      to={`/projects/${p.id}/overview`}
+                      className="block truncate transition-colors hover:text-m-accent"
+                      title={p.name}
+                    >
+                      {p.name}
+                    </Link>
+                  </h2>
                 </div>
 
                 {p.description ? (

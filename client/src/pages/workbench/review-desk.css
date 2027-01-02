@@ -865,7 +865,7 @@
 
 @media screen {
   .rd-desk:has(.rd-floater) {
-    inset: 44px 0 0 auto;
+    inset: var(--app-header-height, 44px) 0 0 auto;
     z-index: 28;
   }
   body:has([data-expanded-pane='true']) .rd-desk:has(.rd-floater) {
@@ -873,8 +873,8 @@
     z-index: 45;
   }
   .rd-desk .rd-floater {
-    height: calc(100dvh - 44px);
-    max-height: calc(100dvh - 44px);
+    height: calc(100dvh - var(--app-header-height, 44px));
+    max-height: calc(100dvh - var(--app-header-height, 44px));
     border-radius: 0;
     border-top: 0;
     border-right: 0;
